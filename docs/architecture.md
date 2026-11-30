@@ -457,7 +457,7 @@ Built the [Anylinux](https://github.com/pkgforge-dev/Anylinux-AppImages) way, in
 | Size | About 73 MiB |
 
 - **Direct run.** The hook `build/appimage/anylinux.hook` (installed as `bin/00-kuickshare.hook`) lets a plain start run the bundled `kuickshare`. It sets `QT_QPA_PLATFORMTHEME=kde` (the bundle holds the Plasma platform theme and Breeze icons) so the app follows the host's theme, read from the host's `~/.config`.
-- **Core.** `kuickshared` is started by the shell from its own folder. In the bundle it is a small script that runs the real binary (renamed `kuickshared-core`) through `sharun`, so it uses the bundled libc.
+- **Core.** The shell starts `kuickshared` through its `sharun` link `$APPDIR/bin/kuickshared`, so the core uses the bundled libc. Outside the bundle the shell starts it from its own folder.
 - **`$APPIMAGE`.** The AppImage runs from a temporary mount, so `Launcher::inAppImage()` (`src/shell/launcher.h`) makes the Dolphin, autostart and menu entries point at the `$APPIMAGE` file.
   - Detection: `APPIMAGE` names an existing file and the program is inside `APPDIR`. A tarball installation started from a terminal that inherited `APPIMAGE` is therefore not taken for the AppImage.
   - Nothing is written by itself: the first start asks once (`src/shell/integration.cpp`, an information box in `Main.qml`), and the Preferences toggles write entries on demand.

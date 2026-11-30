@@ -81,15 +81,8 @@ trap 'rm -rf "$TMPDIR"' EXIT
 
 dbus-run-session -- quick-sharun "$stage/kuickshare" "$stage/kuickshared"
 
-# The shell starts the core from its applicationDirPath(), which is $APPDIR/shared/bin, where quick-sharun keeps the
-# real ELF files. Executed directly they need the host's ld.so (missing on musl and NixOS), so shared/bin/kuickshared
-# becomes a script that runs the core through its sharun link instead.
-[ -e "$APPDIR/bin/kuickshare" ] && [ -e "$APPDIR/shared/bin/kuickshared" ] || { echo "binaries missing in $APPDIR" >&2; exit 1; }
-mv "$APPDIR/shared/bin/kuickshared" "$APPDIR/shared/bin/kuickshared-core"
-rm "$APPDIR/bin/kuickshared"
-ln "$APPDIR/bin/kuickshare" "$APPDIR/bin/kuickshared-core" # a hardlink of sharun, like every file in bin/
-printf '#!/bin/sh\nexec "${0%%/*}/../../bin/kuickshared-core" "$@"\n' >"$APPDIR/shared/bin/kuickshared"
-chmod 755 "$APPDIR/shared/bin/kuickshared"
+# The shell starts the core through its sharun link bin/kuickshared (CoreBridge::startCore), so it runs on the bundled libc.
+[ -e "$APPDIR/bin/kuickshare" ] && [ -e "$APPDIR/bin/kuickshared" ] || { echo "binaries missing in $APPDIR" >&2; exit 1; }
 # quick-sharun flags a debug-path string inside the Rust binary as a hardcoded path and adds a hook that makes a
 # symlink in /tmp for it. Nothing reads that path, so drop the hook.
 rm -f "$APPDIR/bin/01-path-mapping-hardcoded.hook"

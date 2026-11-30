@@ -301,14 +301,21 @@ void CoreBridge::startCore()
     QProcess process;
     if (Launcher::inAppImage())
     {
+        // The core runs through its sharun link in $APPDIR/bin, which loads it with the bundled
+        // libc. applicationDirPath() is not reliable here: builds of the same code have given
+        // $APPDIR/shared/bin (the bare ELF files, which need the host's ld.so) and $APPDIR/bin.
+        const QString bundledCore = Launcher::appDir() + QStringLiteral("/bin/kuickshared");
         // The variables of the running image point at its own mount (see updatewatcher); the
         // started one sets them again for itself.
         auto environment = QProcessEnvironment::systemEnvironment();
         environment.remove(QStringLiteral("ARGV0"));
         environment.remove(QStringLiteral("APPDIR"));
-        process.setProgram(corePath);
+        process.setProgram(bundledCore);
         process.setProcessEnvironment(environment);
-        process.startDetached();
+        if (!process.startDetached())
+        {
+            qWarning() << "cannot start detached KuickShare core" << bundledCore;
+        }
         return;
     }
     if (!QProcess::startDetached(corePath, {}))

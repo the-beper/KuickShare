@@ -71,11 +71,16 @@ namespace Launcher
         return QString::fromLocal8Bit(qgetenv("APPIMAGE"));
     }
 
+    inline QString appDir()
+    {
+        return QDir::cleanPath(QString::fromLocal8Bit(qgetenv("APPDIR")));
+    }
+
     inline bool inAppImage()
     {
         const QString path = appImagePath();
-        const QString appDir = QDir::cleanPath(QString::fromLocal8Bit(qgetenv("APPDIR")));
-        return !path.isEmpty() && QFileInfo::exists(path) && !appDir.isEmpty() && appDir != QLatin1String(".") && QCoreApplication::applicationFilePath().startsWith(appDir + QLatin1Char('/'));
+        const QString dir = appDir();
+        return !path.isEmpty() && QFileInfo::exists(path) && !dir.isEmpty() && dir != QLatin1String(".") && QCoreApplication::applicationFilePath().startsWith(dir + QLatin1Char('/'));
     }
 
     inline bool isSharedWithHost(const QString &mountinfo, const QString &path)

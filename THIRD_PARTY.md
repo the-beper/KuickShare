@@ -42,6 +42,7 @@ KuickShare is GPL-3.0-or-later (see [LICENSE](LICENSE)). It builds on the projec
 | `mdns-sd` from crates.io (0.22), and `if-addrs` 0.15 to match it, instead of the `unsolicited` branch of a fork: the periodic announcement is a second `register` call, the advertised addresses are IPv4 only through `disable_interface(IfKind::IPv6)` on the advertising daemon, probing is off (`set_requires_probe(false)`), and the host name carries the `.local.` suffix it requires | `Cargo.toml`, `src/hdl/mdns.rs` |
 | Dependencies trimmed: `serde` dropped (unused), `bluer` built with only the `bluetoothd` and `l2cap` features, `directories` replaced by `dirs` (as in the core). The aarch64-only `dbus` dependency with `vendored` stays: it only makes libdbus build from source for bluer there *(inferred: upstream gives no reason)* | `Cargo.toml`, `src/utils.rs` |
 | `license = "GPL-3.0-only"` added to the manifest (upstream declares none, cargo-deny warned) | `Cargo.toml` |
+| Minimum versions of `bytes` (1.12), `once_cell` (1.21) and `uuid` (1.29) raised to the releases the lock resolves | `Cargo.toml` |
 | Inbound sessions end with the service: `InboundRequest::with_stop` takes the service's cancellation token; when it is cancelled the session ends like a user cancel (the app gets `Cancelled`, the peer gets the sharing Cancel and the Disconnection if a frame can still be written, within 400 ms; a session the app does not know yet, or a stream whose write failed, is simply dropped; partial files are removed; the stop is checked before each `select!` of `handle` and each read step of a frame body, because `select!` picks at random among ready branches and a queued bus message could win). `TcpServer::run` keeps its sessions and sends in a task tracker and waits for them at most 400 ms (`STOP_WIND_DOWN`, public: the core's stop bound is asserted to be above it) after the cancel; the Bluetooth receiver passes the service token (not its own advertising `stop`, which lets a transfer in flight finish) and a tracker to the GATT sessions and waits for them the same way; the reachability probe of a resolved mDNS service (up to 3 s) ends when the service is cancelled | `src/manager.rs`, `src/hdl/inbound.rs`, `src/hdl/ble_receiver/gatt.rs`, `src/hdl/ble_receiver/mod.rs`, `src/hdl/mdns_discovery.rs` |
 | The receiver advertisement parser checks every index (no slicing that relies on an earlier check) and has a seeded randomized test (100,000 random strings, 50,000 mutations of valid advertisements, 5,000 round trips) | `src/hdl/ble_receiver/service_data.rs` |
 | A local file whose name is not UTF-8 fails the send with an error instead of panicking the send task (`utf8_file_name`) | `src/hdl/outbound.rs` |
@@ -86,27 +87,27 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 
 | Crate | Version | License |
 | --- | --- | --- |
-| anyhow | 1.0.104 | MIT OR Apache-2.0 |
+| anyhow | 1.0.105 | MIT OR Apache-2.0 |
 | arc-swap | 1.9.5 | MIT OR Apache-2.0 |
 | dirs | 7.0.0 | MIT OR Apache-2.0 |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 |
 | hex | 0.4.3 | MIT OR Apache-2.0 |
-| ksni | 0.3.7 | Unlicense |
+| ksni | 0.3.8 | Unlicense |
 | rand | 0.10.4 | MIT OR Apache-2.0 |
 | rqs_lib | 0.11.5 | GPL-3.0-only |
 | serde | 1.0.229 | MIT OR Apache-2.0 |
 | serde_json | 1.0.154 | MIT OR Apache-2.0 |
-| sha2 | 0.11.1 | MIT OR Apache-2.0 |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 |
 | snow | 0.10.0 | Apache-2.0 OR MIT |
 | tokio | 1.54.1 | MIT |
 | tracing | 0.1.44 | MIT |
 | tracing-subscriber | 0.3.23 | MIT |
-| zbus | 6.5.0 | MIT |
+| zbus | 6.6.0 | MIT |
 
 ### Transitive dependencies
 
 <details>
-<summary>221 crates</summary>
+<summary>223 crates</summary>
 
 | Crate | Version | License |
 | --- | --- | --- |
@@ -128,8 +129,8 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | bumpalo | 3.20.4 | MIT OR Apache-2.0 |
 | bytes | 1.12.2 | MIT |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
-| chacha20 | 0.10.2 | MIT OR Apache-2.0 |
 | chacha20 | 0.9.1 | Apache-2.0 OR MIT |
+| chacha20 | 0.10.2 | MIT OR Apache-2.0 |
 | chacha20poly1305 | 0.10.1 | Apache-2.0 OR MIT |
 | cipher | 0.4.4 | MIT OR Apache-2.0 |
 | cmov | 0.5.4 | Apache-2.0 OR MIT |
@@ -189,7 +190,7 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | getrandom | 0.4.3 | MIT OR Apache-2.0 |
 | ghash | 0.5.1 | Apache-2.0 OR MIT |
 | group | 0.14.0 | MIT/Apache-2.0 |
-| hashbrown | 0.17.1 | MIT OR Apache-2.0 |
+| hashbrown | 0.17.2 | MIT OR Apache-2.0 |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
 | hkdf | 0.13.0 | MIT OR Apache-2.0 |
 | hmac | 0.13.0 | MIT OR Apache-2.0 |
@@ -285,8 +286,8 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | tokio-stream | 0.1.19 | MIT |
 | tokio-util | 0.7.20 | MIT |
 | toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
-| toml_edit | 0.25.20+spec-1.1.0 | MIT OR Apache-2.0 |
-| toml_parser | 1.1.6+spec-1.1.0 | MIT OR Apache-2.0 |
+| toml_edit | 0.25.21+spec-1.1.0 | MIT OR Apache-2.0 |
+| toml_parser | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 |
 | tracing-attributes | 0.1.31 | MIT |
 | tracing-core | 0.1.36 | MIT |
 | tracing-log | 0.2.0 | MIT |
@@ -305,8 +306,10 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | wasm-bindgen-macro-support | 0.2.130 | MIT OR Apache-2.0 |
 | wasm-bindgen-shared | 0.2.130 | MIT OR Apache-2.0 |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 |
+| windows-link | 0.101.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.52.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 |
+| windows-sys | 0.101.0 | MIT OR Apache-2.0 |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 |
 | windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 |
@@ -321,9 +324,9 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | wnaf | 0.14.1 | Apache-2.0 OR MIT |
 | zbus | 5.19.0 | MIT |
 | zbus_macros | 5.19.0 | MIT |
-| zbus_macros | 6.5.0 | MIT |
+| zbus_macros | 6.6.0 | MIT |
 | zbus_names | 4.3.5 | MIT |
-| zbus_utils | 6.1.0 | MIT |
+| zbus_utils | 6.2.0 | MIT |
 | zcheapstr | 1.4.0 | MIT |
 | zeroize | 1.9.2 | Apache-2.0 OR MIT |
 | zmij | 1.0.23 | MIT |
