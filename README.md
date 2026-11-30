@@ -92,4 +92,4 @@ GPL-3.0-or-later. See [LICENSE](LICENSE), and [THIRD_PARTY.md](THIRD_PARTY.md) f
 *KuickShare is an independent open-source project, not affiliated with or endorsed by Google.*
 
 ## AI disclosure
-Generative AI assistend me in writing the code and drafting the documentation.
+Generative AI assisted me in writing the code and drafting the documentation.
