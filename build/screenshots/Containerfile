@@ -1,0 +1,13 @@
+FROM localhost/kuickshare-build:fedora45
+USER root
+# kwin: the nested compositor, whose --virtual output is the screen the shots are taken on
+# plasma-breeze: the Breeze Qt style and window decoration
+# plasma-integration: the KDE platform theme (Plasma's fonts, palette and icons)
+# spectacle: takes the window with its decoration and shadow through KWin's screenshot interface
+# python3-gobject: PyGObject, which scripts/screenshots/fake_core.py needs
+# libkscreen: kscreen-doctor, which sets the scale of the virtual output
+# mesa-dri-drivers, mesa-libEGL, mesa-libgbm: KWin's OpenGL compositing on the host GPU passed with --device /dev/dri
+RUN dnf install -y --setopt=install_weak_deps=False \
+        kwin plasma-breeze plasma-integration libkscreen spectacle python3-gobject \
+        mesa-dri-drivers mesa-libEGL mesa-libgbm \
+    && dnf clean all

@@ -13,7 +13,7 @@ KuickShare targets KDE Plasma 6: the AppImage and the Flatpak any distribution, 
 | `tests/shell/` | Qt tests: transfer model, Dolphin menu entry, `Exec` quoting, Flatpak and AppImage launcher paths, first-launch integration |
 | `tests/ci/` | Python tests of the CI tooling (`unittest`, no dependencies), run by the `lint` job: the job selection of `build/ci/changes.sh`, the links of the Markdown files, the rules of `release.yml` |
 | `data/` | Files installed on the host: `.desktop`, metainfo, icons, notification definitions, Dolphin service menu |
-| `build/` | Build container (`build-env.sh`, `Containerfile`), all checks (`check.sh`), AppImage (`build-appimage.sh`, `appimage/`: Arch image, hook, test), tarball with its installer (`build-host-payload.sh`, `build-tarball.sh`, `appimage/install.sh`, `test-tarball.sh`) and Flatpak (`flatpak/`: manifest, build, test and repository scripts) |
+| `build/` | Build container (`build-env.sh`, `Containerfile`), all checks (`check.sh`), documentation screenshots (`screenshots.sh`, `screenshots/`: image and nested-KWin run), AppImage (`build-appimage.sh`, `appimage/`: Arch image, hook, test), tarball with its installer (`build-host-payload.sh`, `build-tarball.sh`, `appimage/install.sh`, `test-tarball.sh`) and Flatpak (`flatpak/`: manifest, build, test and repository scripts) |
 | `scripts/` | Developer tools: hand tests with a RAM sandbox (`testing/`) and documentation screenshots (`screenshots/`) |
 | `po/` | Translation catalogs |
 | `docs/` | User and design documentation |
@@ -117,16 +117,20 @@ Quit any installed KuickShare first: the scripts need the session bus name.
 
 ## Screenshots
 
-The images in `docs/screenshots/` come from the real shell running against a fake core, so they show made-up devices and never the data of the machine that takes them. [`scripts/screenshots/`](scripts/screenshots/) has the scripts:
+`build/screenshots.sh` renders the images of `docs/screenshots/` (Breeze Light) and `docs/screenshots/dark/` (Breeze Dark) in a rootless podman container, in a nested KWin on a virtual output, so nothing opens on the host desktop and the result does not depend on its theme, fonts or other windows. It builds the shell in `dist/tmp/cmake-dev` (see [Build](#build)) and the image of [`build/screenshots/Containerfile`](build/screenshots/Containerfile) (the build image plus KWin, Breeze, spectacle and Mesa), then runs [`build/screenshots/shoot.sh`](build/screenshots/shoot.sh) twice in it. KWin composites with OpenGL, so the container gets the host GPU (`/dev/dri`) and the run fails without it.
+
+The images come from the real shell running against a fake core, so they show made-up devices and never the data of the machine that takes them. [`scripts/screenshots/`](scripts/screenshots/) has the scripts the container runs:
 
 | Script | Purpose |
 |---|---|
-| `all.sh` | Retakes every screenshot that can be scripted |
-| `shoot.sh <name> [options]` | Captures one window as `docs/screenshots/<name>.png` (`OUT` changes the folder, `WAIT` the seconds before the capture) |
-| `demo.sh [options]` | Opens the shell on its own private D-Bus bus, with settings in a temporary folder |
+| `all.sh` | Takes every screenshot that can be scripted |
+| `shoot.sh <name> [options]` | Captures one window as `<name>.png` (`OUT` sets the folder, `WAIT` the seconds before the capture, `KUICKSHARE_THEME=dark` the dark colours) |
+| `demo.sh [options]` | Opens the shell on its own private D-Bus bus, with settings in a temporary folder (`KUICKSHARE_THEME=light` or `dark`) |
 | `fake_core.py` | The made-up devices, transfers and history; edit it to change what the screenshots show |
 
-They run on the host, not in the container: they need `spectacle`, `dbus-daemon`, `gdbus` and Python with PyGObject, and the shell built in `dist/tmp/cmake-dev` (see [Build](#build)). The windows are captured as the app opens them, at its fixed size, using the colours and icon theme of the desktop: switch to the light theme and close other windows first. `pair.png` needs a click and is taken by hand (Preferences, Pair a Device).
+The scripts also run on a host Plasma session, where they need `spectacle`, `dbus-daemon`, `gdbus` and Python with PyGObject: the window gets the decoration and fonts of that desktop, and spectacle captures the active window, so close the others first.
+
+`pair.png` needs a click and is taken by hand, in the light theme only (Preferences, Pair a Device, then capture the dialog); it has no dark version.
 
 ## Translations
 

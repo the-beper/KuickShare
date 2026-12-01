@@ -33,6 +33,8 @@ CODE = [
     "tests/ci/test_changes.py",
     "scripts/po.py",
     "scripts/testing/run.sh",
+    "build/screenshots.sh",
+    "build/screenshots/shoot.sh",
     "third_party/rqs_lib/src/lib.rs",
     "deny.toml",
     ".gitattributes",

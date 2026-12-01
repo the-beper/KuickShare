@@ -18,8 +18,18 @@
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/send-files.png" alt="The Send page with files ready to send"></td>
-    <td><img src="docs/screenshots/transfers.png" alt="The Transfers page with the history"></td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/send-files.png">
+        <img src="docs/screenshots/send-files.png" alt="The Send page with files ready to send">
+      </picture>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/transfers.png">
+        <img src="docs/screenshots/transfers.png" alt="The Transfers page with the history">
+      </picture>
+    </td>
   </tr>
 </table>
 
