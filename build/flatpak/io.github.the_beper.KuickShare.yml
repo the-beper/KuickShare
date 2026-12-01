@@ -5,7 +5,10 @@ sdk: org.kde.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
 command: kuickshare
+# The catalogs stay inside the app: a bundle carries no .Locale extension, so with split locales a bundle install has no translations.
+separate-locales: false
 
+# test-flatpak.sh compares what the sandbox grants with build/flatpak/sandbox-permissions.txt: change both together.
 finish-args:
   - --share=network
   - --share=ipc

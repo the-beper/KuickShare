@@ -4,8 +4,9 @@
 # against fixtures, with gh, flatpak, ostree and
 # curl replaced by the fakes in build/release/testdata (put first in PATH). The signatures are real GnuPG signatures made
 # with ephemeral keys generated in temporary keyrings; no real key, no network, no container.
-# Needs only sh, git, gpg 2.2+, python3, tar, sha256sum, sha1sum. Everything happens in a mktemp directory that is removed
-# at the end. Output is TAP: "ok N - ..." lines and "# <passed>/<total> passed"; the exit status is not 0 if a case fails.
+# Needs only sh, git, gpg 2.2+, python3, tar, sha256sum, sha1sum, truncate. Everything happens in a mktemp directory that is removed
+# at the end; the object size guard case copies files of 100 MiB and more, so that directory needs about 250 MiB (the peak of a
+# whole run, measured with du). Output is TAP: "ok N - ..." lines and "# <passed>/<total> passed"; the exit status is not 0 if a case fails.
 #
 # What it does NOT show (see CONTRIBUTING.md, Releases): that real flatpak, ostree, gh and GitHub Pages behave like the
 # fakes. build/flatpak/test-repo-update.sh covers the real Flatpak client; the rest needs a release.
@@ -14,7 +15,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo_root=$(cd "$here/../.." && pwd)
 td=$here/testdata
 
-for tool in git gpg python3 tar sha256sum sha1sum base64; do
+for tool in git gpg python3 tar sha256sum sha1sum base64 truncate; do
     command -v "$tool" > /dev/null || { echo "Bail out! $tool is needed"; exit 2; }
 done
 
@@ -45,7 +46,7 @@ mkdir -m 700 "$GNUPGHOME"
 
 rel=$repo_root/build/release
 app_id=io.github.the_beper.KuickShare
-total=40
+total=43
 n=0
 passed=0
 failed=0
@@ -220,11 +221,12 @@ XML
 
     # The published repository (gh-pages): version 1.2.2, signed with key A, as the live one is.
     site=$w/base-site
-    for ref in "app/$app_id/x86_64/stable" "runtime/$app_id.Locale/x86_64/stable"; do
+    for ref in "app/$app_id/x86_64/stable" "runtime/$app_id.Locale/x86_64/stable" "runtime/$app_id.Debug/x86_64/stable"; do
         ostree --repo="$site/repo" fake-commit "$ref" "published 1.2.2 $ref" > /dev/null
     done
     flatpak build-sign --gpg-sign="$(cat "$keys/a/fpr")" --gpg-homedir="$keys/a" "$site/repo" "$app_id" stable
     flatpak build-sign --gpg-sign="$(cat "$keys/a/fpr")" --gpg-homedir="$keys/a" --runtime "$site/repo" "$app_id.Locale" stable
+    flatpak build-sign --gpg-sign="$(cat "$keys/a/fpr")" --gpg-homedir="$keys/a" --runtime "$site/repo" "$app_id.Debug" stable
     GNUPGHOME=$keys/a GPG_KEY_ID=$(cat "$keys/a/fpr") "$repo_root/build/flatpak/publish-repo.sh" "$site" "$SITE_URL"
     git -C "$site" init -q --initial-branch=gh-pages
     git -C "$site" add -A
@@ -238,7 +240,6 @@ build_jobs() {
     rm -rf "$w/pages" "$w/commits" "$w/dist"
     git clone -q --depth 1 --branch gh-pages "file://$origin" "$w/pages"
     ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "built 1.2.3" > /dev/null
-    ostree --repo="$w/pages/repo" fake-commit "runtime/$app_id.Locale/x86_64/stable" "built locale 1.2.3" > /dev/null
     run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits"
     make_assets "$w/dist" 1.2.3
     job_prepare
@@ -357,6 +358,8 @@ check "gh-pages is the new site" same "$(pages_file repo/summary)" "$(tar -xOf "
 check "the old gh-pages is kept as gh-pages-previous" same "$(git -C "$origin" rev-parse refs/heads/gh-pages-previous)" "$base_sha"
 check "prepare kept the GPGKey of the published repository" file_has "$w/prepare.out" "the GPGKey is the published one"
 check "the new app commit sits on the published one" same "$(awk -F'\t' '$1 ~ /^app\// { print $3 }' "$w/commits/refs.txt")" "$(ostree --repo="$site/repo" rev-parse "app/$app_id/x86_64/stable")"
+check "the published legacy Locale ref is unchanged on gh-pages" same "$(pages_file "repo/refs/heads/runtime/$app_id.Locale/x86_64/stable")" "$(ostree --repo="$site/repo" rev-parse "runtime/$app_id.Locale/x86_64/stable")"
+check "(and the new summary still lists it)" same "$(pages_file repo/summary | grep -c "^runtime/$app_id.Locale/x86_64/stable ")" 1
 end_case "happy path: validate, verify, sign, publish; release complete and latest, previous gh-pages kept"
 
 # ---- 2. a missing artifact ----
@@ -561,8 +564,8 @@ check "(no keyring is left)" no_leftovers
 end_case "failed build and failed sign: nothing exported, wrong parent, wrong key, wrong public key, new key, key material, no secret, stale base; keyring always gone"
 
 # ---- 6e. review findings: config, bindings, unlisted refs, tampered base ----
-add_published_ref() { # [<ref>]: an extra ref on gh-pages with a parent, signed with key A, summary made again (as an earlier release would)
-    extra=${1:-app/other.app/x86_64/stable}
+add_published_ref() { # an unlisted ref on gh-pages with a parent, signed with key A, summary made again (as an earlier release would): the only one a release carries is the legacy Locale ref
+    extra=runtime/$app_id.Locale/x86_64/stable
     rm -rf "$w/pubx"
     git clone -q "file://$origin" "$w/pubx"
     git -C "$w/pubx" checkout -q gh-pages
@@ -573,7 +576,7 @@ add_published_ref() { # [<ref>]: an extra ref on gh-pages with a parent, signed 
     ostree --repo="$w/pubx/repo" gpg-sign --gpg-homedir="$keys/a" "$extra_head" "$(cat "$keys/a/fpr")"
     GNUPGHOME=$keys/a GPG_KEY_ID=$(cat "$keys/a/fpr") "$repo_root/build/flatpak/publish-repo.sh" "$w/pubx" "$SITE_URL"
     git -C "$w/pubx" add -A
-    git -C "$w/pubx" commit -q -m "Another app"
+    git -C "$w/pubx" commit -q -m "The legacy Locale ref, at a later commit"
     git -C "$w/pubx" push -q origin gh-pages
     base_sha=$(git -C "$w/pubx" rev-parse HEAD)
 }
@@ -589,9 +592,9 @@ tamper_prepared() { # <shell command run in the unpacked site>: a compromised pr
 make_world 24
 add_published_ref
 build_jobs
-check "prepare accepts a published repository with another app in it" rc_is 0
+check "prepare accepts a published repository whose legacy Locale ref has a history" rc_is 0
 check "(and verified the published repository with the pinned key)" file_has "$w/prepare.out" "verify with the pinned key"
-check "the other app is not on the sign list" not file_has "$w/prepared/sign-list.txt" "other.app"
+check "the legacy Locale is not on the sign list" not file_has "$w/prepared/sign-list.txt" "Locale"
 cp -a "$w/prepared" "$w/prepared.orig"
 cp "$w/prepare.gho" "$w/prepare.gho.orig"
 app_ref=app/$app_id/x86_64/stable
@@ -680,8 +683,8 @@ job_sign
 check "--check refuses a ref under refs/mirrors" rc_is 1
 check "(the message says so)" out_has "refs/mirrors"
 restore_prepared
-# app.other.app/x86_64/stable: as a regex it matches the published app/other.app/x86_64/stable
-dotted=$(printf '%s' "$extra" | sed 's|^app/|app.|')
+# runtime.<id>.Locale/x86_64/stable: as a regex it matches the published runtime/<id>.Locale/x86_64/stable
+dotted=$(printf '%s' "$extra" | sed 's|^runtime/|runtime.|')
 tamper_prepared "mkdir -p refs/heads/$(dirname "$dotted"); printf '%s\n' $extra_head > refs/heads/$dotted"
 job_sign
 check "--check refuses a new ref that matches a published one only as a pattern" rc_is 1
@@ -1009,7 +1012,6 @@ git -C "$origin" update-ref -d refs/heads/gh-pages
 rm -rf "$w/pages" "$w/commits" "$w/dist"
 mkdir "$w/pages"
 ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "first 1.2.3" > /dev/null
-ostree --repo="$w/pages/repo" fake-commit "runtime/$app_id.Locale/x86_64/stable" "first locale 1.2.3" > /dev/null
 run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits"
 fake_release v1.2.2 false KuickShare-x86_64.flatpak
 job_prepare
@@ -1060,6 +1062,99 @@ job_sign
 check "the honest run goes through the same checks, in --check and in finish" rc_is 0
 end_case "files of the repository: only ostree objects, refs, summary files and the config; the collection binding of an appstream commit is empty"
 
+# ---- 6u. only the app ref is exported, listed and signed ----
+make_world 43
+rm -rf "$w/pages" "$w/commits-ext"
+git clone -q --depth 1 --branch gh-pages "file://$origin" "$w/pages"
+ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "built 1.2.3" > /dev/null
+ostree --repo="$w/pages/repo" fake-commit "runtime/$app_id.Debug/x86_64/stable" "built debug 1.2.3" > /dev/null
+ostree --repo="$w/pages/repo" fake-commit "runtime/$app_id.Locale/x86_64/stable" "built locale 1.2.3" > /dev/null
+run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits-ext"
+check "export ignores a built Debug extension and a built Locale: exit 0" rc_is 0
+check "(it lists only the app ref)" same "$(cut -f1 "$w/commits-ext/refs.txt" | tr '\n' ' ')" "base app/$app_id/x86_64/stable "
+check "(the Debug extension is not in the exported repository)" not test -e "$w/commits-ext/repo/refs/heads/runtime/$app_id.Debug/x86_64/stable"
+check "(nor the Locale)" not test -e "$w/commits-ext/repo/refs/heads/runtime/$app_id.Locale/x86_64/stable"
+rm -rf "$w/pages" "$w/commits-ext"
+build_jobs
+job_sign
+check "an honest run goes through" rc_is 0
+mkdir "$w/keep"
+cp -a "$w/checked" "$w/signed-repo" "$w/check.gho" "$w/sign.gho" "$w/keep/"
+# a refs.txt that lists a runtime ref as well (the hash of the crafted file is the one every job is given)
+cp "$w/commits/refs.txt" "$w/refs.honest"
+printf 'runtime/org.kde.Platform/x86_64/6.11\t%s\t-\n' "$(printf runtime | sha256sum | cut -d' ' -f1)" >> "$w/commits/refs.txt"
+job_check
+check "--check refuses a refs.txt with a runtime ref" rc_is 2
+check "(the message names the only ref)" out_has "is not app/$app_id/x86_64/stable"
+rm -rf "$w/checked" "$w/signed-repo" "$w/signwork"
+cp -a "$w/keep/checked" "$w/keep/signed-repo" "$w/"
+cp "$w/keep/check.gho" "$w/keep/sign.gho" "$w/"
+job_unpack
+check "--unpack refuses it" rc_is 2
+check "(nothing was extracted)" not test -e "$w/signwork"
+job_finish
+check "finish refuses it" rc_is 2
+check "(the message says so)" out_has "is not app/$app_id/x86_64/stable"
+rm -rf "$w/x"
+mkdir "$w/x"
+tar -xf "$w/commits/flatpak-commits.tar" -C "$w/x"
+cp "$w/commits/refs.txt" "$w/x/refs.txt"
+tar -C "$w/x" -cf "$w/commits/flatpak-commits.tar" repo refs.txt
+job_prepare
+check "prepare refuses it" rc_is 2
+check "(the message says so)" out_has "is not app/$app_id/x86_64/stable"
+end_case "only the app ref: export ignores a built Debug extension and Locale; a refs.txt with a runtime ref exits 2 in prepare, check, unpack and finish"
+
+# ---- 6v. a published ref that is neither the app, an appstream ref nor a legacy Locale or Debug head ----
+make_world 44
+git clone -q "file://$origin" "$w/pubp"
+git -C "$w/pubp" checkout -q gh-pages
+ostree --repo="$w/pubp/repo" fake-commit "runtime/org.kde.Platform/x86_64/6.11" "a runtime" > /dev/null
+flatpak build-sign --gpg-sign="$(cat "$keys/a/fpr")" --gpg-homedir="$keys/a" --runtime "$w/pubp/repo" org.kde.Platform 6.11
+GNUPGHOME=$keys/a GPG_KEY_ID=$(cat "$keys/a/fpr") "$repo_root/build/flatpak/publish-repo.sh" "$w/pubp" "$SITE_URL"
+git -C "$w/pubp" add -A
+git -C "$w/pubp" commit -q -m "A runtime head, signed"
+git -C "$w/pubp" push -q origin gh-pages
+base_sha=$(git -C "$w/pubp" rev-parse HEAD)
+build_jobs
+check "prepare accepts the signed gh-pages (the refusal is the job of --check)" rc_is 0
+job_check
+check "--check refuses a published runtime head" rc_is 1
+check "(the message says so)" out_has "not the files of an ostree repository"
+check "(the Platform head is the one listed)" out_has "refs/heads/runtime/org.kde.Platform/x86_64/6.11"
+end_case "a published runtime/org.kde.Platform head is refused (the legacy Locale and Debug heads, which every other case publishes, are the only allowed exceptions)"
+
+# ---- 6w. object size guard ----
+make_world 45
+build_jobs
+snapshot_prepared
+big=objects/ab/$(printf 'a%.0s' $(seq 62)).filez
+tamper_prepared "mkdir -p objects/ab && truncate -s 101M $big"
+job_check
+check "--check refuses an object over 100 MiB" rc_is 1
+check "(the message says so)" out_has "over 100 MiB"
+rm -rf "$w/x"
+restore_prepared
+tamper_prepared "mkdir -p objects/ab && truncate -s 100M $big"
+job_check
+check "(one of exactly 100 MiB passes the guard)" rc_is 0
+rm -rf "$w/x"
+restore_prepared
+job_check
+check "the honest run is checked again" rc_is 0
+rm -rf "$w/y"
+mkdir "$w/y"
+tar -xf "$w/checked/checked-repo.tar" -C "$w/y"
+mkdir -p "$w/y/repo/objects/ab"
+truncate -s 101M "$w/y/repo/$big"
+tar -C "$w/y" -cf "$w/checked/checked-repo.tar" repo
+rm -rf "$w/y" "$w/signwork"
+unpack_pinned "$(sha256_of "$w/checked/checked-repo.tar")" "$(out_of "$w/prepare.gho" signlist_sha256)"
+check "unpack refuses it too" rc_is 1
+check "(the message says so)" out_has "over 100 MiB"
+check "(nothing was extracted)" not test -e "$w/signwork"
+end_case "object size guard: a 101 MiB file in the repository fails --check and --unpack, 100 MiB passes"
+
 # ---- 6b. prepare: the keyless job that finishes the repository unsigned ----
 make_world 20
 build_jobs
@@ -1070,12 +1165,14 @@ check "it writes the prepared site and the list" test -s "$w/prepared/prepared.t
 check "it reports the hashes and the base" file_has "$w/prepare.gho" "^prepared_sha256=$(sha256_of "$w/prepared/prepared.tar")$"
 check "(the hash of the list too)" file_has "$w/prepare.gho" "^signlist_sha256=$(sha256_of "$w/prepared/sign-list.txt")$"
 check "(and the base)" file_has "$w/prepare.gho" "^base_sha=$base_sha$"
-check "the list has the two refs of the build and the two appstream refs" same "$(cut -f1 "$w/prepared/sign-list.txt" | tr '\n' ' ')" "app/$app_id/x86_64/stable appstream/x86_64 appstream2/x86_64 runtime/$app_id.Locale/x86_64/stable "
+check "the list has the app ref of the build and the two appstream refs, not the legacy Locale ref" same "$(cut -f1 "$w/prepared/sign-list.txt" | tr '\n' ' ')" "app/$app_id/x86_64/stable appstream/x86_64 appstream2/x86_64 "
 check "the commits of the build are the listed ones" same "$(grep -c "^app/.*	$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/refs.txt")$" "$w/prepared/sign-list.txt")" 1
 check "the prepared site has the repository and the files users add it with" prepared_has "site/repo/summary"
 check "(the .flatpakref too)" prepared_has "site/kuickshare.flatpakref"
 check "the git metadata of the clone is not in it" not prepared_has "site/.git/HEAD"
 check "the summary is not signed yet" not prepared_has "site/repo/summary.sig"
+check "the .flatpakrepo names the default branch" same "$(prepared_file site/kuickshare.flatpakrepo | sed -n 's/^DefaultBranch=//p')" stable
+check "the .flatpakref has the branch and the fields of the .flatpakrepo" same "$(for k in Branch Homepage Comment Description Icon; do prepared_file site/kuickshare.flatpakref | sed -n "s/^$k=//p"; done)" "$(for k in Branch Homepage Comment Description Icon; do if [ "$k" = Branch ]; then echo stable; else prepared_file site/kuickshare.flatpakrepo | sed -n "s/^$k=//p"; fi; done)"
 check "the new commits are not signed" not prepared_has "site/repo/objects/$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/refs.txt").commitmeta"
 check "the GPGKey is byte-identical to the published one" same "$(prepared_file site/kuickshare.flatpakrepo | sed -n 's/^GPGKey=//p')" "$(sed -n 's/^GPGKey=//p' "$site/kuickshare.flatpakrepo")"
 check "(the log says so)" out_has "the GPGKey is the published one"
@@ -1140,7 +1237,6 @@ git -C "$origin" update-ref -d refs/heads/gh-pages
 rm -rf "$w/pages" "$w/commits" "$w/dist"
 mkdir "$w/pages"
 ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "first 1.2.3" > /dev/null
-ostree --repo="$w/pages/repo" fake-commit "runtime/$app_id.Locale/x86_64/stable" "first locale 1.2.3" > /dev/null
 run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits"
 job_prepare
 check "prepare accepts the first release" rc_is 0
@@ -1164,7 +1260,7 @@ unpack_prepared() { rm -rf "$w/x"; mkdir "$w/x"; tar -xf "$w/prepared.orig/prepa
 pack_prepared() { tar -C "$w/x" -cf "$w/prepared/prepared.tar" site; }
 app_ref=app/$app_id/x86_64/stable
 app_commit=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $2 }' "$w/commits/refs.txt")
-locale_commit=$(awk -F'\t' '$1 ~ /^runtime\// { print $2 }' "$w/commits/refs.txt")
+old_commit=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $3 }' "$w/commits/refs.txt") # the published app head: another commit of the repository
 
 # the secret in the environment of the steps that read data of other jobs
 use_secret a
@@ -1233,7 +1329,7 @@ check "sign refuses a prepared site with a symlink, whatever hash prepare report
 check "(the message says plain files)" out_has "not a plain file"
 restore_prepared
 unpack_prepared
-printf '%s\n' "$locale_commit" > "$w/x/site/repo/refs/heads/$app_ref"
+printf '%s\n' "$old_commit" > "$w/x/site/repo/refs/heads/$app_ref"
 pack_prepared
 rehash_prepared
 job_check
@@ -1246,9 +1342,9 @@ check "sign refuses a sign list that is not the one prepare reported" rc_is 1
 rehash_prepared
 job_check
 check "sign refuses a sign list with a ref that is not in refs.txt" rc_is 2
-check "(the message says so)" out_has "is not a ref of the build"
+check "(the message says so)" out_has "bad ref"
 restore_prepared
-awk -F'\t' -v r="$app_ref" -v c="$locale_commit" 'BEGIN { OFS = "\t" } $1 == r { $2 = c } { print }' "$w/prepared.orig/sign-list.txt" > "$w/prepared/sign-list.txt"
+awk -F'\t' -v r="$app_ref" -v c="$old_commit" 'BEGIN { OFS = "\t" } $1 == r { $2 = c } { print }' "$w/prepared.orig/sign-list.txt" > "$w/prepared/sign-list.txt"
 rehash_prepared
 job_check
 check "sign refuses a sign list with another commit than the build made" rc_is 2
@@ -1295,7 +1391,7 @@ check "finish refuses an extra ref" rc_is 1
 check "(the message says so)" out_has "other refs or commits"
 restore_signed
 unpack_signed
-printf '%s\n' "$locale_commit" > "$w/y/repo/refs/heads/$app_ref"
+printf '%s\n' "$old_commit" > "$w/y/repo/refs/heads/$app_ref"
 pack_signed
 job_finish
 check "finish refuses a ref moved to another commit" rc_is 1
@@ -1309,12 +1405,22 @@ check "finish refuses a stray file in the repository" rc_is 1
 check "(the message names the file)" out_has "evil.html"
 restore_signed
 unpack_signed
-obj=$(find "$w/y/repo/objects" -name '*.commit' | head -n 1)
+obj=$w/y/repo/objects/$(printf '%s' "$app_commit" | cut -c1-2)/${app_commit#??}.commit
 echo changed >> "$obj"
 pack_signed
 job_finish
 check "finish refuses a changed object" rc_is 1
 check "(the message says so)" out_has "differs from the prepared one"
+for legacy in Locale Debug; do
+    restore_signed
+    unpack_signed
+    legacy_commit=$(cat "$w/y/repo/refs/heads/runtime/$app_id.$legacy/x86_64/stable")
+    echo changed >> "$w/y/repo/objects/$(printf '%s' "$legacy_commit" | cut -c1-2)/${legacy_commit#??}.commit"
+    pack_signed
+    job_finish
+    check "finish refuses a changed legacy $legacy head" rc_is 1
+    check "(the message says it differs from gh-pages)" out_has "differs from gh-pages"
+done
 restore_signed
 unpack_signed
 rm "$w/y/repo/objects/$(printf '%s' "$app_commit" | cut -c1-2)/${app_commit#??}.commitmeta"
@@ -1482,14 +1588,14 @@ refused_unpack() { # <what> <exit code> <message>: the tree in $w/y goes back as
 fresh_y() { rm -rf "$w/y"; mkdir "$w/y"; tar -xf "$w/checked.orig/checked-repo.tar" -C "$w/y"; }
 app_ref=app/$app_id/x86_64/stable
 app_c=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $2 }' "$w/commits/refs.txt")
-loc_c=$(awk -F'\t' '$1 ~ /^runtime\// { print $2 }' "$w/commits/refs.txt")
+old_c=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $3 }' "$w/commits/refs.txt")
 evil_c=$(printf evil | sha256sum | cut -d' ' -f1)
 fresh_y
 awk -F'\t' -v c="$app_c" -v e="$evil_c" 'BEGIN { OFS = "\t" } $2 == c { $2 = e } { print }' "$w/checked.orig/sign-list.txt" > "$w/checked/sign-list.txt"
 refused_unpack "a sign list of its own, with the hash of its archive (the pin of the list is prepare's)" 1 "not the one the earlier job produced"
 cp "$w/checked.orig/sign-list.txt" "$w/checked/sign-list.txt"
 fresh_y
-printf '%s\n' "$loc_c" > "$w/y/repo/refs/heads/$app_ref"
+printf '%s\n' "$old_c" > "$w/y/repo/refs/heads/$app_ref"
 refused_unpack "a ref that points to another commit than the listed one" 1 "not the ones prepare-flatpak made"
 fresh_y
 echo '# changed' >> "$w/y/repo/$(objfile "$app_c")"
@@ -1512,7 +1618,7 @@ refused_unpack "a stray file at the top of repo/" 1 "entries at its top"
 fresh_y
 mkdir -p "$w/y/repo/refs/heads/app/evil.app/x86_64"
 printf '%s\n' "$app_c" > "$w/y/repo/refs/heads/app/evil.app/x86_64/stable"
-refused_unpack "a ref that prepare did not make" 1 "not the ones prepare-flatpak made"
+refused_unpack "a ref that is not the app, an appstream ref or the legacy Locale (the path check comes before the list of heads)" 1 "not the files of an ostree repository"
 fresh_y
 app_parent=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $3 }' "$w/commits/refs.txt")
 echo '# changed' >> "$w/y/repo/$(objfile "$app_parent")"
@@ -1562,11 +1668,10 @@ end_case "check and sign share only the check's output: unpack runs no ostree, f
 # ---- 6s. unlisted refs: the summary the key signs lists them, so prepare pins them ----
 make_world 39
 add_published_ref
-add_published_ref app/other2.app/x86_64/stable
 build_jobs
 job_check
 check "the check passes with an unlisted published ref" rc_is 0
-check "(the extra ref is not on the sign list)" not file_has "$w/checked/sign-list.txt" "other.app"
+check "(the extra ref is not on the sign list)" not file_has "$w/checked/sign-list.txt" "Locale"
 check "prepare reports the hash of every head" test -n "$(out_of "$w/prepare.gho" heads_sha256)"
 cp -a "$w/checked" "$w/checked.orig"
 list_pin=$(out_of "$w/prepare.gho" signlist_sha256)
@@ -1582,10 +1687,10 @@ fresh_y
 echo '# changed' >> "$w/y/repo/$(objfile "$extra_head")"
 refused_unpack "an unlisted head whose commit object was swapped (its xa.metadata would go into the summary)" 1 "do not hash to their names"
 fresh_y
-# two unlisted refs next to each other: B is dropped and its line is appended to the file of A, so that the text "ref TAB commit"
+# the unlisted ref is dropped and its line is appended to the file of the ref before it, so that the text "ref TAB commit"
 # of every head, rebuilt from the files, is the honest one
 rm "$w/y/repo/refs/heads/$extra"
-printf '%s\t%s\n' "$extra" "$extra_head" >> "$w/y/repo/refs/heads/app/other.app/x86_64/stable"
+printf '%s\t%s\n' "$extra" "$extra_head" >> "$w/y/repo/refs/heads/$app_ref"
 refused_unpack "an unlisted ref dropped and its line hidden in the file of the ref before it" 1 "cannot list the refs"
 end_case "unlisted refs: a moved, dropped or added ref, a swapped head and a ref file that holds more than a commit id are refused by the unpack step, before the key"
 
@@ -1763,7 +1868,7 @@ check "it is marked a pre-release instead, with its assets" state_is "prerelease
 end_case "rollback: gh-pages-previous restores the old repository; the release becomes a pre-release, not a draft"
 
 # ---- 13b. a rerun after the publication: nothing is uploaded again ----
-full_release 43
+full_release 46
 check "the release went through" rc_is 0
 pushed=$(pages_head)
 job_publish
@@ -1775,7 +1880,7 @@ check "the release is still published and the latest" state_is "published 5 late
 end_case "rerun after the publication: every file is already on the immutable release, so publish only checks it"
 
 # ---- 13c. a published release with a file of other content ----
-make_world 44
+make_world 47
 build_jobs
 job_verify
 job_sign
@@ -1896,7 +2001,6 @@ base_sha=-
 rm -rf "$w/pages" "$w/commits" "$w/dist"
 mkdir "$w/pages"
 ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "first 1.2.3" > /dev/null
-ostree --repo="$w/pages/repo" fake-commit "runtime/$app_id.Locale/x86_64/stable" "first locale 1.2.3" > /dev/null
 run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits"
 check "the export records no base" file_has "$w/commits/refs.txt" "^base	-$"
 make_assets "$w/dist" 1.2.3

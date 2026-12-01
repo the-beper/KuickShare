@@ -4,9 +4,12 @@
 # compare what the prepare job wrote.
 # Usage: GPG_KEY_B64=<base64 of the binary public key> build/flatpak/write-site-files.sh <site-dir> <base-url>
 set -eu
+# app_id and branch: the repository files and flatpak-lib.sh name the same app and branch.
+# shellcheck source=build/release/flatpak-lib.sh
+. "$(dirname "$0")/../release/flatpak-lib.sh"
 site=$(readlink -f "$1")
 url=${2%/}
-id=io.github.the_beper.KuickShare
+id=$app_id
 key=${GPG_KEY_B64:?GPG_KEY_B64 is empty or not set: it must be the base64 of the binary public key}
 
 cat > "$site/kuickshare.flatpakrepo" <<REPO
@@ -17,6 +20,7 @@ Homepage=https://github.com/the-beper/KuickShare
 Comment=Quick Share client for KDE Plasma
 Description=Send files, text and links between your Linux desktop and Android phones.
 Icon=$url/icon.svg
+DefaultBranch=$branch
 GPGKey=$key
 REPO
 
@@ -24,9 +28,13 @@ cat > "$site/kuickshare.flatpakref" <<REF
 [Flatpak Ref]
 Title=KuickShare
 Name=$id
-Branch=stable
+Branch=$branch
 Url=$url/repo/
 SuggestRemoteName=kuickshare
+Homepage=https://github.com/the-beper/KuickShare
+Comment=Quick Share client for KDE Plasma
+Description=Send files, text and links between your Linux desktop and Android phones.
+Icon=$url/icon.svg
 IsRuntime=false
 RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo
 GPGKey=$key
