@@ -46,7 +46,7 @@ mkdir -m 700 "$GNUPGHOME"
 
 rel=$repo_root/build/release
 app_id=io.github.the_beper.KuickShare
-total=43
+total=44
 n=0
 passed=0
 failed=0
@@ -485,6 +485,51 @@ check "publish refuses a tag that moved" rc_fails
 check "(the message says where it points now)" out_has "points to"
 check "and created no release" state_is none
 end_case "tag and version mismatch: wrong version, malformed tags, wrong commit, not on main, tag moved before publish"
+
+# ---- 5b. manual run: check-version.sh --current, no tag ----
+make_world 5b
+run env GITHUB_OUTPUT="$w/tag.gho" "$rel/check-version.sh"
+check "a tag run writes the version and the tag" same "$(cat "$w/tag.gho")" "version=1.2.3
+tag=v1.2.3"
+git -C "$w/checkout" tag -d v1.2.3 > /dev/null
+git -C "$seed" checkout -q -b side
+echo side > "$seed/side.txt"
+git -C "$seed" add -A
+git -C "$seed" commit -q -m "Side"
+git -C "$seed" push -q "$origin" side
+git -C "$w/checkout" fetch -q origin side
+side_sha=$(git -C "$seed" rev-parse side)
+git -C "$w/checkout" checkout -q --detach "$side_sha"
+job_current() { run env -u RELEASE_TAG GITHUB_SHA="${1-$side_sha}" GITHUB_OUTPUT="$w/current.gho" "$rel/check-version.sh" --current; }
+rm -f "$w/current.gho"
+job_current
+check "with no tag, off main, it passes" rc_is 0
+check "it writes the version of the sources" file_has "$w/current.gho" "^version=1.2.3$"
+check "and the tag v<version>" file_has "$w/current.gho" "^tag=v1.2.3$"
+rm -f "$w/current.gho"
+run env GITHUB_SHA="$side_sha" GITHUB_OUTPUT="$w/current.gho" "$rel/check-version.sh" --current
+check "a RELEASE_TAG in the environment is refused as bad input" rc_is 2
+check "and nothing is written" not test -e "$w/current.gho"
+run env -u RELEASE_TAG GITHUB_SHA="$side_sha" "$rel/check-version.sh" --other
+check "an unknown option is refused as bad input" rc_is 2
+job_current "$(git -C "$seed" rev-parse main)"
+check "a SHA that is not HEAD fails" rc_is 1
+check "(the message names both commits)" out_has "HEAD is $side_sha"
+job_current not-a-sha
+check "a SHA that is not a commit id is refused as bad input" rc_is 2
+sed -i 's/^version = "1.2.3"/version = "1.2.4"/' "$w/checkout/Cargo.toml"
+job_current
+check "Cargo.toml and CMakeLists.txt that differ fail" rc_is 1
+check "(the message names both files)" out_has "Cargo.toml says '1.2.4', src/shell/CMakeLists.txt says '1.2.3'"
+git -C "$w/checkout" checkout -q -- Cargo.toml
+sed -i 's/<release version="1.2.3"/<release version="1.2.4"/' "$w/checkout/data/$app_id.metainfo.xml"
+job_current
+check "a metainfo that differs fails" rc_is 1
+check "(the message names the metainfo)" out_has "metainfo is '1.2.4'"
+git -C "$w/checkout" checkout -q -- "data/$app_id.metainfo.xml"
+job_current
+check "the untouched sources pass again" rc_is 0
+end_case "manual run: --current passes with no tag and off main; refuses a tag in the environment, a SHA that is not HEAD, files that disagree"
 
 # ---- 6. failed build and failed sign ----
 make_world 7

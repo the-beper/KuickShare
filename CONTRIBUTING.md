@@ -196,6 +196,23 @@ The jobs that prepare, check, sign and finish the repository run on `ubuntu-24.0
 
 There are no static deltas, because the signed summary would have to list them (see the header of `publish-repo.sh`, which also deletes those of earlier releases). Bringing them back means a keyless job that makes them from the signed repository and a second signing step for the summary only.
 
+### Manual run
+
+A manual run builds, prepares and checks on the runners like a tag run and never signs or publishes, so a change to the release scripts or to `release.yml` can be tried on its branch before it is merged. Start it with `gh workflow run release.yml --ref <branch>` *(not verified: never run yet)* or from Actions, Release, Run workflow, on a branch. It takes no input.
+
+| Job | On a manual run |
+|---|---|
+| `validate` | Runs `check-version.sh --current`: the version is the one in `Cargo.toml`, `src/shell/CMakeLists.txt` and the first `<release>` of the metainfo, which must agree, and HEAD must be the commit of the run. No tag, `main` or newest-tag check; the tag the later jobs see is `v<version>` |
+| `ci-gate` | Runs, but skips the wait for the CI run |
+| `build-appimage`, `build-tarball`, `build-flatpak`, `verify`, `prepare-flatpak`, `check-flatpak` | Run as for a tag |
+| `sign-flatpak`, `finish-flatpak`, `publish` | Skipped: `sign-flatpak` runs on a tag push only and the other two need it |
+
+The run leaves only artifacts, unsigned and kept 14 days. It writes no release, no `gh-pages` and no tag, and no job gains a permission. It has its own concurrency group (`release-build-only`), because GitHub keeps one pending run per group and a pending manual run would cancel a pending tag run.
+
+Dispatch a branch only after reading its `.github/` and `build/` diff. A dispatched branch runs its own `release.yml`, so the `if:` of `sign-flatpak` protects nothing. The signing key is protected only by the `release-signing` environment: its deployment rule must be of type Tag and match `v*`, and it has a required reviewer ([Signing key](#signing-key)). The check of the tag on the remote in `publish` stops a release, not the signing: a branch that also changes `publish.sh` gets past it.
+
+GitHub offers the trigger only once a `release.yml` with `workflow_dispatch` is on `main`; after that any branch can be dispatched with its own copy *(not verified)*. A manual run that overlaps a release can fail with `stale base` when the release moves `gh-pages` between `prepare-flatpak` and `check-flatpak` *(not verified)*: run it again.
+
 ### When a run fails
 
 "Re-run failed jobs" resumes at the failed job. `publish` is idempotent while the release is a draft: an asset with the same content is skipped, a different one stops the run, nothing is overwritten, and `gh-pages` is pushed only if it is not already the new site. "Re-run all jobs" rebuilds.
@@ -213,6 +230,7 @@ There are no static deltas, because the signed summary would have to list them (
 | `Pages does not serve the new ...` (exit 1 in `publish`) | The release stays a draft. "Re-run failed jobs" when Pages is up |
 | `<file> is on the release vX.Y.Z with another content: refusing to overwrite it` (exit 1 in `publish`) | Find out why the content differs. Deleting an asset works only while the release is a draft: delete the wrong one by hand, then re-run `publish` |
 | `the newest release tag is vX.Y.Z` (`validate`) | A newer release tag exists, so this tag cannot be released. If the newer tag was a mistake and has no release, delete it and re-run; otherwise cut the next version |
+| `Cargo.toml says 'X', src/shell/CMakeLists.txt says 'Y'` or `Cargo.toml says 'X', the first <release> of the metainfo is 'Y'` (`validate`, manual run) | The three version files of the branch disagree (a bad merge, or a bump by hand): make them agree, push and dispatch again |
 | `ci-gate` fails (`CI failed on this commit`, or no finished CI run after 20 minutes) | Fix on `main`, then tag the new commit; or push the tagged commit to `main`, wait for its CI and re-run the job. Do not move a tag that was pushed: delete it and push a new one only if no release exists for it |
 | Three tags pushed in quick succession | The `release` concurrency group keeps one running and one pending run, so GitHub cancels the middle one, and `validate` refuses a tag below the newest: cut the next version |
 | `release vX.Y.Z is already published without <file>` or `<file> is on the published release vX.Y.Z with other content` (exit 1 in `publish`), for example after a release published by hand | `publish` continues a published release only when every file is already on it with the same SHA-256. After the publication use "Re-run failed jobs", never "Re-run all jobs", which rebuilds the files (whether the rebuild gives the same bytes is *(not verified)*). It cannot be repaired: delete it (`gh release delete vX.Y.Z`; the tag name is then not reusable) and release the next version. A draft made by hand is still recoverable: `publish` adds the missing files |
