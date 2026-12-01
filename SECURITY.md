@@ -27,7 +27,7 @@ These come from the Quick Share protocol, from the library used for it (`rqs_lib
 
 - **Senders are not authenticated.** The device name is chosen by the sender. A device in *Trusted devices* is recognised by name and the MAC address read when its request arrived, so someone on the same network who copies both would be accepted. The trusted devices of older versions (name and address only) were deleted once for this reason, with a notice; the feature stays. Use trusted devices only on networks you trust.
 - The announcement from a paired computer is matched by IP address for 60 seconds; `Unpair` voids an unused one.
-- The consent token is not a secret: any program of your user on the session bus can read it, call `Accept` and allow the open firewall zone (`RequestWifiUpgrade`). The bus is the trust boundary.
+- The consent token is not a secret: any program of your user on the session bus can read it from `TransferUpdated`, answer the transfer with `AnswerTransfer` and allow the open firewall zone (`RequestWifiUpgrade`). The bus is the trust boundary.
 - A crash, SIGKILL or power loss while a file is being received can leave the hidden `.kuickshare-incoming-…` folder with the partial file in the download folder; a later receive into that folder removes it once nothing in it changed for an hour (an offer that does not fit the free space looks too); a subfolder put inside it stays. Cancel, decline, errors, disconnects and timeouts remove it at once.
 - A sender you accept can use the free space of the download folder down to the reserve of 32 MiB.
 - Many addresses can hold the 32 LAN session slots until the handshake and idle limits end them, and each session can hold about 10 MiB of memory before you answer.

@@ -154,16 +154,9 @@ impl From<UpgradeRefused> for UpgradeError {
 }
 
 impl Service {
-    /// The one way a user answer reaches the library. `token` is `None` for the legacy methods.
-    async fn answer(
-        &self,
-        id: &str,
-        token: Option<u64>,
-        answer: Answer,
-    ) -> Result<(), AnswerError> {
-        let resolved = self
-            .consents
-            .resolve(id, token, answer, By::User, Instant::now())?;
+    /// The one way a user answer reaches the library.
+    async fn answer(&self, id: &str, token: u64, answer: Answer) -> Result<(), AnswerError> {
+        let resolved = self.consents.resolve(id, token, answer, Instant::now())?;
         // The accept is on its way; saving the device may wait for the core lock, which a send
         // can hold for seconds.
         if let Some(mac) = resolved.mac {
@@ -176,18 +169,6 @@ impl Service {
 
 #[interface(name = "io.github.the_beper.KuickShare1")]
 impl Service {
-    /// Accepts a transfer that waits for an answer. Fails when none does for `id` (unknown,
-    /// already answered, expired). It cannot tell a reused id from the original: prefer
-    /// `AnswerTransfer`.
-    async fn accept(&self, id: &str) -> Result<(), AnswerError> {
-        self.answer(id, None, Answer::Accept).await
-    }
-
-    /// Declines a transfer that waits for an answer; fails when none does for `id`.
-    async fn decline(&self, id: &str) -> Result<(), AnswerError> {
-        self.answer(id, None, Answer::Decline).await
-    }
-
     /// Answers the transfer `id` whose `TransferUpdated` carried the key `consent`. `answer` is
     /// "accept", "accept_and_trust" (accept and remember the sender by name and by the MAC
     /// address seen when the transfer arrived; fails, leaving the transfer waiting, when that
@@ -204,7 +185,7 @@ impl Service {
     ) -> Result<(), AnswerError> {
         let answer = Answer::parse(answer)
             .ok_or_else(|| AnswerError::InvalidArgs(format!("unknown answer {answer:?}")))?;
-        self.answer(id, Some(consent), answer).await
+        self.answer(id, consent, answer).await
     }
 
     /// Cancels a transfer, also one that is still "Starting" (choosing its route): that send is
@@ -450,13 +431,6 @@ impl Service {
         self.core.lock().await.trust().peers_json()
     }
 
-    /// Trust the sender of this transfer (matched by name and MAC address, which another device on
-    /// the same network can copy). Works only while the transfer waits for an answer, or within
-    /// 30 s after the user accepted it; prefer `AnswerTransfer` with "accept_and_trust".
-    async fn allow_device(&self, id: &str) -> fdo::Result<()> {
-        self.core.lock().await.allow_device(id).map_err(failed)
-    }
-
     async fn forget_allowed(&self, name: &str, mac: &str) {
         self.core.lock().await.forget_allowed(name, mac);
     }
@@ -502,28 +476,6 @@ impl Service {
         self.core.lock().await.settings().wifi_upgrade
     }
 
-    /// Legacy write: it cannot carry the firewall consent, so it never grants it and takes back
-    /// any given (see `RequestWifiUpgrade`). It goes through the same gate: turning the upgrade
-    /// on while the requirements report proves that neither sending nor receiving can work fails
-    /// with `org.freedesktop.DBus.Error.AccessDenied`, and nothing changes.
-    #[zbus(property)]
-    async fn set_wifi_upgrade(
-        &self,
-        enabled: bool,
-        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
-    ) -> zbus::Result<()> {
-        let change = change_wifi_upgrade(&self.core, &self.requirements, enabled, false)
-            .await
-            .map_err(|e| match e {
-                UpgradeRefused::RequirementsBlocked => fdo::Error::AccessDenied(e.to_string()),
-                UpgradeRefused::InsecureNeedsUpgrade => fdo::Error::InvalidArgs(e.to_string()),
-            })?;
-        if change.insecure_before {
-            let _ = self.insecure_hotspot_allowed_changed(&emitter).await;
-        }
-        Ok(())
-    }
-
     /// Whether a Wi-Fi network shared by a phone is joined without asking first.
     #[zbus(property)]
     async fn wifi_auto_join(&self) -> bool {
@@ -538,8 +490,8 @@ impl Service {
     /// The single way to change the Wi-Fi upgrade together with the firewall consent.
     /// `enabled` is saved. `allow_insecure_hotspot` lets the computer's hotspot use an open
     /// firewall zone when the firewall refuses to open its one port, for this session only: it is
-    /// kept in memory, and any other write to the upgrade (`WifiUpgrade`, `RequestWifiUpgrade`
-    /// without it, `ResetSettings`) takes it back. `(false, true)` fails with `InvalidArgs`.
+    /// kept in memory, and any other write to the upgrade (`RequestWifiUpgrade` without it,
+    /// `ResetSettings`) takes it back. `(false, true)` fails with `InvalidArgs`.
     /// Turning the upgrade on (it was off) is judged by `WifiRequirements`: when neither sending
     /// nor receiving can work on this computer it fails with `RequirementsBlocked` (under
     /// `io.github.the_beper.KuickShare1.Error`) and nothing changes; when only one direction
@@ -1125,12 +1077,8 @@ fn consent_step(
     }
 
     if client.state != Some(TransferState::WaitingForUserConsent) {
-        if is_final_state {
-            consents.finish(id);
-        } else {
-            // It moved on: nobody answers it any more.
-            consents.close(id);
-        }
+        // It moved on or ended: nobody answers it any more.
+        consents.close(id);
         return true;
     }
 
@@ -1166,9 +1114,7 @@ fn consent_step(
             })
     });
     if let Some((name, by)) = auto
-        && consents
-            .resolve(id, Some(token), Answer::Accept, by, now)
-            .is_ok()
+        && consents.resolve(id, token, Answer::Accept, now).is_ok()
     {
         if by == By::TrustedDevice {
             event.always_accepted.clone_from(&name);
@@ -2172,26 +2118,15 @@ mod tests {
         assert!(h.step(WAITING, &receiving, &mut e));
         assert_eq!((e.consent, h.consents.token(WAITING)), (0, None));
 
-        // Accepted by the user, it can still be trusted until it ends.
-        let mut e = event("10.0.0.5:4001", "WaitingForUserConsent", "2222");
-        h.step("10.0.0.5:4001", &waiting(), &mut e);
-        h.consents
-            .resolve(
-                "10.0.0.5:4001",
-                Some(e.consent),
-                Answer::Accept,
-                By::User,
-                Instant::now(),
-            )
-            .unwrap();
-        let finished = client(TransferKind::Inbound, TransferState::Finished, &["a"]);
-        let mut e = event("10.0.0.5:4001", "Finished", "2222");
-        assert!(h.step("10.0.0.5:4001", &finished, &mut e));
-        assert!(
-            h.consents
-                .allow_trust("10.0.0.5:4001", Instant::now())
-                .is_err()
-        );
+        // A final event while the consent waits ends it too.
+        const OTHER: &str = "10.0.0.5:4009";
+        let mut e = event(OTHER, "WaitingForUserConsent", "2222");
+        h.step(OTHER, &waiting(), &mut e);
+        assert!(h.consents.token(OTHER).is_some());
+        let cancelled = client(TransferKind::Inbound, TransferState::Cancelled, &[]);
+        let mut e = event(OTHER, "Cancelled", "2222");
+        assert!(h.step(OTHER, &cancelled, &mut e));
+        assert_eq!((e.consent, h.consents.token(OTHER)), (0, None));
     }
 
     #[test]
@@ -2314,8 +2249,6 @@ mod tests {
                 .await
                 .is_err()
         );
-        assert!(service.accept(WAITING).await.is_err());
-        assert!(service.decline(WAITING).await.is_err());
         assert_eq!(accepted(&sent.try_recv().unwrap()), Some(true));
         assert!(sent.try_recv().is_err(), "one answer, one action");
     }
@@ -2350,19 +2283,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(accepted(&sent.try_recv().unwrap()), Some(false));
-    }
-
-    #[tokio::test]
-    async fn legacy_answers_work_only_while_a_transfer_waits() {
-        let (service, mut sent) = test_service();
-        assert!(service.accept("10.0.0.9:1").await.is_err());
-        assert!(service.decline("10.0.0.9:1").await.is_err());
-        service
-            .consents
-            .open_for_test(WAITING, "Pixel", None, Instant::now());
-        service.decline(WAITING).await.unwrap();
-        assert_eq!(accepted(&sent.try_recv().unwrap()), Some(false));
-        assert!(sent.try_recv().is_err());
     }
 
     #[tokio::test]

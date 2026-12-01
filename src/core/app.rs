@@ -49,7 +49,7 @@ pub type SharedHistory = Arc<StdMutex<History>>;
 /// id used with the library); the transfer events are reported under the original id.
 pub type Redirects = Arc<StdMutex<HashMap<String, String>>>;
 
-/// Where Accept, Decline and Cancel send their action: the library's event channel of the running
+/// Where AnswerTransfer and Cancel send their action: the library's event channel of the running
 /// engine (`None` while it is stopped). It is shared with the D-Bus service, so these calls never
 /// wait for the `Core` lock, which a restart can hold for seconds.
 #[derive(Clone, Default)]
@@ -502,7 +502,7 @@ impl Core {
         self.emit_unfinished(unfinished).await;
     }
 
-    /// Stops the engine and forgets what belonged to it. Accept, Decline and Cancel fail at once:
+    /// Stops the engine and forgets what belonged to it. AnswerTransfer and Cancel fail at once:
     /// the old transfers end anyway, and their tokens must not answer a transfer that gets the
     /// same id later. The consents are forgotten (`Consents::clear`) only after the forwarders
     /// emitted the last events of the old engine, which that call would make them drop. Returns
@@ -556,18 +556,6 @@ impl Core {
 
     fn control_addr(&self, endpoint_id: &str) -> Result<SocketAddr> {
         control_addr(&self.endpoints, endpoint_id)
-    }
-
-    /// Remembers the sender of an incoming transfer: from now on its transfers are accepted
-    /// without asking. Works only while the transfer waits for an answer, or within
-    /// `consent::TRUST_GRACE` after the user accepted it, and binds the device to the MAC address
-    /// read when the consent opened (same network only). Outbound and finished transfers are
-    /// refused. `AnswerTransfer` with `accept_and_trust` is the way that cannot race with the
-    /// accept.
-    pub fn allow_device(&mut self, transfer_id: &str) -> Result<()> {
-        let (name, mac) = self.consents.allow_trust(transfer_id, Instant::now())?;
-        self.remember_device(name, mac);
-        Ok(())
     }
 
     /// Adds a trusted device (name and the MAC address verified by the consent) and saves.
@@ -984,7 +972,7 @@ impl Core {
         }
     }
 
-    /// The handle the D-Bus service uses for Accept and Decline (see `LibActions`).
+    /// The handle the D-Bus service uses for `AnswerTransfer` and `Cancel` (see `LibActions`).
     pub fn lib_actions(&self) -> LibActions {
         self.lib_actions.clone()
     }
@@ -2092,7 +2080,7 @@ impl From<InsecureNeedsUpgrade> for UpgradeRefused {
 /// not let a later write overtake it. Not the `Core` lock, which the report must not hold.
 static UPGRADE_WRITES: Mutex<()> = Mutex::const_new(());
 
-/// The one gate on every write of the Wi-Fi upgrade setting (the method, the legacy property).
+/// The one gate on every write of the Wi-Fi upgrade setting (`RequestWifiUpgrade`).
 ///
 /// Turning the upgrade on (it was off) is judged by the requirements report, which is awaited
 /// *without* the `Core` lock: both directions proven blocked is refused, anything else is saved
@@ -2403,34 +2391,9 @@ mod tests {
         );
     }
 
-    /// `allow_device` must refuse an outbound transfer and an inbound one that is already
-    /// finished; it must say so by the transfer state, before looking at the ARP table (so the
-    /// error does not mention the MAC address) and must not touch the allowed list.
-    #[test]
-    fn allow_device_refuses_outbound_and_finished() {
-        let mut core = test_core();
-        seed_active(&core, "10.0.0.5:4000", "outbound", "SendingFiles", "phone");
-        seed_active(&core, "10.0.0.6:4000", "inbound", "Finished", "tablet");
-        for id in ["10.0.0.5:4000", "10.0.0.6:4000"] {
-            let err = core.allow_device(id).unwrap_err();
-            assert_eq!(
-                err.downcast_ref::<crate::consent::ConsentError>(),
-                Some(&crate::consent::ConsentError::NotWaiting),
-                "refused for the wrong reason: {err}"
-            );
-            assert!(!err.to_string().contains("MAC"));
-            assert!(core.allowed_json() == "[]", "nothing may be trusted");
-        }
-    }
-
     #[tokio::test]
-    async fn trusting_follows_the_consent_not_the_active_list() {
-        let mut core = test_core();
-        // Seen as incoming and active, but no consent waits for it: refused.
-        seed_active(&core, "10.0.0.7:4000", "inbound", "ReceivingFiles", "phone");
-        assert!(core.allow_device("10.0.0.7:4000").is_err());
-        assert_eq!(core.allowed_json(), "[]");
-        // Restarting forgets the consents.
+    async fn restarting_forgets_the_consents() {
+        let core = test_core();
         let consents = core.consents();
         consents.open_for_test("10.0.0.8:4000", "phone", None, Instant::now());
         core.consents.clear();

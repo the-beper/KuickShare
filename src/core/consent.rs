@@ -1,11 +1,11 @@
 //! The one rule for answering an incoming transfer.
 //!
 //! A transfer that waits for the user has an entry here, with a random token, a deadline and the
-//! device name, address and MAC address seen when it opened. Every way of accepting it goes
-//! through `Consents::resolve`: the D-Bus methods, the paired-computer and trusted-device
-//! auto-accept. The entry is removed before the answer is sent, so a consent is answered once
-//! even when several answers race, an expired consent is never accepted, and a prompt that
-//! outlived its transfer (the id was reused) cannot answer the new one. Two paths only decline
+//! device name, address and MAC address seen when it opened. Every way of accepting it goes through
+//! `Consents::resolve`: `AnswerTransfer`, the notification buttons, the paired-computer and
+//! trusted-device auto-accept. The entry is removed before the answer is sent, so a consent is
+//! answered once even when several answers race, an expired consent is never accepted, and a prompt
+//! that outlived its transfer (the id was reused) cannot answer the new one. Two paths only decline
 //! and so do not need a verdict: `expire` (the time is over) and `force_decline` (the name guard).
 //!
 //! The book has a lock of its own and never takes the `Core` lock: answering must work while a
@@ -28,8 +28,6 @@ use crate::{allowed, app::LibActions};
 
 /// How long a transfer waits for an answer before it is declined.
 pub const CONSENT_TIMEOUT: Duration = Duration::from_secs(300);
-/// How long after the user accepted a transfer the sender can still be trusted (`AllowDevice`).
-pub const TRUST_GRACE: Duration = Duration::from_secs(30);
 /// Transfers waiting for an answer at once; more are declined, so a flood of senders cannot pile
 /// up prompts.
 const MAX_PENDING: usize = 32;
@@ -76,10 +74,9 @@ impl Answer {
     }
 }
 
-/// Who answers. Only an answer of the user lets the sender be trusted afterwards.
+/// Who accepts a transfer without asking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum By {
-    User,
     PairedComputer,
     TrustedDevice,
 }
@@ -139,18 +136,9 @@ struct Pending {
     mac: Option<String>,
 }
 
-/// A transfer the user accepted: its sender can still be trusted for `TRUST_GRACE`.
-struct Recent {
-    device: String,
-    ip: Option<IpAddr>,
-    mac: Option<String>,
-    until: Instant,
-}
-
 #[derive(Default)]
 struct Book {
     pending: HashMap<String, Pending>,
-    recent: HashMap<String, Recent>,
     last_refusal_log: Option<Instant>,
 }
 
@@ -243,7 +231,6 @@ impl Consents {
                 return Opened::Token(entry.token);
             }
             book.pending.remove(id);
-            book.recent.remove(id);
         }
         let ble = is_ble(id);
         let lan = book.pending.keys().filter(|id| !is_ble(id)).count();
@@ -296,8 +283,7 @@ impl Consents {
         self.book().pending.get(id).and_then(|e| e.mac.clone())
     }
 
-    /// Answers the consent of `id`. `token` is the one `TransferUpdated` carried; `None` is the
-    /// legacy path (`Accept` and `Decline`), which cannot tell a reused id from the original.
+    /// Answers the consent of `id`. `token` is the one `TransferUpdated` carried.
     ///
     /// The entry is removed before the answer is sent, so of two racing answers one gets
     /// `NotWaiting`. An accept after the deadline declines the transfer instead. An
@@ -306,9 +292,8 @@ impl Consents {
     pub fn resolve(
         &self,
         id: &str,
-        token: Option<u64>,
+        token: u64,
         answer: Answer,
-        by: By,
         now: Instant,
     ) -> Result<Resolved, ConsentError> {
         let mut book = self.book();
@@ -317,7 +302,7 @@ impl Consents {
             .get(id)
             .ok_or(ConsentError::NotWaiting)?
             .clone();
-        if token.is_some_and(|t| t != entry.token) {
+        if token != entry.token {
             return Err(ConsentError::StaleToken);
         }
         if answer != Answer::Decline && now >= entry.deadline {
@@ -333,17 +318,6 @@ impl Consents {
             None
         };
         book.pending.remove(id);
-        if answer != Answer::Decline && by == By::User {
-            book.recent.insert(
-                id.to_owned(),
-                Recent {
-                    device: entry.device.clone(),
-                    ip: entry.ip,
-                    mac: entry.mac,
-                    until: now + TRUST_GRACE,
-                },
-            );
-        }
         drop(book);
         let action = if answer == Answer::Decline {
             TransferAction::ConsentDecline
@@ -357,24 +331,6 @@ impl Consents {
             device: entry.device,
             mac,
         })
-    }
-
-    /// The sender of `id` for the legacy `AllowDevice`: only while its consent is pending, or
-    /// within `TRUST_GRACE` after the user accepted it. Returns the name and the verified MAC
-    /// address.
-    pub fn allow_trust(&self, id: &str, now: Instant) -> Result<(String, String), ConsentError> {
-        let mut book = self.book();
-        book.recent.retain(|_, r| now < r.until);
-        if let Some(entry) = book.pending.get(id) {
-            if now >= entry.deadline {
-                return Err(ConsentError::Expired);
-            }
-            let mac = self.verified_mac(&entry.device, entry.ip, entry.mac.as_deref())?;
-            return Ok((entry.device.clone(), mac));
-        }
-        let recent = book.recent.get(id).ok_or(ConsentError::NotWaiting)?;
-        let mac = self.verified_mac(&recent.device, recent.ip, recent.mac.as_deref())?;
-        Ok((recent.device.clone(), mac))
     }
 
     /// The MAC address stored at open, if the address still has it.
@@ -404,24 +360,15 @@ impl Consents {
         let _ = self.actions.send(id, TransferAction::ConsentDecline);
     }
 
-    /// The transfer moved on (or stopped waiting): nobody answers it any more. The sender can
-    /// still be trusted for a while if the user accepted it.
+    /// The transfer moved on (or stopped waiting): nobody answers it any more.
     pub fn close(&self, id: &str) {
         self.book().pending.remove(id);
-    }
-
-    /// The transfer is over: forgets everything about it.
-    pub fn finish(&self, id: &str) {
-        let mut book = self.book();
-        book.pending.remove(id);
-        book.recent.remove(id);
     }
 
     /// Declines every consent whose time is over and returns their ids. Called by one ticker.
     pub fn expire(&self, now: Instant) -> Vec<String> {
         let expired: Vec<String> = {
             let mut book = self.book();
-            book.recent.retain(|_, r| now < r.until);
             let expired: Vec<String> = book
                 .pending
                 .iter()
@@ -444,7 +391,6 @@ impl Consents {
         let mut book = self.book();
         self.generation.fetch_add(1, Ordering::SeqCst);
         book.pending.clear();
-        book.recent.clear();
     }
 }
 
@@ -488,13 +434,8 @@ mod tests {
                 .unwrap()
         }
 
-        fn answer(
-            &self,
-            id: &str,
-            token: Option<u64>,
-            answer: Answer,
-        ) -> Result<Resolved, ConsentError> {
-            self.consents.resolve(id, token, answer, By::User, self.t0)
+        fn answer(&self, id: &str, token: u64, answer: Answer) -> Result<Resolved, ConsentError> {
+            self.consents.resolve(id, token, answer, self.t0)
         }
 
         /// The actions sent so far, as (id, accepted).
@@ -514,17 +455,17 @@ mod tests {
     fn accept_needs_pending() {
         let mut f = Fixture::new();
         assert_eq!(
-            f.answer(ID, None, Answer::Accept),
+            f.answer(ID, 1, Answer::Accept),
             Err(ConsentError::NotWaiting)
         );
         assert_eq!(
-            f.answer(ID, None, Answer::Decline),
+            f.answer(ID, 1, Answer::Decline),
             Err(ConsentError::NotWaiting)
         );
-        f.open(ID);
+        let token = f.open(ID);
         f.consents.close(ID); // the transfer moved on
         assert_eq!(
-            f.answer(ID, None, Answer::Accept),
+            f.answer(ID, token, Answer::Accept),
             Err(ConsentError::NotWaiting)
         );
         assert!(f.sent().is_empty(), "nothing may reach the library");
@@ -538,14 +479,14 @@ mod tests {
             f.consents.open_for_test(ID, "Pixel", None, f.t0),
             Some(token)
         );
-        let resolved = f.answer(ID, Some(token), Answer::Accept).unwrap();
+        let resolved = f.answer(ID, token, Answer::Accept).unwrap();
         assert_eq!(resolved.device, "Pixel");
         assert_eq!(
-            f.answer(ID, Some(token), Answer::Accept),
+            f.answer(ID, token, Answer::Accept),
             Err(ConsentError::NotWaiting)
         );
         assert_eq!(
-            f.answer(ID, None, Answer::Decline),
+            f.answer(ID, token, Answer::Decline),
             Err(ConsentError::NotWaiting)
         );
         assert_eq!(f.sent(), [(ID.to_owned(), true)]);
@@ -558,11 +499,7 @@ mod tests {
         // No MAC and a late hour do not matter to a decline.
         *f.mac.lock().unwrap() = None;
         let late = f.t0 + CONSENT_TIMEOUT + Duration::from_secs(5);
-        assert!(
-            f.consents
-                .resolve(ID, Some(token), Answer::Decline, By::User, late)
-                .is_ok()
-        );
+        assert!(f.consents.resolve(ID, token, Answer::Decline, late).is_ok());
         assert_eq!(f.sent(), [(ID.to_owned(), false)]);
     }
 
@@ -576,14 +513,12 @@ mod tests {
             let other = "10.0.0.5:4001";
             let other_token = f.open(other);
             assert_eq!(
-                f.consents
-                    .resolve(other, Some(other_token), answer, By::User, at_deadline),
+                f.consents.resolve(other, other_token, answer, at_deadline),
                 Err(ConsentError::Expired)
             );
             // It was declined on the spot: a retry finds nothing to replay.
             assert_eq!(
-                f.consents
-                    .resolve(other, Some(other_token), answer, By::User, just_before),
+                f.consents.resolve(other, other_token, answer, just_before),
                 Err(ConsentError::NotWaiting)
             );
             assert_eq!(f.sent(), [(other.to_owned(), false)]);
@@ -595,9 +530,8 @@ mod tests {
         assert_eq!(
             f.consents.resolve(
                 ID,
-                Some(token),
+                token,
                 Answer::Accept,
-                By::User,
                 at_deadline + Duration::from_secs(1)
             ),
             Err(ConsentError::NotWaiting)
@@ -621,21 +555,18 @@ mod tests {
     fn stale_token_cannot_accept_reused_id() {
         let mut f = Fixture::new();
         let old = f.open(ID);
-        f.answer(ID, Some(old), Answer::Decline).unwrap();
-        f.consents.finish(ID);
+        f.answer(ID, old, Answer::Decline).unwrap();
+        f.consents.close(ID);
         f.sent();
         // The same id again: another transfer.
         let new = f.open(ID);
         assert_ne!(old, new);
         for answer in [Answer::Accept, Answer::AcceptAndTrust, Answer::Decline] {
-            assert_eq!(
-                f.answer(ID, Some(old), answer),
-                Err(ConsentError::StaleToken)
-            );
-            assert_eq!(f.answer(ID, Some(0), answer), Err(ConsentError::StaleToken));
+            assert_eq!(f.answer(ID, old, answer), Err(ConsentError::StaleToken));
+            assert_eq!(f.answer(ID, 0, answer), Err(ConsentError::StaleToken));
         }
         assert!(f.sent().is_empty(), "a stale prompt must not answer");
-        assert!(f.answer(ID, Some(new), Answer::Accept).is_ok());
+        assert!(f.answer(ID, new, Answer::Accept).is_ok());
         assert_eq!(f.sent(), [(ID.to_owned(), true)]);
     }
 
@@ -648,11 +579,7 @@ mod tests {
             .map(|n| {
                 let consents = f.consents.clone();
                 let t0 = f.t0;
-                std::thread::spawn(move || {
-                    consents
-                        .resolve(ID, Some(token), answers[n % 3], By::User, t0)
-                        .is_ok()
-                })
+                std::thread::spawn(move || consents.resolve(ID, token, answers[n % 3], t0).is_ok())
             })
             .collect();
         let won = threads
@@ -671,19 +598,19 @@ mod tests {
 
         *f.mac.lock().unwrap() = Some("aa:bb:cc:dd:ee:02".into());
         assert_eq!(
-            f.answer(ID, Some(token), Answer::AcceptAndTrust),
+            f.answer(ID, token, Answer::AcceptAndTrust),
             Err(ConsentError::DeviceChanged)
         );
         *f.mac.lock().unwrap() = None;
         assert_eq!(
-            f.answer(ID, Some(token), Answer::AcceptAndTrust),
+            f.answer(ID, token, Answer::AcceptAndTrust),
             Err(ConsentError::NoMac)
         );
         assert!(f.sent().is_empty(), "a refused trust accepts nothing");
         assert_eq!(f.consents.token(ID), Some(token), "still pending");
 
         *f.mac.lock().unwrap() = Some(MAC.into());
-        let resolved = f.answer(ID, Some(token), Answer::AcceptAndTrust).unwrap();
+        let resolved = f.answer(ID, token, Answer::AcceptAndTrust).unwrap();
         assert_eq!(resolved.mac.as_deref(), Some(MAC));
         assert_eq!(f.sent(), [(ID.to_owned(), true)]);
     }
@@ -695,7 +622,7 @@ mod tests {
         let token = f.open(ID); // no MAC known when the consent opens
         *f.mac.lock().unwrap() = Some(MAC.into()); // one that appears later is not the one seen
         assert_eq!(
-            f.answer(ID, Some(token), Answer::AcceptAndTrust),
+            f.answer(ID, token, Answer::AcceptAndTrust),
             Err(ConsentError::NoMac)
         );
         let nameless = f
@@ -703,7 +630,7 @@ mod tests {
             .open_for_test("10.0.0.6:4000", "", Some("10.0.0.6".parse().unwrap()), f.t0)
             .unwrap();
         assert_eq!(
-            f.answer("10.0.0.6:4000", Some(nameless), Answer::AcceptAndTrust),
+            f.answer("10.0.0.6:4000", nameless, Answer::AcceptAndTrust),
             Err(ConsentError::NoName)
         );
         // Without an address (Bluetooth) there is no MAC either.
@@ -712,7 +639,7 @@ mod tests {
             .open_for_test("ble:AB", "Pixel", None, f.t0)
             .unwrap();
         assert_eq!(
-            f.answer("ble:AB", Some(ble), Answer::AcceptAndTrust),
+            f.answer("ble:AB", ble, Answer::AcceptAndTrust),
             Err(ConsentError::NoMac)
         );
     }
@@ -721,71 +648,16 @@ mod tests {
     fn restart_forgets_tokens() {
         let mut f = Fixture::new();
         let token = f.open(ID);
-        f.answer(ID, Some(token), Answer::Accept).unwrap();
+        f.answer(ID, token, Answer::Accept).unwrap();
         f.sent();
         let second = f.open("10.0.0.6:4000");
         f.consents.clear();
         assert_eq!(f.consents.token("10.0.0.6:4000"), None);
         assert_eq!(
-            f.answer("10.0.0.6:4000", Some(second), Answer::Accept),
-            Err(ConsentError::NotWaiting)
-        );
-        assert_eq!(
-            f.consents.allow_trust(ID, f.t0),
+            f.answer("10.0.0.6:4000", second, Answer::Accept),
             Err(ConsentError::NotWaiting)
         );
         assert!(f.sent().is_empty());
-    }
-
-    #[test]
-    fn legacy_trust_only_while_pending_or_just_after_the_user_accepted() {
-        let f = Fixture::new();
-        // Nothing waits: an outbound or finished transfer, or an id nobody knows.
-        assert_eq!(
-            f.consents.allow_trust(ID, f.t0),
-            Err(ConsentError::NotWaiting)
-        );
-
-        let token = f.open(ID);
-        assert_eq!(
-            f.consents.allow_trust(ID, f.t0),
-            Ok(("Pixel".to_owned(), MAC.to_owned()))
-        );
-        f.answer(ID, Some(token), Answer::Accept).unwrap();
-        let soon = f.t0 + TRUST_GRACE - Duration::from_secs(1);
-        assert!(f.consents.allow_trust(ID, soon).is_ok());
-        let late = f.t0 + TRUST_GRACE;
-        assert_eq!(
-            f.consents.allow_trust(ID, late),
-            Err(ConsentError::NotWaiting)
-        );
-
-        // A finished transfer is forgotten at once.
-        let token = f.open("10.0.0.7:1");
-        f.answer("10.0.0.7:1", Some(token), Answer::Accept).unwrap();
-        f.consents.close("10.0.0.7:1"); // it moved on: the grace period goes on
-        assert!(f.consents.allow_trust("10.0.0.7:1", f.t0).is_ok());
-        f.consents.finish("10.0.0.7:1");
-        assert_eq!(
-            f.consents.allow_trust("10.0.0.7:1", f.t0),
-            Err(ConsentError::NotWaiting)
-        );
-
-        // An automatic accept is no reason to trust the sender.
-        let token = f.open("10.0.0.8:1");
-        f.consents
-            .resolve(
-                "10.0.0.8:1",
-                Some(token),
-                Answer::Accept,
-                By::PairedComputer,
-                f.t0,
-            )
-            .unwrap();
-        assert_eq!(
-            f.consents.allow_trust("10.0.0.8:1", f.t0),
-            Err(ConsentError::NotWaiting)
-        );
     }
 
     #[test]
@@ -858,10 +730,10 @@ mod tests {
         };
         assert_ne!(old, new);
         assert_eq!(
-            f.answer(ID, Some(old), Answer::Accept),
+            f.answer(ID, old, Answer::Accept),
             Err(ConsentError::StaleToken)
         );
-        assert!(f.answer(ID, Some(new), Answer::Accept).is_ok());
+        assert!(f.answer(ID, new, Answer::Accept).is_ok());
         assert_eq!(f.sent(), [(ID.to_owned(), true)]);
     }
 
