@@ -1,6 +1,6 @@
 #!/bin/sh
 # Release gate 2: the files the build jobs produced are exactly the expected ones, are what the build jobs say they
-# are, and describe the version of the tag.
+# are, and describe the version of the tag (the X.Y.Z of a release candidate vX.Y.Z-rc.N: the builds say the core).
 #   verify-assets.sh <dir>             <dir> holds the four built files and nothing else. Their SHA-256 must equal the
 #                                      EXPECT_SHA256_* values (the hashes the build jobs computed), and the tarball and
 #                                      the zsync header describe the version of the tag and the AppImage. Writes
@@ -8,7 +8,7 @@
 #   verify-assets.sh --recheck <dir>   <dir> holds the five release files: checks them against SHA256SUMS and the
 #                                      structure again (the publish job runs this on what it downloaded).
 # Environment:
-#   RELEASE_TAG   the tag, vMAJOR.MINOR.PATCH
+#   RELEASE_TAG   the tag, vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N
 #   GITHUB_SHA    the commit of the run; HEAD must be exactly it
 #   EXPECT_SHA256_APPIMAGE, EXPECT_SHA256_ZSYNC, EXPECT_SHA256_TARBALL, EXPECT_SHA256_FLATPAK   (first mode only)
 #   KUICKSHARE_ROOT  (optional) the checkout whose HEAD is compared, default the one this script is in
@@ -16,6 +16,8 @@
 set -eu
 root=${KUICKSHARE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 fail() { echo "verify-assets: $*" >&2; exit 1; }
+# shellcheck source=build/release/version-lib.sh
+. "$(dirname "$0")/version-lib.sh"
 
 recheck=0
 if [ "${1:-}" = --recheck ]; then
@@ -27,8 +29,8 @@ fi
 dir=$(cd "$1" && pwd)
 : "${RELEASE_TAG:?set RELEASE_TAG to the tag}"
 : "${GITHUB_SHA:?set GITHUB_SHA to the commit}"
-printf '%s\n' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "verify-assets: the tag is not vMAJOR.MINOR.PATCH" >&2; exit 2; }
-version=${RELEASE_TAG#v}
+tag_ok "$RELEASE_TAG" || { echo "verify-assets: the tag is not vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N" >&2; exit 2; }
+version=$(core_of "$RELEASE_TAG")
 [ "$(git -C "$root" rev-parse HEAD)" = "$GITHUB_SHA" ] || fail "HEAD is not $GITHUB_SHA"
 
 appimage=KuickShare-x86_64.AppImage

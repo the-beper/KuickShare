@@ -55,6 +55,8 @@
 #   EXPECT_REFS_SHA256       as build-flatpak reported it
 #   EXPECT_HEADS_SHA256      as prepare-flatpak reported it
 # Environment of all:
+#   KUICKSHARE_FLATPAK_BRANCH  (optional) stable (default) or beta, as in flatpak-lib.sh: the sign list and refs.txt may hold only the
+#                            app ref of that branch (and, for stable, the appstream refs), and a candidate (beta) reads no gh-pages
 #   FLATPAK_GPG_PRIVATE_KEY  (--sign only) the armored secret key, without a passphrase (an environment secret, on that step only)
 #   RUNNER_TEMP              where scratch files go (default $TMPDIR, then /tmp)
 #   SIGNING_PUBKEY           (optional) the public key the secret must match, default build/flatpak/signing-key.asc
@@ -123,12 +125,15 @@ if [ "$mode" = --check ]; then
     read_refs "$refs"
     [ "$base" = "$EXPECT_BASE_SHA" ] || bad_input "refs.txt says the build started from $base, not from $EXPECT_BASE_SHA"
 
-    # gh-pages must be where the build left it, before the key is touched (the publish job checks again before it pushes).
-    heads=$(git ls-remote --heads "$remote" gh-pages | cut -f1)
-    if [ "$base" = - ]; then
-        [ -z "$heads" ] || stale "the build saw no gh-pages, but it exists now ($heads)"
-    else
-        [ "$heads" = "$base" ] || stale "gh-pages is $heads, the build started from $base"
+    # gh-pages must be where the build left it, before the key is touched (the publish job checks again before it pushes). A candidate
+    # has no base and gh-pages, which exists, is not its base.
+    if [ "$branch" = stable ]; then
+        heads=$(git ls-remote --heads "$remote" gh-pages | cut -f1)
+        if [ "$base" = - ]; then
+            [ -z "$heads" ] || stale "the build saw no gh-pages, but it exists now ($heads)"
+        else
+            [ "$heads" = "$base" ] || stale "gh-pages is $heads, the build started from $base"
+        fi
     fi
 
     tar_safe "$prepared" site

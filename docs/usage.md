@@ -125,6 +125,19 @@ What the tarball installer writes, under `XDG_DATA_HOME` and `XDG_CONFIG_HOME` w
 
 Uninstalling removes all of these except the data listed under [Where things are stored](#where-things-are-stored), which `--purge` removes as well.
 
+### Installing a release candidate
+
+A release candidate (a tag `vX.Y.Z-rc.N`) is a test build of the coming version, published as a GitHub pre-release. `releases/latest`, the `kuickshare` Flatpak repository and the software center never offer it.
+
+- [Flatpak](#flatpak), from the bundle of the pre-release: it installs as `//beta` beside `//stable` *(inferred)* and gets no updates; install the next candidate with `--reinstall`. Both Flatpak branches share `~/.var/app/io.github.the_beper.KuickShare` *(inferred)*, so the stable version reads what a candidate wrote.
+- AppImage and tarball: the same files as a release, from the pre-release page. The update information of a candidate AppImage names its own tag, so no updater offers it an update; download the stable release by hand when you want it.
+
+To go back to the stable Flatpak, then remove the candidate:
+
+```sh
+flatpak make-current --user io.github.the_beper.KuickShare stable
+flatpak uninstall --user io.github.the_beper.KuickShare//beta
+```
 ### Moving from the 1.x packages
 
 Version 2.0.0 no longer ships the rpm, deb and Arch packages. Remove the package first: `sudo dnf remove kuickshare`, `sudo apt remove kuickshare` or `sudo pacman -R kuickshare`. The tarball and the AppImage use the same data folders as the packages (`~/.config/kuickshare`, `~/.local/share/kuickshare`), so settings, history and paired devices stay. The Flatpak keeps its data in `~/.var/app/io.github.the_beper.KuickShare` and starts fresh. On Ubuntu 26.04 (Qt 6.10) the tarball does not run: use the AppImage or the Flatpak.

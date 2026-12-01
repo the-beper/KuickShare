@@ -2,22 +2,29 @@
 # Sourced by prepare-flatpak-repo.sh, sign-flatpak-repo.sh and finish-flatpak-repo.sh, which set $me (their name, for the
 # messages) and $tmp (their scratch directory, needed by the checks that list files) before they call anything here; by
 # export-flatpak-commits.sh, which sets $me only (it calls fail and bad_input, not the checks that need $tmp); and by
-# build/flatpak/write-site-files.sh, which sets neither and only reads $app_id and $branch.
+# build/flatpak/write-site-files.sh and build/flatpak/build-flatpak.sh, which set neither and only read $app_id and $branch.
 tab=$(printf '\t')
 # Seconds a new commit may be dated ahead of the clock of the job that checks it (clock skew between runners). A signed commit
 # dated far ahead would stay the newest in a client's history for as long (inferred), so the margin is small.
 commit_future_margin=3600
-# The only ref a release exports and signs (besides the appstream refs), and its pattern for grep -E. The Locale and Debug
-# extensions that earlier releases signed are still on gh-pages (the Debug head at the 1.11.1 commit): they stay there signed
-# and unchanged (check_pages_base refuses to drop a ref), so check_repo_paths allows their heads (legacy_heads_re).
+fail() { echo "$me: $*" >&2; exit 1; }
+bad_input() { echo "${me:-flatpak-lib}: $*" >&2; exit 2; }
+stale() { echo "$me: stale base: $*" >&2; exit 3; }
+# The only ref a release exports and signs (besides the appstream refs of a stable release), and its pattern for grep -E.
+# KUICKSHARE_FLATPAK_BRANCH names the branch and every check follows it, so a run of one branch refuses the ref of the other: stable
+# (a release, on gh-pages) or beta (a release candidate: a repository of its own, built on no gh-pages and published nowhere but in
+# the bundle). Unset means stable; set and empty is refused, so a workflow output that got lost cannot turn a candidate into a release.
+# The Locale and Debug extensions that earlier releases signed are still on gh-pages (the Debug head at the 1.11.1 commit): they stay
+# there signed and unchanged (check_pages_base refuses to drop a ref), so check_repo_paths allows their heads (legacy_heads_re).
 app_id=io.github.the_beper.KuickShare
-branch=stable
+branch=${KUICKSHARE_FLATPAK_BRANCH-stable}
+case $branch in
+    stable | beta) ;;
+    *) bad_input "KUICKSHARE_FLATPAK_BRANCH must be stable or beta, not '$branch'" ;;
+esac
 app_ref=app/$app_id/x86_64/$branch
 app_ref_re=$(printf '%s' "$app_ref" | sed 's/[.]/\\./g')
 legacy_heads_re=$(printf '%s' "runtime/$app_id.(Locale|Debug)/x86_64/$branch" | sed 's/[.]/\\./g')
-fail() { echo "$me: $*" >&2; exit 1; }
-bad_input() { echo "$me: $*" >&2; exit 2; }
-stale() { echo "$me: stale base: $*" >&2; exit 3; }
 
 # The steps that read what other jobs made run without the signing key; an environment that has it is a mistake in the
 # workflow, so they refuse to start.
@@ -58,6 +65,7 @@ tar_safe() {
 read_refs() {
     base=$(awk -F'\t' '$1 == "base" { print $2 }' "$1")
     printf '%s\n' "$base" | grep -Eq '^(-|[0-9a-f]{40})$' || bad_input "refs.txt has no valid base"
+    [ "$branch" = stable ] || [ "$base" = - ] || bad_input "refs.txt has a base: a release candidate is built on no published repository"
     : > "$tmp/ref.names"
     while IFS=$tab read -r ref commit parent; do
         [ "$ref" != base ] || continue
@@ -77,13 +85,16 @@ key_fpr() {
         awk -F: '$1 == "pub" { n++; w = 1; next } $1 == "sec" { bad = 1 } $1 == "fpr" && w { f = $10; w = 0 } END { if (n == 1 && !bad && f != "") print f }'
 }
 
-# read_signlist FILE [REFS]: checks sign-list.txt (one `ref TAB commit` per ref to sign: $app_ref and the appstream refs) and
+# read_signlist FILE [REFS]: checks sign-list.txt (one `ref TAB commit` per ref to sign: $app_ref and, for a release, the appstream refs; a
+# candidate signs its app ref alone, so the production key never signs more than the bundle needs) and
 # writes the refs, one per line, to $tmp/sign.refs. With the refs.txt of the build: the app ref of the list is a ref of the
 # build with the commit the build made, and every ref of the build is listed.
 read_signlist() {
     : > "$tmp/sign.refs"
+    signable=$app_ref_re
+    [ "$branch" = beta ] || signable="$app_ref_re|appstream2?/x86_64"
     while IFS=$tab read -r ref commit extra; do
-        printf '%s\n' "$ref" | grep -Eq "^($app_ref_re|appstream2?/x86_64)\$" || bad_input "sign list: bad ref '$ref'"
+        printf '%s\n' "$ref" | grep -Eq "^($signable)\$" || bad_input "sign list: bad ref '$ref'"
         printf '%s\n' "$commit" | grep -Eq '^[0-9a-f]{64}$' || bad_input "sign list: bad commit for $ref"
         [ -z "$extra" ] || bad_input "sign list: more than two fields for $ref"
         if [ -n "${2:-}" ]; then
@@ -166,11 +177,15 @@ check_commit_dates() {
 # metadata files as on gh-pages, and none was dropped; every listed ref continues its published commit (its parent is the
 # published head) and is not older than it, or has no parent when it is new; no listed commit is dated beyond the margin of
 # now (check_commit_dates); nothing else is new.
-# Leaves "ref commit" of the published repository in $tmp/refs.pub.
+# Leaves "ref commit" of the published repository in $tmp/refs.pub. For a candidate (branch beta) gh-pages is not read at all: the
+# published side is empty, so every ref must be new and on the sign list.
 check_pages_base() {
     ref_map "$1" > "$tmp/refs.checked"
     mkdir "$tmp/pages"
-    if [ "$base" = - ]; then
+    if [ "$branch" = beta ]; then
+        # The repository of a candidate starts empty (read_refs refuses a base) and gh-pages, which exists, is not its base: every ref is new.
+        : > "$tmp/refs.pub"
+    elif [ "$base" = - ]; then
         heads=$(git ls-remote --heads "$remote" gh-pages | cut -f1)
         [ -z "$heads" ] || stale "the build saw no gh-pages, but it exists now ($heads)"
         : > "$tmp/refs.pub"

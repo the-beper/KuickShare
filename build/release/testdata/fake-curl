@@ -2,6 +2,7 @@
 """A stand-in for curl, for build/release/simulate.sh: serves $FAKE_PAGES_URL/<path> from the gh-pages branch of the bare
 repository $FAKE_PAGES_ORIGIN, so "Pages" shows what was pushed. FAKE_PAGES_STALE=1: Pages never updates (HTTP 404).
 $FAKE_DOWNLOAD_URL/<name> serves the asset <name> of the latest release of the fake gh ($FAKE_GH_STATE).
+FAKE_DOWNLOAD_TAG: it serves the assets of the release with this tag instead (a candidate is not the latest release).
 FAKE_PAGES_ON_POLL=tag|asset: at the first request to Pages something else happens, as it can during the wait for Pages: the
 tag RELEASE_TAG of $FAKE_GH_ORIGIN moves to another commit, or an asset of the release changes its SHA-256.
 Understands -o FILE and the URL (the last argument); every other option is ignored.
@@ -49,7 +50,8 @@ def on_poll():
 if out is not None and url.startswith(download) and download != "/":
     with open(os.environ["FAKE_GH_STATE"]) as f:
         state = json.load(f)
-    latest = [r for r in state["releases"] if r["id"] == state["latest"] and not r["draft"]]
+    by_tag = os.environ.get("FAKE_DOWNLOAD_TAG")
+    latest = [r for r in state["releases"] if (r["tag_name"] == by_tag if by_tag else r["id"] == state["latest"]) and not r["draft"]]
     found = [a for r in latest for a in r["assets"] if a["name"] == url[len(download):]]
     if not found:
         fail("404 for " + url)

@@ -3,7 +3,7 @@
 # only, that the signed repository is the prepared one plus signatures, and then writes the site as a tar archive for
 # publish.sh, and the bundle of the release made from the signed repository. Nothing is pushed.
 #   finish-flatpak-repo.sh <prepared.tar> <sign-list.txt> <signed-repo.tar> <refs.txt> <out-dir>
-#                          writes <out-dir>/site.tar and <out-dir>/KuickShare-x86_64.flatpak
+#                          writes <out-dir>/KuickShare-x86_64.flatpak and, for the branch stable, <out-dir>/site.tar (a candidate has no site)
 # What it checks:
 #   - the four files against the hashes the earlier jobs reported; plain files and directories only; the sign list against
 #     the refs.txt of the build;
@@ -33,7 +33,9 @@
 #   RUNNER_TEMP              where scratch files go (default $TMPDIR, then /tmp)
 #   SIGNING_PUBKEY           (optional) the public key, default build/flatpak/signing-key.asc
 #   KUICKSHARE_ROOT          (optional) the checkout whose HEAD is compared
-# Refuses to run when FLATPAK_GPG_PRIVATE_KEY is set. Writes site_sha256=, flatpak_sha256= and base_sha= to $GITHUB_OUTPUT when it is set.
+#   KUICKSHARE_FLATPAK_BRANCH  (optional) stable (default) or beta, as in flatpak-lib.sh: the ref of the build and of the sign list must be
+#                            of that branch, the bundle is made for it, and a candidate (beta) reads no gh-pages and writes no site archive
+# Refuses to run when FLATPAK_GPG_PRIVATE_KEY is set. Writes site_sha256= (stable only), flatpak_sha256= and base_sha= to $GITHUB_OUTPUT when it is set.
 # Needs flatpak, ostree, gpg 2.2+, git, tar, base64, diff. Exit codes: 0 ok, 1 a check failed, 2 bad input or the secret is
 # set, 3 gh-pages is not at the base of the build.
 set -eu
@@ -181,12 +183,18 @@ check_repo_paths "$old"
 cmp -s "$tmp/files.pre-bundle" "$tmp/files.post-bundle" || fail "flatpak build-bundle changed the repository"
 mv "$bundle" "$out/KuickShare-x86_64.flatpak"
 flatpak_sha=$(sha256sum "$out/KuickShare-x86_64.flatpak" | cut -d' ' -f1)
-tar --sort=name --owner=0 --group=0 --numeric-owner --exclude=./.git -C "$site" -cf "$out/site.tar" .
-site_sha=$(sha256sum "$out/site.tar" | cut -d' ' -f1)
-echo "$me: site.tar $site_sha, built on gh-pages $EXPECT_BASE_SHA; KuickShare-x86_64.flatpak $flatpak_sha"
+# Only the site of a release goes to gh-pages: a candidate is published as its bundle alone.
+site_sha=
+if [ "$branch" = stable ]; then
+    tar --sort=name --owner=0 --group=0 --numeric-owner --exclude=./.git -C "$site" -cf "$out/site.tar" .
+    site_sha=$(sha256sum "$out/site.tar" | cut -d' ' -f1)
+    echo "$me: site.tar $site_sha, built on gh-pages $EXPECT_BASE_SHA; KuickShare-x86_64.flatpak $flatpak_sha"
+else
+    echo "$me: KuickShare-x86_64.flatpak $flatpak_sha, for the branch $branch (no site archive)"
+fi
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
     {
-        echo "site_sha256=$site_sha"
+        if [ -n "$site_sha" ]; then echo "site_sha256=$site_sha"; fi
         echo "flatpak_sha256=$flatpak_sha"
         echo "base_sha=$EXPECT_BASE_SHA"
     } >> "$GITHUB_OUTPUT"

@@ -2,10 +2,15 @@
 # Builds an OSTree repository (dist/flatpak-repo, or $KUICKSHARE_FLATPAK_REPO) and dist/KuickShare-x86_64.flatpak
 # inside a throw-away rootless podman container. Runtimes and the Flatpak build cache live in the podman volume "kuickshare-flatpak", not on the host.
 # Usage: build/flatpak/build-flatpak.sh [flatpak-builder options...]
+# KUICKSHARE_FLATPAK_BRANCH (optional): stable (default) or beta, the Flatpak branch of the build (a release candidate is beta, see build/release/flatpak-lib.sh).
 # Without --gpg-sign the exported commits are unsigned. The release does that on purpose: this build job has no key, and
 # build/release/prepare-flatpak-repo.sh, sign-flatpak-repo.sh and finish-flatpak-repo.sh sign the commits in other jobs (see CONTRIBUTING.md, Releases).
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
+# The branch of the build (stable, or beta for a release candidate; flatpak-lib.sh refuses any other value, empty included).
+me=build-flatpak
+# shellcheck source=build/release/flatpak-lib.sh
+. "$root/build/release/flatpak-lib.sh"
 image=localhost/kuickshare-flatpak:fedora45
 
 if [ ! -e /run/.containerenv ]; then
@@ -15,7 +20,7 @@ if [ ! -e /run/.containerenv ]; then
     # The capabilities hold inside the container's user namespace only.
     [ "$(podman info --format '{{.Host.Security.Rootless}}')" = true ] || { echo "build-flatpak.sh needs rootless podman" >&2; exit 1; }
     podman image exists "$image" || podman build -t "$image" -f "$root/build/flatpak/Containerfile" "$root/build/flatpak"
-    exec podman run --rm --security-opt unmask=ALL --cap-add SYS_ADMIN --cap-add NET_ADMIN --security-opt label=disable --network=host -e KUICKSHARE_FLATPAK_REPO \
+    exec podman run --rm --security-opt unmask=ALL --cap-add SYS_ADMIN --cap-add NET_ADMIN --security-opt label=disable --network=host -e KUICKSHARE_FLATPAK_REPO -e KUICKSHARE_FLATPAK_BRANCH \
         -v kuickshare-flatpak:/var/lib/flatpak -v "$root:$root" -w "$root" \
         "$image" "$root/build/flatpak/build-flatpak.sh" "$@"
 fi
@@ -61,7 +66,7 @@ python3 "$tools/cargo/flatpak-cargo-generator.py" Cargo.lock -o build/flatpak/ca
 sed -i 's/"dest-filename": "config"/"dest-filename": "config.toml"/' build/flatpak/cargo-sources.json
 
 cd build/flatpak
-flatpak-builder --force-clean --disable-rofiles-fuse --default-branch=stable \
+flatpak-builder --force-clean --disable-rofiles-fuse --default-branch="$branch" \
     --state-dir="$builder/state" --repo="$repo" "$@" \
     "$builder/build" "$id.yml"
 cd "$root"
@@ -69,5 +74,5 @@ cd "$root"
 pinned "$sdk" "$sdk_commit"
 pinned "$platform" "$platform_commit"
 pinned "$rust" "$rust_commit"
-flatpak build-bundle "$repo" dist/KuickShare-x86_64.flatpak "$id" stable
+flatpak build-bundle "$repo" dist/KuickShare-x86_64.flatpak "$id" "$branch"
 echo "Built dist/KuickShare-x86_64.flatpak"

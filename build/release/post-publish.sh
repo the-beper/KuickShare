@@ -4,8 +4,9 @@
 # a run fails).
 #   1. The tag on the remote is still the commit of the run, and gh release verify: GitHub's own attestation of the release and
 #      its assets (releases are immutable).
-#   2. The assets are downloaded from DOWNLOAD_BASE_URL (the releases/latest/download URL, which the AppImage link of the README
-#      uses) and checked as publish.sh checked them (verify-assets.sh --recheck: SHA256SUMS, the set of files, the tarball
+#   2. The assets are downloaded from DOWNLOAD_BASE_URL (for a release the releases/latest/download URL, which the AppImage link of
+#      the README uses; for a candidate the URL of its own tag, releases/download/<tag>, because releases/latest stays on the latest
+#      stable release) and checked as publish.sh checked them (verify-assets.sh --recheck: SHA256SUMS, the set of files, the tarball
 #      VERSION, the .zsync header) and for the build attestation of this commit and tag (gh attestation verify, as publish.sh
 #      runs it).
 #   3. The Flatpak repository on Pages: its .flatpakrepo carries the pinned public key byte for byte, and the app installs from
@@ -13,9 +14,12 @@
 #      version of the tag. No gh call after the first flatpak command: the token is dropped before.
 # Environment (nothing from the command line):
 #   RELEASE_TAG, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN (with attestations: read)
-#   SITE_URL             where Pages serves the Flatpak repository
+#   SITE_URL             where Pages serves the Flatpak repository (a release only: a candidate is on no site and ignores it)
 #   DOWNLOAD_BASE_URL    where the release files are downloaded from, without a trailing slash: the releases/latest/download
-#                        URL of the repository for a release
+#                        URL of the repository for a release, and .../releases/download/<tag> for a candidate (refused otherwise)
+#   A release candidate (tag vX.Y.Z-rc.N) goes through steps 1 and 2, then checks that its release is a published pre-release and not the
+#   latest one (GitHub API), and stops: it is on no site, so there is no Flatpak repository to
+#   check. KUICKSHARE_FLATPAK_BRANCH (flatpak-lib.sh) must say beta for it, and stable (or be unset) for a release.
 #   REPO_REMOTE          (optional) git remote of the repository, default https://github.com/$GITHUB_REPOSITORY.git
 #   SIGNING_PUBKEY       (optional) the public key, default build/flatpak/signing-key.asc
 #   KUICKSHARE_ROOT      (optional) the checkout the files are checked against, as in verify-assets.sh
@@ -40,14 +44,27 @@ trap 'exit 130' INT TERM HUP
 . "$tools/build/release/flatpak-lib.sh"
 
 [ $# -eq 0 ] || bad_input "usage: post-publish.sh (everything comes from the environment)"
-: "${RELEASE_TAG:?}" "${GITHUB_SHA:?}" "${GITHUB_REPOSITORY:?}" "${GH_TOKEN:?}" "${SITE_URL:?}" "${DOWNLOAD_BASE_URL:?}"
+: "${RELEASE_TAG:?}" "${GITHUB_SHA:?}" "${GITHUB_REPOSITORY:?}" "${GH_TOKEN:?}" "${DOWNLOAD_BASE_URL:?}"
 tag=$RELEASE_TAG
 repo=$GITHUB_REPOSITORY
-printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || bad_input "the tag is not vMAJOR.MINOR.PATCH"
+# shellcheck source=build/release/version-lib.sh
+. "$tools/build/release/version-lib.sh"
+tag_ok "$tag" || bad_input "the tag is not vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N"
+# A lost KUICKSHARE_FLATPAK_BRANCH must not turn a candidate into a release, or the other way round.
+[ "$(branch_of "$tag")" = "$branch" ] || bad_input "$tag is on the Flatpak branch $(branch_of "$tag"), but KUICKSHARE_FLATPAK_BRANCH makes it $branch"
+if [ "$branch" = stable ]; then : "${SITE_URL:?}"; fi
 printf '%s\n' "$repo" | grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' || bad_input "bad repository name"
 version=${tag#v}
 download=${DOWNLOAD_BASE_URL%/}
-site_url=${SITE_URL%/}
+# releases/latest/download stays on the latest stable release: a candidate's files are at the URL of its own tag.
+if [ "$branch" = beta ]; then
+    case $download in
+        */releases/download/"$tag") ;;
+        *) bad_input "DOWNLOAD_BASE_URL must end with /releases/download/$tag for the candidate $tag, not $download" ;;
+    esac
+fi
+site_url=${SITE_URL:-}
+site_url=${site_url%/}
 remote=${REPO_REMOTE:-https://github.com/$repo.git}
 
 tags=$(git ls-remote "$remote" "refs/tags/$tag" "refs/tags/$tag^{}") || fail "cannot read the tag $tag on the remote"
@@ -69,8 +86,27 @@ for file in "$tmp/assets"/*; do
         || { sed 's/^/    /' "$tmp/attest.log" >&2; fail "$(basename "$file") as downloaded has no valid attestation for $GITHUB_SHA and $tag"; }
 done
 echo "$me: the five downloaded files match SHA256SUMS and carry the attestation of this commit and tag"
+if [ "$branch" = beta ]; then
+    # A candidate is a published pre-release and never the latest release (publish.sh made it so; looked at again as a user sees it).
+    gh api "repos/$repo/releases/tags/$tag" > "$tmp/release.json" 2> "$tmp/release.err" || { sed 's/^/    /' "$tmp/release.err" >&2; fail "cannot read the release $tag"; }
+    python3 -I -c 'import json, sys; r = json.load(open(sys.argv[1])); sys.exit(0 if r.get("draft") is False and r.get("prerelease") is True else 1)' "$tmp/release.json" \
+        || fail "the release $tag is not a published pre-release"
+    # No latest release at all (HTTP 404) is fine; any other failure to read it is not.
+    if gh api "repos/$repo/releases/latest" > "$tmp/latest.json" 2> "$tmp/latest.err"; then
+        latest=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["tag_name"])' "$tmp/latest.json") || fail "cannot read the latest release"
+        [ "$latest" != "$tag" ] || fail "the candidate $tag is the latest release: it must stay a pre-release"
+    elif ! grep -q 'HTTP 404' "$tmp/latest.err"; then
+        sed 's/^/    /' "$tmp/latest.err" >&2
+        fail "cannot read the latest release"
+    fi
+    echo "$me: $tag is a published pre-release and is not the latest release"
+fi
 # The last gh call: flatpak and the other tools below get no token.
 unset GH_TOKEN
+if [ "$branch" = beta ]; then
+    echo "$me: $tag is a release candidate: it is on no site, so there is no Flatpak repository to check"
+    exit 0
+fi
 
 # The key a client trusts is the one of the .flatpakrepo it adds: it must be the pinned one, byte for byte (not by fingerprint).
 mkdir -m 700 "$tmp/gnupg"
