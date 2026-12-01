@@ -12,8 +12,6 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "unmaintained crate of zbus 5, only through ksni" },
     { id = "RUSTSEC-2026-0371", reason = "unmaintained crate of zbus 5, only through ksni" },
     { id = "RUSTSEC-2026-0372", reason = "unmaintained crate of zbus 5, only through ksni" },
-    # curve25519-dalek 4.1.3 comes only through snow 0.10.0 (the newest), which pins 4.x and uses only x-only X25519 (MontgomeryPoint), unaffected; on 4.x the faulty AVX-512 backend is selected only on nightly, and every build here is stable. Remove when snow moves to curve25519-dalek >= 5.1.0.
-    { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend only, nightly only on 4.x; snow uses only X25519" },
 ]
 
 [licenses]
