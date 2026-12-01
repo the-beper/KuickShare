@@ -26,6 +26,7 @@ is_doc() {
 # and the translations (they are compiled into every package). The Rust and C++ sources are covered by `check`.
 is_packaging() {
     case $1 in
+        build/screenshots.sh | build/screenshots/*) return 1 ;; # the documentation screenshots: no package is built from them
         build/* | .github/* | Cargo.toml | Cargo.lock | */Cargo.toml | */Cargo.lock | src/shell/CMakeLists.txt | src/shell/qml/* | data/* | po/*) return 0 ;;
     esac
     return 1

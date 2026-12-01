@@ -153,7 +153,7 @@ The tabs are Send and Transfers. The "More" button at their right opens a menu w
 
 ## Sending
 
-![The Send page with a device list](screenshots/send.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/send.png"><img src="screenshots/send.png" alt="The Send page with a device list"></picture>
 
 The Send page takes files, or text, or a link. Choose what to send, then click a device in the "Send to" list. While a transfer is running (sending or receiving, not one that only waits for your approval) the devices are greyed out and a box says so, with a **Show Transfers** button; you can still queue files and text, and send when it ends. With no device in the list the page shows a progress bar while it looks; after about 20 seconds without any device it says "No devices found", with "Try searching again" and an **Open Help** button. The refresh button next to "Send to" looks for devices again, over Wi-Fi Direct and Bluetooth. When the service is not running there is no progress bar. The status line at the top says whether this computer is ready, hidden or hidden by Do Not Disturb.
 
@@ -163,7 +163,7 @@ Before sending to a device found on the network, KuickShare checks briefly that 
 
 ### Files
 
-![The Send page with files queued](screenshots/send-files.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/send-files.png"><img src="screenshots/send-files.png" alt="The Send page with files queued"></picture>
 
 There are five ways to add files, and they combine:
 
@@ -288,7 +288,7 @@ When you turn the switch on:
 
 ## Transfers page and history
 
-![The Transfers page](screenshots/transfers.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/transfers.png"><img src="screenshots/transfers.png" alt="The Transfers page"></picture>
 
 The Transfers page lists transfers newest first, running ones included. A card shows the device, the state, the size and the date. While a transfer runs, the state line also shows the speed and the time left once there is an estimate. Buttons depend on the state:
 
@@ -356,7 +356,7 @@ Preferences has a **Trusted Devices** section with the list (name and MAC addres
 
 ## Preferences
 
-![The Preferences page](screenshots/preferences.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/preferences.png"><img src="screenshots/preferences.png" alt="The Preferences page"></picture>
 
 Open it with `Ctrl+,`, from the menu, or from the tray. Changes apply at once and are saved in `settings.json`.
 

@@ -3,19 +3,29 @@
 # and settings, data and cache go to a throw-away directory. Nothing of the real session is touched.
 # Usage: scripts/screenshots/demo.sh [kuickshare options and files...]
 # The shell binary is dist/tmp/cmake-dev/kuickshare unless KUICKSHARE_BIN says otherwise.
+# KUICKSHARE_THEME=dark gives the Breeze Dark colours and icons instead of the light ones.
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 bin=${KUICKSHARE_BIN:-$root/dist/tmp/cmake-dev/kuickshare}
 [ -x "$bin" ] || { echo "no shell binary at $bin (build it first, see CONTRIBUTING.md)" >&2; exit 1; }
 
+case ${KUICKSHARE_THEME:-light} in
+light) scheme=BreezeLight icons=breeze ;;
+dark) scheme=BreezeDark icons=breeze-dark ;;
+*) echo "unknown KUICKSHARE_THEME: ${KUICKSHARE_THEME} (light or dark)" >&2; exit 2 ;;
+esac
+
 mkdir -p "$root/dist/tmp"
 tmp=$(mktemp -d "$root/dist/tmp/demo.XXXXXX")
 mkdir -p "$tmp/config" "$tmp/data/icons" "$tmp/cache" "$tmp/files"
-# The light Breeze look the documentation images have, whatever the desktop uses; without that colour scheme
-# file, the desktop's own colours and icon theme. The project's own icons are added either way.
-light=/usr/share/color-schemes/BreezeLight.colors
-if [ -r "$light" ]; then
-    { cat "$light"; printf '\n[Icons]\nTheme=breeze\n'; } > "$tmp/config/kdeglobals"
+# The Breeze look the documentation images have (light, or dark with KUICKSHARE_THEME=dark), whatever the desktop uses;
+# without that colour scheme file, the desktop's own colours and icon theme. The project's own icons are added either way.
+colors=/usr/share/color-schemes/$scheme.colors
+if [ -r "$colors" ]; then
+    { cat "$colors"; printf '\n[Icons]\nTheme=%s\n' "$icons"; } > "$tmp/config/kdeglobals"
+elif [ -n "${KUICKSHARE_THEME:-}" ]; then
+    echo "demo.sh: no colour scheme $colors for KUICKSHARE_THEME=$KUICKSHARE_THEME" >&2
+    exit 2
 else
     cp "${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals" "$tmp/config/" 2>/dev/null
 fi
