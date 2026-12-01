@@ -430,7 +430,7 @@ jobs:
           compression-level: 0
 
   # The only job that sees the signing key, and the only one with an environment. The environment release-signing must exist
-  # with the secret FLATPAK_GPG_PRIVATE_KEY and a required reviewer (CONTRIBUTING.md, Releases, one-time setup): a job that
+  # with the secret FLATPAK_GPG_PRIVATE_KEY and a required reviewer (CONTRIBUTING.md, Releases, Signing key): a job that
   # names an environment that does not exist makes GitHub create it unprotected, and then the repository secret of the same
   # name is readable here. It needs check-flatpak, so the approval is asked for only after every check is green. It reads the
   # archive of that job, downloaded by artifact id, and unpacks it in a step of its own against the hash of that job and, for

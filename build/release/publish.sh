@@ -6,6 +6,8 @@
 #      job reported, and that the tag still points to the commit of the run.
 #   2. Finds the release for the tag (drafts included). Creates a DRAFT when there is none, then uploads the assets that
 #      are missing. An asset that exists with the same SHA-256 is skipped; one that differs fails the run. Never --clobber.
+#      A published release (immutable: it takes no new file) goes on only when it already has every file with its
+#      SHA-256, as on a rerun after the publication; otherwise the run fails before anything is written.
 #   3. Pushes the Flatpak repository to gh-pages as one orphan commit, keeping the old head as gh-pages-previous. Skipped
 #      when gh-pages already has that tree; refused (exit 3) when gh-pages is neither the base the site was built on nor
 #      the new site; the push itself is one `git push --atomic` with a lease on gh-pages and on gh-pages-previous. When it
@@ -179,13 +181,24 @@ if [ "$info" = none ]; then
     [ "$info" != none ] || fail "the release was created but is not listed after ${list_wait}s: run the job again, it finds the draft and goes on"
 fi
 release_id=${info% *}
-if [ "${info#* }" = false ]; then
-    echo "::warning::publish: release $tag is already published; only the missing files are added"
-fi
+# Releases are immutable: a published one takes no new file and loses none, so it goes on only when it already has
+# every file (a rerun after the publication), and anything else is a release to replace by the next version.
+published=false
+[ "${info#* }" = false ] && published=true
 
 for name in "$@"; do
     want=$(sha256_of "$ASSETS_DIR/$name")
     row=$(awk -F'\t' -v n="$name" '$2 == n' "$tmp/assets.tsv")
+    if [ "$published" = true ]; then
+        if [ -n "$row" ] && asset_matches "$name" "$(echo "$row" | cut -f3)" "$(echo "$row" | cut -f4)" "$want"; then
+            echo "publish: $name is already on the published release, same SHA-256"
+            continue
+        fi
+        if [ -n "$row" ]; then
+            fail "$name is on the published release $tag with other content: a published release cannot change; delete it (gh release delete $tag) and release the next version (CONTRIBUTING.md, Releases, When a run fails)"
+        fi
+        fail "release $tag is already published without $name: a published release takes no new file; delete it (gh release delete $tag) and release the next version (CONTRIBUTING.md, Releases, When a run fails)"
+    fi
     if [ -n "$row" ]; then
         if asset_matches "$name" "$(echo "$row" | cut -f3)" "$(echo "$row" | cut -f4)" "$want"; then
             echo "publish: $name is already on the release, same SHA-256"
@@ -263,7 +276,12 @@ done
 echo "publish: Pages serves the new repository"
 
 # ---- 5. publish ----
-gh release edit "$tag" --repo "$repo" --draft=false --latest
+if [ "$published" = true ]; then
+    # Already published: only the latest flag may still be missing (a rerun after the publication).
+    gh release edit "$tag" --repo "$repo" --latest
+else
+    gh release edit "$tag" --repo "$repo" --draft=false --latest
+fi
 info=$(check_release "$@")
 [ "${info#* }" = false ] || fail "the release is still a draft"
 gh api "repos/$repo/releases/latest" > "$tmp/latest.json"

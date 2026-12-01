@@ -45,7 +45,7 @@ mkdir -m 700 "$GNUPGHOME"
 
 rel=$repo_root/build/release
 app_id=io.github.the_beper.KuickShare
-total=38
+total=40
 n=0
 passed=0
 failed=0
@@ -92,7 +92,7 @@ same() { [ "$1" = "$2" ]; }
 sha256_of() { sha256sum "$1" 2> /dev/null | cut -d' ' -f1; }
 gh_count() { awk -v p="$1" '$0 == p { c++ } END { print c + 0 }' "$FAKE_GH_LOG"; }
 gh_calls() { [ "$(wc -l < "$FAKE_GH_LOG")" -eq 0 ]; }
-release_state() { # "none", or "draft|published <number of assets> latest|-"
+release_state() { # "none", or "draft|published|prerelease <number of assets> latest|-"
     python3 -I -c '
 import json, sys
 state = json.load(open(sys.argv[1]))
@@ -101,7 +101,8 @@ if not found:
     print("none")
 else:
     r = found[0]
-    print("draft" if r["draft"] else "published", len(r["assets"]), "latest" if state["latest"] == r["id"] else "-")
+    kind = "draft" if r["draft"] else "prerelease" if r.get("prerelease") else "published"
+    print(kind, len(r["assets"]), "latest" if state["latest"] == r["id"] else "-")
 ' "$FAKE_GH_STATE" "$RELEASE_TAG"
 }
 state_is() { [ "$(release_state)" = "$1" ]; }
@@ -944,16 +945,17 @@ check "the honest run goes through (config objects refs summary... are allowed)"
 end_case "repo/ has only the entries of an ostree repository at its top"
 
 # ---- 6o. a gh-pages older than the newest published release, and the first publication ----
-fake_release() { # <tag> <draft true|false> <name of the one asset, or - for none>: a release in the fake gh
-    python3 -I - "$FAKE_GH_STATE" "$1" "$2" "$3" << 'PY'
+fake_release() { # <tag> <draft true|false> <name of the one asset, or - for none> [prerelease]: a release in the fake gh
+    python3 -I - "$FAKE_GH_STATE" "$1" "$2" "$3" "${4:-}" << 'PY'
 import json
 import sys
 
 path, tag, draft, asset = sys.argv[1:5]
+prerelease = len(sys.argv) > 5 and sys.argv[5] == "prerelease"
 with open(path) as f:
     state = json.load(f)
 state["releases"] = [r for r in state["releases"] if r["tag_name"] != tag]
-state["releases"].append({"id": 900 + len(state["releases"]), "tag_name": tag, "name": tag, "draft": draft == "true", "body": "",
+state["releases"].append({"id": 900 + len(state["releases"]), "tag_name": tag, "name": tag, "draft": draft == "true", "prerelease": prerelease, "body": "",
                           "assets": [] if asset == "-" else [{"id": 800, "name": asset, "size": 1, "state": "uploaded"}]})
 with open(path, "w") as f:
     json.dump(state, f)
@@ -977,6 +979,9 @@ check "prepare ignores a published release without files (made by hand, never on
 fake_release v1.2.4 true KuickShare-x86_64.flatpak
 job_prepare
 check "prepare ignores a draft" rc_is 0
+fake_release v1.2.4 false KuickShare-x86_64.flatpak prerelease
+job_prepare
+check "prepare ignores a pre-release (a rolled-back release)" rc_is 0
 fake_release v1.2.4 false KuickShare-x86_64.flatpak
 # the old record of gh-pages is what a pusher writes: the subject of the head commit says it is current
 git clone -q "file://$origin" "$w/pubx"
@@ -1691,10 +1696,11 @@ job_verify
 job_sign
 gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$RELEASE_TAG" --notes-file "$w/assets/SHA256SUMS"
 job_publish
-check "publish completes a release that was published by hand" rc_is 0
-check "(with a warning)" out_has "warning"
-check "the release has all five assets and is the latest" state_is "published 5 latest"
-end_case "release published by hand: the missing assets are added, with a warning"
+check "publish refuses a release that was published by hand without its files" rc_is 1
+check "(the message says to release the next version)" out_has "release the next version"
+check "nothing was uploaded to it" not file_has "$FAKE_GH_LOG" "upload"
+check "gh-pages was not touched" same "$(pages_head)" "$base_sha"
+end_case "release published by hand: refused, since a published release takes no new file"
 
 # ---- 10. gh-pages pushed, release publication failed ----
 make_world 11
@@ -1751,13 +1757,39 @@ git -C "$w/checkout" fetch -q origin gh-pages-previous
 git -C "$w/checkout" push -q --force origin FETCH_HEAD:refs/heads/gh-pages
 check "gh-pages is the old repository again" same "$(pages_head)" "$base_sha"
 check "the old summary is served again" same "$(pages_file repo/summary)" "$(git -C "$site" show HEAD:repo/summary)"
-gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=true
-check "the release can be put back to draft" state_is "draft 5 -"
+check "an immutable release cannot be put back to draft" not gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=true
+gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --prerelease
+check "it is marked a pre-release instead, with its assets" state_is "prerelease 5 latest"
+end_case "rollback: gh-pages-previous restores the old repository; the release becomes a pre-release, not a draft"
+
+# ---- 13b. a rerun after the publication: nothing is uploaded again ----
+full_release 43
+check "the release went through" rc_is 0
+pushed=$(pages_head)
 job_publish
-check "running the publish job again repeats the release" rc_is 0
-check "(and it is complete)" state_is "published 5 latest"
-check "gh-pages has the new site again" same "$(pages_file repo/summary)" "$(tar -xOf "$w/signed/site.tar" ./repo/summary)"
-end_case "rollback: gh-pages-previous restores the old repository; the publish job can be run again"
+check "a rerun of publish on the published release succeeds" rc_is 0
+check "(every file was already there)" out_has "already on the published release"
+check "nothing was uploaded twice" same "$(gh_count 'upload KuickShare-x86_64.AppImage')" 1
+check "gh-pages did not move" same "$(pages_head)" "$pushed"
+check "the release is still published and the latest" state_is "published 5 latest"
+end_case "rerun after the publication: every file is already on the immutable release, so publish only checks it"
+
+# ---- 13c. a published release with a file of other content ----
+make_world 44
+build_jobs
+job_verify
+job_sign
+mkdir -p "$w/bogus"
+echo "not the AppImage" > "$w/bogus/KuickShare-x86_64.AppImage"
+gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$RELEASE_TAG" --notes-file "$w/assets/SHA256SUMS"
+gh release upload "$RELEASE_TAG" "$w/bogus/KuickShare-x86_64.AppImage" --repo "$GITHUB_REPOSITORY"
+gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+job_publish
+check "publish refuses a published release with a file of other content" rc_is 1
+check "(the message says the content differs and to release the next version)" out_has "with other content: a published release cannot change"
+check "nothing else was uploaded" same "$(grep -c '^upload ' "$FAKE_GH_LOG")" 1
+check "gh-pages was not touched" same "$(pages_head)" "$base_sha"
+end_case "a published release with a file of other content: refused, it cannot be fixed"
 
 # ---- 13. no release below an existing one ----
 make_world 14
