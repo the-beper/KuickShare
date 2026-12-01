@@ -4,25 +4,32 @@ name: Release
 # commit (github.sha). See CONTRIBUTING.md, Releases, for the order and for how to recover from a failed run.
 #
 #   validate        the tag names the version of the sources and the commit, which is on main
-#   ci-gate         the CI run for that commit, pushed to main, finished green (a tag push only)
+#   ci-gate         the protection of the environment release-signing and no signing key outside it (a push and a manual run),
+#                   then the CI run for that commit, pushed to main, finished green (a tag push only)
 #   build-*         build and test the AppImage, the tarball and the Flatpak. No
 #                   secret, no write permission; the Flatpak commits are exported unsigned
-#   verify          the exact set of files, their hashes, the tarball's VERSION and the .zsync header against the AppImage
 #   prepare-flatpak the Flatpak repository on top of gh-pages, unsigned: everything that parses the build's output. No secret
 #   check-flatpak   another keyless machine: checks everything prepare made (and gh-pages), and archives the checked repository.
 #                   No environment, no secret. Its outputs pin what the next job reads
-#   sign-flatpak    the only job with the signing key (environment release-signing, approved once the checks are green): unpacks
-#                   the archive of check-flatpak against pins of prepare, build and check, signs the listed commits and the
-#                   summary and makes nothing new. Pushes nothing
+#   sign-flatpak    the only job with the signing key (environment release-signing, approved once the checks are green): checks
+#                   the environment again, unpacks the archive of check-flatpak against pins of prepare, build and check, signs
+#                   the listed commits and the summary and makes nothing new. Pushes nothing
 #   finish-flatpak  another machine, no secret: checks the signed repository against the prepared one and as a client with
-#                   only the public key, writes the site archive
-#   publish         the only job with write permission: draft release, assets, gh-pages, then publishes the release.
-#                   It rebuilds nothing and can be run again after a failure
+#                   only the public key, writes the site archive and builds the bundle of the release from the signed repository
+#   check-bundle    installs that bundle as a user would, on a machine of its own with no permission, token or secret (why:
+#                   build/release/check-flatpak-bundle.sh). No outputs, no upload
+#   verify          the exact set of files, their hashes (the bundle is finish-flatpak's), the tarball's VERSION and the .zsync
+#                   header against the AppImage, and SHA256SUMS
+#   attest          the only job that attests: one build attestation (Sigstore) for the five release files
+#   publish         the only job with write permission: checks the attestations, then draft release, assets, gh-pages, then
+#                   publishes the release. It rebuilds nothing and can be run again after a failure
+#   post-publish    after the publication, on a clean runner: the release attestation, the downloads and the Flatpak repository
+#                   as a user gets them. A failure is an alarm, the release is public already
 #
 # A manual run (Actions, Release, Run workflow, no input) builds, prepares and checks on the runners and never signs or
-# publishes: validate takes the version from the sources, and sign-flatpak, which finish-flatpak and publish need, runs on a
-# tag push only. A dispatched branch runs its own copy of this file, so the `if:` of sign-flatpak is no protection of the
-# key: that is the tag rule v* and the required reviewer of release-signing (CONTRIBUTING.md, Releases, Manual run).
+# publishes: validate takes the version from the sources, and sign-flatpak, which finish-flatpak and everything after it need,
+# runs on a tag push only. A dispatched branch runs its own copy of this file, so the `if:` of sign-flatpak is no protection of
+# the key: that is the tag rule v* and the required reviewer of release-signing (CONTRIBUTING.md, Releases, Manual run).
 on:
   push:
     tags: ["v*"]
@@ -93,6 +100,31 @@ jobs:
       contents: read
       actions: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # A job that names a missing environment makes GitHub create it without protection, and then the key is readable without
+      # an approval. This fails the job, before the CI wait, when the environment is missing, has no required reviewer or
+      # deploys from anything but the tags v*, and on any API error: sign-flatpak needs this job and checks again right before
+      # it loads the key. A manual run checks it too, which tries the read access of the token before a tag does.
+      - name: Check the protection of release-signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I build/release/check_signing_env.py
+
+      # A secret of this name outside the environment (of the repository or the organization) is readable by any job, without the
+      # approval. Only whether it exists is passed on, as a boolean, never its value.
+      - name: Refuse a signing key outside the environment
+        env:
+          KEY_OUTSIDE_ENVIRONMENT: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$KEY_OUTSIDE_ENVIRONMENT" = true ]; then
+            echo "a repository or organization secret FLATPAK_GPG_PRIVATE_KEY exists: remove it, the key belongs in the environment release-signing only" >&2
+            exit 1
+          fi
+
       - name: Wait for the CI run of this commit on main
         if: github.event_name == 'push'
         env:
@@ -211,8 +243,9 @@ jobs:
           retention-days: 14
           compression-level: 0
 
-  # Builds the bundle and exports the commits WITHOUT a signature, onto an anonymous clone of the published repository (so that
-  # they keep their parent). This job has no secret and no write token. It runs on the plain runner, not in a job container
+  # Builds the bundle (for the smoke test only: the bundle of the release is made by finish-flatpak from the signed repository)
+  # and exports the commits WITHOUT a signature, onto an anonymous clone of the published repository (so that they keep their
+  # parent). This job has no secret and no write token. It runs on the plain runner, not in a job container
   # (which would be a rootful, --privileged Docker container): the scripts start the build image with rootless podman, and
   # bubblewrap inside it needs /proc unmasked and the SYS_ADMIN and NET_ADMIN capabilities, inside the container's user
   # namespace only (build/flatpak/build-flatpak.sh). Pinned runner image, as the jobs that prepare, sign and finish the repository: the same podman, flatpak and ostree.
@@ -223,7 +256,6 @@ jobs:
     permissions:
       contents: read
     outputs:
-      flatpak_sha256: ${{ steps.hash.outputs.flatpak }}
       commits_sha256: ${{ steps.hash.outputs.commits }}
       refs_sha256: ${{ steps.hash.outputs.refs }}
     steps:
@@ -268,18 +300,9 @@ jobs:
         id: hash
         run: |
           {
-            echo "flatpak=$(sha256sum dist/KuickShare-x86_64.flatpak | cut -d' ' -f1)"
             echo "commits=$(sha256sum dist/flatpak-commits/flatpak-commits.tar | cut -d' ' -f1)"
             echo "refs=$(sha256sum dist/flatpak-commits/refs.txt | cut -d' ' -f1)"
           } >> "$GITHUB_OUTPUT"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: asset-flatpak
-          path: dist/KuickShare-x86_64.flatpak
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -294,46 +317,6 @@ jobs:
         with:
           name: flatpak-refs
           path: dist/flatpak-commits/refs.txt
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-  verify:
-    needs: [validate, build-appimage, build-tarball, build-flatpak]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    outputs:
-      sums_sha256: ${{ steps.verify.outputs.sums }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: asset-*
-          merge-multiple: true
-          path: release-assets
-
-      - name: Verify the files and write SHA256SUMS
-        id: verify
-        env:
-          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
-          EXPECT_SHA256_APPIMAGE: ${{ needs.build-appimage.outputs.appimage_sha256 }}
-          EXPECT_SHA256_ZSYNC: ${{ needs.build-appimage.outputs.zsync_sha256 }}
-          EXPECT_SHA256_TARBALL: ${{ needs.build-tarball.outputs.tarball_sha256 }}
-          EXPECT_SHA256_FLATPAK: ${{ needs.build-flatpak.outputs.flatpak_sha256 }}
-        run: |
-          build/release/verify-assets.sh release-assets
-          echo "sums=$(sha256sum release-assets/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-assets
-          path: release-assets/*
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
@@ -450,21 +433,24 @@ jobs:
   # The only job that sees the signing key, and the only one with an environment. The environment release-signing must exist
   # with the secret FLATPAK_GPG_PRIVATE_KEY and a required reviewer (CONTRIBUTING.md, Releases, Signing key): a job that
   # names an environment that does not exist makes GitHub create it unprotected, and then the repository secret of the same
-  # name is readable here. It needs check-flatpak, so the approval is asked for only after every check is green. It reads the
+  # name is readable here. It needs the jobs that can fail for an ordinary reason (the builds, the checks, the CI wait), so the
+  # approval is asked for only after they are green, and it checks the protection of the environment again as its first step:
+  # the check in ci-gate is long before this job starts and the approval can take days. It reads the
   # archive of that job, downloaded by artifact id, and unpacks it in a step of its own against the hash of that job and, for
   # the sign list and refs.txt, against the hashes of prepare-flatpak and build-flatpak, so that a compromised check job alone
   # cannot change what is signed. The secret is given to one step only. ostree and flatpak still parse the commit objects and
   # the config with the key at hand (content checked before), and make no commit, no appstream data and no delta. No
   # --privileged: signing needs no sandbox.
   sign-flatpak:
-    needs: [validate, ci-gate, verify, build-flatpak, prepare-flatpak, check-flatpak]
-    # Not on a manual run: finish-flatpak and publish need this job, so they are skipped with it.
+    needs: [validate, ci-gate, build-appimage, build-tarball, build-flatpak, prepare-flatpak, check-flatpak]
+    # Not on a manual run: finish-flatpak and everything after it need this job, so they are skipped with it.
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release-signing
     permissions:
       contents: read
+      actions: read
     outputs:
       signed_sha256: ${{ steps.sign.outputs.signed_sha256 }}
     steps:
@@ -472,6 +458,12 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
+      # The same check as in ci-gate. The token is the one of this step alone, not of the step with the key.
+      - name: Check the protection of release-signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I build/release/check_signing_env.py
 
       # No container image here: the key is loaded where only GitHub's runner image and the distribution's signed packages
       # run. (The ghcr images are mutable tags; a build job's image is no place for the key.) Done before the secret exists.
@@ -526,7 +518,8 @@ jobs:
           compression-level: 0
 
   # No secret, another machine: trusts nothing the signing job returned. It checks that the signed repository is the prepared
-  # one plus signatures, that a client with only the public key accepts it, and writes the site archive for publish.
+  # one plus signatures, that a client with only the public key accepts it, writes the site archive for publish and builds the
+  # bundle of the release from the signed repository (asset-flatpak).
   finish-flatpak:
     needs: [validate, build-flatpak, prepare-flatpak, sign-flatpak]
     runs-on: ubuntu-24.04
@@ -535,6 +528,7 @@ jobs:
       contents: read
     outputs:
       site_sha256: ${{ steps.finish.outputs.site_sha256 }}
+      flatpak_sha256: ${{ steps.finish.outputs.flatpak_sha256 }}
       base_sha: ${{ steps.finish.outputs.base_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -582,14 +576,146 @@ jobs:
           retention-days: 14
           compression-level: 0
 
-  # The only job with write permission. It uploads what verify and finish-flatpak produced and rebuilds nothing. Re-run it
-  # ("Re-run failed jobs") after any failure: it does only what is missing.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: asset-flatpak
+          path: flatpak-site/KuickShare-x86_64.flatpak
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  # The only job that installs the signed bundle: flatpak deploys a bundle even with --no-deploy (exports, host triggers), so it
+  # holds no write, signing or attestation permission, no token, no secret and no environment, and it has no outputs and uploads
+  # nothing: what the bundle does on deploy cannot choose what attest and publish trust (why: the header of
+  # build/release/check-flatpak-bundle.sh). verify, attest and publish come after it, so a bundle that fails here is never
+  # attested or published.
+  check-bundle:
+    needs: [validate, build-flatpak, finish-flatpak]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install flatpak and ostree
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak ostree
+          flatpak --version
+          ostree --version | head -n 2
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: asset-flatpak
+          path: asset-flatpak
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flatpak-refs
+          path: flatpak-refs
+
+      - name: Install the bundle as a user and check what was installed
+        env:
+          EXPECT_SHA256_FLATPAK: ${{ needs.finish-flatpak.outputs.flatpak_sha256 }}
+          EXPECT_REFS_SHA256: ${{ needs.build-flatpak.outputs.refs_sha256 }}
+        run: build/release/check-flatpak-bundle.sh asset-flatpak/KuickShare-x86_64.flatpak flatpak-refs/refs.txt
+
+  # The files the build jobs made and the bundle finish-flatpak made from the signed repository: the exact set, the hashes the
+  # jobs reported, the tarball's VERSION, the .zsync header. Runs once the bundle is installed and checked, so what it hashes
+  # is what check-bundle looked at.
+  verify:
+    needs: [validate, build-appimage, build-tarball, finish-flatpak, check-bundle]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      sums_sha256: ${{ steps.verify.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: asset-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Verify the files and write SHA256SUMS
+        id: verify
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          EXPECT_SHA256_APPIMAGE: ${{ needs.build-appimage.outputs.appimage_sha256 }}
+          EXPECT_SHA256_ZSYNC: ${{ needs.build-appimage.outputs.zsync_sha256 }}
+          EXPECT_SHA256_TARBALL: ${{ needs.build-tarball.outputs.tarball_sha256 }}
+          EXPECT_SHA256_FLATPAK: ${{ needs.finish-flatpak.outputs.flatpak_sha256 }}
+        run: |
+          build/release/verify-assets.sh release-assets
+          echo "sums=$(sha256sum release-assets/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  # The only job that may attest. It runs no project script, has no checkout and no secret: it checks the bytes against the
+  # hash of SHA256SUMS that verify reported and against SHA256SUMS itself, and attests the five files. publish verifies the
+  # attestations before it writes anything. The three permissions are the ones actions/attest needs (OIDC token for the Sigstore
+  # identity, the attestation, the storage record).
+  attest:
+    needs: [validate, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Check the files against the hash of verify
+        env:
+          EXPECT_SUMS_SHA256: ${{ needs.verify.outputs.sums_sha256 }}
+        run: |
+          echo "$EXPECT_SUMS_SHA256  release-assets/SHA256SUMS" | sha256sum -c -
+          cd release-assets
+          sha256sum -c --strict SHA256SUMS
+          test "$(find . -mindepth 1 | wc -l)" -eq 5
+
+      # GitHub stores the Sigstore attestation apart from the release assets; one attestation lists the five files as subjects.
+      - name: Attest the release files
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/KuickShare-x86_64.AppImage
+            release-assets/KuickShare-x86_64.AppImage.zsync
+            release-assets/KuickShare-x86_64.flatpak
+            release-assets/KuickShare-x86_64.tar.gz
+            release-assets/SHA256SUMS
+
+  # The only job with write permission. It uploads what verify and finish-flatpak produced and rebuilds nothing. It verifies the
+  # attestations first (attestations: read), before anything is written. Re-run it ("Re-run failed jobs") after any failure: it
+  # does only what is missing.
   publish:
-    needs: [validate, ci-gate, verify, finish-flatpak]
+    needs: [validate, ci-gate, verify, attest, finish-flatpak]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: write
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -616,3 +742,33 @@ jobs:
           EXPECT_SITE_SHA256: ${{ needs.finish-flatpak.outputs.site_sha256 }}
           SITE_BASE_SHA: ${{ needs.finish-flatpak.outputs.base_sha }}
         run: build/release/publish.sh
+
+  # After the publication, on a clean runner with no write permission: the release as a user gets it. It runs when the release
+  # is public already, so a failure is an alarm (CONTRIBUTING.md, Releases, When a run fails), not a block. Not run by a manual
+  # run: it needs publish.
+  post-publish:
+    needs: [validate, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak
+          flatpak --version
+
+      - name: Check the release as a user gets it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          # The one place that names where the files are downloaded from
+          DOWNLOAD_BASE_URL: https://github.com/${{ github.repository }}/releases/latest/download
+        run: build/release/post-publish.sh

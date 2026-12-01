@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """A stand-in for curl, for build/release/simulate.sh: serves $FAKE_PAGES_URL/<path> from the gh-pages branch of the bare
 repository $FAKE_PAGES_ORIGIN, so "Pages" shows what was pushed. FAKE_PAGES_STALE=1: Pages never updates (HTTP 404).
+$FAKE_DOWNLOAD_URL/<name> serves the asset <name> of the latest release of the fake gh ($FAKE_GH_STATE).
+FAKE_PAGES_ON_POLL=tag|asset: at the first request to Pages something else happens, as it can during the wait for Pages: the
+tag RELEASE_TAG of $FAKE_GH_ORIGIN moves to another commit, or an asset of the release changes its SHA-256.
 Understands -o FILE and the URL (the last argument); every other option is ignored.
 """
+import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -14,17 +19,51 @@ for i, arg in enumerate(args):
     if arg == "-o":
         out = args[i + 1]
 base = os.environ["FAKE_PAGES_URL"].rstrip("/") + "/"
+download = os.environ.get("FAKE_DOWNLOAD_URL", "").rstrip("/") + "/"
+
+
+def fail(message, code=22):
+    print("fake-curl: " + message, file=sys.stderr)
+    sys.exit(code)
+
+
+def on_poll():
+    marker = os.path.join(os.environ["FAKE_PAGES_ORIGIN"], "fake-on-poll-done")
+    action = os.environ.get("FAKE_PAGES_ON_POLL")
+    if not action or os.path.exists(marker):
+        return
+    open(marker, "w").close()
+    if action == "tag":
+        tag = os.environ["RELEASE_TAG"]
+        git = ["git", "--git-dir=" + os.environ["FAKE_GH_ORIGIN"]]
+        new = subprocess.run(git + ["commit-tree", tag + "^{tree}", "-p", tag + "^{commit}", "-m", "moved"], capture_output=True, text=True, check=True).stdout.strip()
+        subprocess.run(git + ["update-ref", "refs/tags/" + tag, new], check=True)
+    elif action == "asset":
+        with open(os.environ["FAKE_GH_STATE"]) as f:
+            state = json.load(f)
+        state["releases"][-1]["assets"][0]["digest"] = "sha256:" + "0" * 64
+        with open(os.environ["FAKE_GH_STATE"], "w") as f:
+            json.dump(state, f)
+
+
+if out is not None and url.startswith(download) and download != "/":
+    with open(os.environ["FAKE_GH_STATE"]) as f:
+        state = json.load(f)
+    latest = [r for r in state["releases"] if r["id"] == state["latest"] and not r["draft"]]
+    found = [a for r in latest for a in r["assets"] if a["name"] == url[len(download):]]
+    if not found:
+        fail("404 for " + url)
+    shutil.copy(os.environ["FAKE_GH_STATE"] + ".blobs/" + str(found[0]["id"]), out)
+    sys.exit(0)
 if out is None or not url.startswith(base):
-    print("fake-curl: unsupported call: %s" % " ".join(args), file=sys.stderr)
-    sys.exit(99)
+    fail("unsupported call: %s" % " ".join(args), 99)
+on_poll()
 path = url[len(base):].split("?")[0]
 if os.environ.get("FAKE_PAGES_STALE") == "1":
-    print("fake-curl: 404", file=sys.stderr)
-    sys.exit(22)
+    fail("404")
 done = subprocess.run(["git", "--git-dir=" + os.environ["FAKE_PAGES_ORIGIN"], "show", "refs/heads/gh-pages:" + path],
                       capture_output=True)
 if done.returncode != 0:
-    print("fake-curl: 404 for " + path, file=sys.stderr)
-    sys.exit(22)
+    fail("404 for " + path)
 with open(out, "wb") as f:
     f.write(done.stdout)

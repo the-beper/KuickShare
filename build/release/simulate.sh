@@ -1,7 +1,7 @@
 #!/bin/sh
 # Local simulation of the release: runs the real check-version.sh, verify-assets.sh, export-flatpak-commits.sh,
-# prepare-flatpak-repo.sh, sign-flatpak-repo.sh, finish-flatpak-repo.sh and publish.sh (and build/flatpak/publish-repo.sh)
-# against fixtures, with gh, flatpak, ostree and
+# prepare-flatpak-repo.sh, sign-flatpak-repo.sh, finish-flatpak-repo.sh, check-flatpak-bundle.sh, publish.sh and post-publish.sh
+# (and build/flatpak/publish-repo.sh) against fixtures, with gh, flatpak, ostree and
 # curl replaced by the fakes in build/release/testdata (put first in PATH). The signatures are real GnuPG signatures made
 # with ephemeral keys generated in temporary keyrings; no real key, no network, no container.
 # Needs only sh, git, gpg 2.2+, python3, tar, sha256sum, sha1sum, truncate. Everything happens in a mktemp directory that is removed
@@ -46,7 +46,7 @@ mkdir -m 700 "$GNUPGHOME"
 
 rel=$repo_root/build/release
 app_id=io.github.the_beper.KuickShare
-total=51
+total=60
 n=0
 passed=0
 failed=0
@@ -206,15 +206,25 @@ XML
     FAKE_GH_FAIL=
     FAKE_GH_PARTIAL=
     FAKE_GH_NO_DIGEST=
+    FAKE_GH_ON_UPLOAD=
+    ATTEST_BY_HAND=
+    DOWNLOAD_BASE_URL=https://github.example/$GITHUB_REPOSITORY/releases/latest/download
+    FAKE_DOWNLOAD_URL=$DOWNLOAD_BASE_URL
     FAKE_PAGES_ORIGIN=$origin
     FAKE_PAGES_URL=$SITE_URL
     FAKE_PAGES_STALE=
+    FAKE_PAGES_ON_POLL=
+    FAKE_FLATPAK_FAIL=
+    FAKE_FLATPAK_TAMPER=
+    FAKE_FLATPAK_VERSION=
     FAKE_OSTREE_LOG=$w/ostree.log
     FAKE_OSTREE_ORPHAN=
     FAKE_FLATPAK_LOG=$w/flatpak.log
     export RELEASE_TAG GITHUB_SHA GITHUB_REPOSITORY KUICKSHARE_ROOT SITE_URL PAGES_REMOTE REPO_REMOTE RUNNER_TEMP SIGNING_PUBKEY GH_TOKEN
     export PAGES_WAIT_SECS PAGES_POLL_INTERVAL LIST_WAIT_SECS LIST_POLL_INTERVAL FAKE_GH_LIST_LAG FAKE_GH_STATE FAKE_GH_LOG FAKE_GH_ORIGIN FAKE_GH_FAIL FAKE_GH_PARTIAL FAKE_GH_NO_DIGEST
     export FAKE_PAGES_ORIGIN FAKE_PAGES_URL FAKE_PAGES_STALE FAKE_OSTREE_LOG FAKE_OSTREE_ORPHAN FAKE_FLATPAK_LOG
+    export FAKE_GH_ON_UPLOAD DOWNLOAD_BASE_URL FAKE_DOWNLOAD_URL FAKE_PAGES_ON_POLL FAKE_FLATPAK_FAIL FAKE_FLATPAK_TAMPER FAKE_FLATPAK_VERSION
+    unset FAKE_GH_ATTESTED FAKE_GH_ATTEST_COMMIT FAKE_GH_ATTEST_REF
     : > "$FAKE_GH_LOG"
     echo '{"next_id": 1, "releases": [], "latest": null}' > "$FAKE_GH_STATE"
     unset EXPECT_SHA256_APPIMAGE EXPECT_SHA256_ZSYNC EXPECT_SHA256_TARBALL EXPECT_SHA256_FLATPAK
@@ -312,11 +322,28 @@ job_finish() {
     export EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256 EXPECT_SIGNED_SHA256 EXPECT_REFS_SHA256 EXPECT_BASE_SHA
     run env GITHUB_OUTPUT="$w/finish.gho" "$rel/finish-flatpak-repo.sh" "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/signed-repo/signed-repo.tar" "$w/commits/refs.txt" "$w/signed"
 }
+job_check_bundle() { # [<bundle> [<refs.txt>]]: the check-bundle job, with the hashes finish-flatpak and build-flatpak reported
+    cb_bundle=${1:-$w/signed/KuickShare-x86_64.flatpak}
+    cb_refs=${2:-$w/commits/refs.txt}
+    cb_hash=$(sha256_of "$cb_bundle")
+    [ -n "${1-}" ] || cb_hash=$(out_of "$w/finish.gho" flatpak_sha256 | tail -n 1)
+    run env EXPECT_SHA256_FLATPAK="$cb_hash" EXPECT_REFS_SHA256="$(sha256_of "$cb_refs")" "$rel/check-flatpak-bundle.sh" "$cb_bundle" "$cb_refs"
+}
+job_after_finish() { # check-bundle, then verify, which runs last in the release: the bundle of the release is the one finish built
+    check "finish reported the hash of the bundle it built (flatpak_sha256)" same "$(out_of "$w/finish.gho" flatpak_sha256 | tail -n 1)" "$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")"
+    job_check_bundle
+    if [ "$rc" -eq 0 ] && [ -d "$w/assets" ]; then
+        cp "$w/signed/KuickShare-x86_64.flatpak" "$w/dist/KuickShare-x86_64.flatpak"
+        job_verify
+    fi
+    return 0
+}
 job_sign() { # <key name>
     job_check
     if [ "$rc" -eq 0 ]; then job_sign_key "${1:-a}"; fi
     if [ "$rc" -eq 0 ]; then job_finish; fi
     cp "$work/last.out" "$w/sign.out"
+    if [ "$rc" -eq 0 ]; then job_after_finish; fi
 }
 tar_has() { tar -tf "$1" | grep -qx -e "$2"; } # a member of a tar (a basic regular expression)
 prepared_has() { tar -tf "$w/prepared/prepared.tar" | grep -qx -e "$1"; }
@@ -332,8 +359,16 @@ job_publish() {
     EXPECT_SITE_SHA256=$(sha256_of "$w/signed/site.tar")
     SITE_BASE_SHA=$base_sha
     export ASSETS_DIR EXPECT_SUMS_SHA256 SITE_TAR EXPECT_SITE_SHA256 SITE_BASE_SHA
+    [ -n "$ATTEST_BY_HAND" ] || attest_assets
     run "$rel/publish.sh"
 }
+attest_assets() { # the attest job: the attestations of the five files in $ASSETS_DIR, for this commit and this tag
+    FAKE_GH_ATTESTED=$(for f in "$ASSETS_DIR"/*; do printf '%s,' "$(sha256_of "$f")"; done)
+    FAKE_GH_ATTEST_COMMIT=$GITHUB_SHA
+    FAKE_GH_ATTEST_REF=refs/tags/$RELEASE_TAG
+    export FAKE_GH_ATTESTED FAKE_GH_ATTEST_COMMIT FAKE_GH_ATTEST_REF
+}
+job_post_publish() { run "$rel/post-publish.sh"; }
 full_release() { # a release that goes right through, up to and including publish
     make_world "$1"
     build_jobs
@@ -361,7 +396,13 @@ check "prepare kept the GPGKey of the published repository" file_has "$w/prepare
 check "the new app commit sits on the published one" same "$(awk -F'\t' '$1 ~ /^app\// { print $3 }' "$w/commits/refs.txt")" "$(ostree --repo="$site/repo" rev-parse "app/$app_id/x86_64/stable")"
 check "the published legacy Locale ref is unchanged on gh-pages" same "$(pages_file "repo/refs/heads/runtime/$app_id.Locale/x86_64/stable")" "$(ostree --repo="$site/repo" rev-parse "runtime/$app_id.Locale/x86_64/stable")"
 check "(and the new summary still lists it)" same "$(pages_file repo/summary | grep -c "^runtime/$app_id.Locale/x86_64/stable ")" 1
-end_case "happy path: validate, verify, sign, publish; release complete and latest, previous gh-pages kept"
+check "finish built the bundle from the signed repository, with the key and the Flathub runtime repository" file_has "$w/flatpak.log" "^build-bundle --arch=x86_64 --gpg-keys=[^ ]* --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo [^ ]* [^ ]* $app_id stable\$"
+check "check-bundle installed it as a user would" file_has "$w/flatpak.log" "^install --user --noninteractive -y --no-deps --no-related --bundle "
+check "the release has the bundle finish built, not the unsigned one of the build" same "$(sha256_of "$w/assets/KuickShare-x86_64.flatpak")" "$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")"
+check "publish verified the attestation of each of the five files first, with every flag" same "$(grep -c "^attestation verify [^ ]* --repo example/KuickShare --cert-identity https://github.com/example/KuickShare/.github/workflows/release.yml@refs/tags/v1.2.3 --source-digest $GITHUB_SHA --source-ref refs/tags/v1.2.3 --deny-self-hosted-runners\$" "$FAKE_GH_LOG")" 5
+check "the draft was created on the commit of the run (--target)" file_has "$FAKE_GH_LOG" "^create-target $GITHUB_SHA\$"
+check "(SHA256SUMS among them, before the release was created)" same "$(sed -n '1,/^create /p' "$FAKE_GH_LOG" | grep -c '^attestation verify')" 5
+end_case "happy path: validate, sign, check-bundle, verify, attest, publish; release complete and latest, previous gh-pages kept"
 
 # ---- 2. a missing artifact ----
 make_world 2
@@ -689,7 +730,7 @@ build_jobs
 job_sign
 check "sign with the right key works" rc_is 0
 check "(and leaves no keyring or scratch directory behind)" no_leftovers
-check "(a client with only the public key accepted it in finish)" out_has "a client with only the public key accepts"
+check "(a client with only the public key accepted it in finish)" file_has "$w/sign.out" "a client with only the public key accepts"
 check "(the signed site has the signature of the summary)" tar -tf "$w/signed/site.tar" ./repo/summary.sig > /dev/null
 job_sign b
 check "sign with a key that is not the committed one is refused" rc_is 2
@@ -1973,7 +2014,7 @@ job_verify
 job_sign
 mkdir -p "$w/bogus"
 echo "not the AppImage" > "$w/bogus/KuickShare-x86_64.AppImage"
-gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$RELEASE_TAG" --notes-file "$w/assets/SHA256SUMS"
+gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes-file "$w/assets/SHA256SUMS"
 gh release upload "$RELEASE_TAG" "$w/bogus/KuickShare-x86_64.AppImage" --repo "$GITHUB_REPOSITORY"
 job_publish
 check "publish refuses to replace a different asset" rc_is 1
@@ -1988,7 +2029,7 @@ make_world 10
 build_jobs
 job_verify
 job_sign
-gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$RELEASE_TAG" --notes-file "$w/assets/SHA256SUMS"
+gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes-file "$w/assets/SHA256SUMS"
 job_publish
 check "publish refuses a release that was published by hand without its files" rc_is 1
 check "(the message says to release the next version)" out_has "release the next version"
@@ -2075,7 +2116,7 @@ job_verify
 job_sign
 mkdir -p "$w/bogus"
 echo "not the AppImage" > "$w/bogus/KuickShare-x86_64.AppImage"
-gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$RELEASE_TAG" --notes-file "$w/assets/SHA256SUMS"
+gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes-file "$w/assets/SHA256SUMS"
 gh release upload "$RELEASE_TAG" "$w/bogus/KuickShare-x86_64.AppImage" --repo "$GITHUB_REPOSITORY"
 gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
 job_publish
@@ -2205,6 +2246,189 @@ check "there is no gh-pages-previous" not git -C "$origin" rev-parse --verify -q
 check "gh-pages is the new site" same "$(pages_file repo/summary)" "$(tar -xOf "$w/signed/site.tar" ./repo/summary)"
 check "the release is published and the latest" state_is "published 5 latest"
 end_case "first release: no gh-pages, SITE_BASE_SHA=-: pushed without gh-pages-previous"
+
+# ---- 17b. finish builds the bundle; a failing build-bundle stops it before any output ----
+make_world 69
+build_jobs
+FAKE_FLATPAK_FAIL=build-bundle
+job_sign
+check "finish refuses to go on when build-bundle fails" rc_is 1
+check "(it says so)" file_has "$w/sign.out" "flatpak build-bundle failed"
+check "it wrote no site and no bundle" test ! -e "$w/signed/site.tar" -a ! -e "$w/signed/KuickShare-x86_64.flatpak"
+FAKE_FLATPAK_FAIL=
+end_case "build-bundle fails: finish stops before any output"
+
+# ---- 17b2. build-bundle changes the repository ----
+make_world 79
+build_jobs
+FAKE_FLATPAK_TAMPER=build-bundle
+job_sign
+check "finish refuses a build-bundle that changed a file of the repository" rc_is 1
+check "(it says so)" file_has "$w/sign.out" "flatpak build-bundle changed the repository"
+check "it wrote no site and no bundle" test ! -e "$w/signed/site.tar" -a ! -e "$w/signed/KuickShare-x86_64.flatpak"
+FAKE_FLATPAK_TAMPER=
+end_case "build-bundle changes the repository: finish refuses it before any output"
+
+# ---- 17c. check-bundle: the commit the bundle installs, its signature, its hash ----
+make_world 70
+build_jobs
+job_sign
+check "a good bundle passes check-bundle" rc_is 0
+mkdir "$w/bx"
+tar -xf "$w/signed/site.tar" -C "$w/bx"
+app_ref=app/$app_id/x86_64/stable
+app_commit=$(ostree --repo="$w/bx/repo" rev-parse "$app_ref")
+# the refs.txt of another build: it lists another commit for the app ref
+other=$(echo other | sha256sum | cut -d' ' -f1)
+awk -F'\t' -v OFS='\t' -v r="$app_ref" -v c="$other" '$1 == r { $2 = c } 1' "$w/commits/refs.txt" > "$w/bx/refs-other.txt"
+job_check_bundle "$w/signed/KuickShare-x86_64.flatpak" "$w/bx/refs-other.txt"
+check "check-bundle refuses a bundle whose commit is not the listed app commit" rc_is 1
+check "(it names the commit)" out_has "not the listed app commit $other"
+# a bundle with no signature and no key (flatpak installs it; only the pinned-key pull catches it)
+cp -a "$w/bx/repo" "$w/bx/unsigned"
+rm "$w/bx/unsigned/objects/$(printf '%s' "$app_commit" | cut -c1-2)/${app_commit#??}.commitmeta"
+flatpak build-bundle --arch=x86_64 "$w/bx/unsigned" "$w/bx/unsigned.flatpak" "$app_id" stable
+job_check_bundle "$w/bx/unsigned.flatpak"
+check "check-bundle refuses a commit without a signature" rc_is 1
+check "(it says the pinned key did not sign it)" out_has "not signed by the pinned key"
+# a bundle signed by another key, which it carries itself
+cp -a "$w/bx/unsigned" "$w/bx/other-key"
+flatpak build-sign --gpg-sign="$(cat "$keys/b/fpr")" --gpg-homedir="$keys/b" "$w/bx/other-key" "$app_id" stable
+flatpak build-bundle --arch=x86_64 --gpg-keys="$keys/b/pub.asc" "$w/bx/other-key" "$w/bx/other-key.flatpak" "$app_id" stable
+job_check_bundle "$w/bx/other-key.flatpak"
+check "check-bundle refuses a commit signed by another key, though the bundle installs" rc_is 1
+check "(the pinned key did not sign it)" out_has "not signed by the pinned key"
+# a bundle that is not the one finish reported
+run env EXPECT_SHA256_FLATPAK="$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")" EXPECT_REFS_SHA256="$(sha256_of "$w/commits/refs.txt")" \
+    "$rel/check-flatpak-bundle.sh" "$w/bx/other-key.flatpak" "$w/commits/refs.txt"
+check "check-bundle refuses a bundle with another hash" rc_is 1
+check "(before it installs anything)" out_has "the bundle is not the one the earlier job produced"
+use_secret a
+run "$rel/check-flatpak-bundle.sh" "$w/signed/KuickShare-x86_64.flatpak" "$w/commits/refs.txt"
+drop_secret
+check "check-bundle refuses to run with the signing key" rc_is 2
+end_case "check-bundle: wrong commit, no signature, another key, wrong hash, the secret"
+
+# ---- 17d. attestations: a file without one, an attestation of another commit ----
+make_world 71
+build_jobs
+job_verify
+job_sign
+ATTEST_BY_HAND=1
+FAKE_GH_ATTEST_COMMIT=$GITHUB_SHA
+FAKE_GH_ATTEST_REF=refs/tags/$RELEASE_TAG
+FAKE_GH_ATTESTED=$(for f in "$w/assets"/*; do [ "$(basename "$f")" = KuickShare-x86_64.tar.gz ] || printf '%s,' "$(sha256_of "$f")"; done)
+export FAKE_GH_ATTEST_COMMIT FAKE_GH_ATTEST_REF FAKE_GH_ATTESTED
+job_publish
+check "publish refuses a file without an attestation" rc_is 1
+check "(it names the file)" out_has "KuickShare-x86_64.tar.gz has no valid attestation"
+check "no release was created" state_is none
+check "gh-pages was not touched" same "$(pages_head)" "$base_sha"
+check "nothing was written on GitHub" not file_has "$FAKE_GH_LOG" "^\\(create\\|upload\\|edit\\)"
+end_case "attest-missing: one file without an attestation, publish exits 1 before anything is written"
+
+make_world 72
+build_jobs
+job_verify
+job_sign
+ATTEST_BY_HAND=1
+ASSETS_DIR=$w/assets
+attest_assets
+FAKE_GH_ATTEST_COMMIT=$(echo other | sha1sum | cut -d' ' -f1)
+export FAKE_GH_ATTEST_COMMIT
+job_publish
+check "publish refuses an attestation of another commit" rc_is 1
+check "(it says the attestation is not valid for this commit)" out_has "has no valid attestation of the release workflow for $GITHUB_SHA"
+check "no release was created" state_is none
+check "gh-pages was not touched" same "$(pages_head)" "$base_sha"
+end_case "attest-other-commit: the attestation is for another commit, publish exits 1 before anything is written"
+
+# ---- 17e. the tag moves after the checks ----
+make_world 73
+build_jobs
+job_verify
+job_sign
+FAKE_GH_ON_UPLOAD=tag
+export FAKE_GH_ON_UPLOAD
+job_publish
+check "publish stops when the tag moved during the uploads" rc_is 1
+check "(it names the tag)" out_has "the tag v1.2.3 on the remote points to"
+check "gh-pages was not pushed" same "$(pages_head)" "$base_sha"
+check "the release is still a draft" state_is "draft 5 -"
+end_case "the tag moves during the uploads: exit 1, gh-pages not pushed"
+
+make_world 74
+build_jobs
+job_verify
+job_sign
+FAKE_PAGES_ON_POLL=tag
+export FAKE_PAGES_ON_POLL
+job_publish
+check "publish stops when the tag moved while it waited for Pages" rc_is 1
+check "(it names the tag)" out_has "the tag v1.2.3 on the remote points to"
+check "the release stays a draft" state_is "draft 5 -"
+end_case "the tag moves during the Pages wait: exit 1, the release stays a draft"
+
+make_world 75
+build_jobs
+job_verify
+job_sign
+FAKE_PAGES_ON_POLL=asset
+export FAKE_PAGES_ON_POLL
+job_publish
+check "publish stops when an asset changed while it waited for Pages" rc_is 1
+check "(it names the asset)" out_has "on the release is not the verified file"
+check "the release stays a draft" state_is "draft 5 -"
+end_case "an asset changes during the Pages wait: exit 1, the release stays a draft"
+
+# ---- 17f. post-publish ----
+full_release 76
+check "the release is published" state_is "published 5 latest"
+job_post_publish
+check "post-publish passes after a good release" rc_is 0
+check "(it installed the app from Pages at the version of the tag)" out_has "installs from https://pages.example/KuickShare at version 1.2.3"
+check "(it verified the release)" file_has "$FAKE_GH_LOG" "^release verify v1.2.3$"
+FAKE_GH_FAIL=release-verify
+export FAKE_GH_FAIL
+job_post_publish
+check "post-publish fails when the release has no attestation" rc_is 1
+FAKE_GH_FAIL=
+export FAKE_GH_FAIL
+saved_key=$SIGNING_PUBKEY
+: > "$FAKE_FLATPAK_LOG"
+SIGNING_PUBKEY=$keys/b/pub.asc
+export SIGNING_PUBKEY
+job_post_publish
+check "post-publish fails when the GPGKey of the .flatpakrepo is not the pinned key" rc_is 1
+check "(it says so, before the repository is added)" out_has "byte for byte"
+check "(flatpak was not asked to add the remote)" not file_has "$w/flatpak.log" "^remote-add"
+SIGNING_PUBKEY=$saved_key
+export SIGNING_PUBKEY
+FAKE_FLATPAK_VERSION=9.9.9
+export FAKE_FLATPAK_VERSION
+job_post_publish
+check "post-publish fails when the installed version is not the tag's" rc_is 1
+check "(it names both)" out_has "is version '9.9.9', not 1.2.3"
+FAKE_FLATPAK_VERSION=
+export FAKE_FLATPAK_VERSION
+saved_url=$DOWNLOAD_BASE_URL
+DOWNLOAD_BASE_URL=$saved_url/missing
+export DOWNLOAD_BASE_URL
+job_post_publish
+check "post-publish fails on a download that does not exist" rc_is 1
+check "(it names the URL)" out_has "cannot download $saved_url/missing/"
+DOWNLOAD_BASE_URL=$saved_url
+export DOWNLOAD_BASE_URL
+: > "$FAKE_FLATPAK_LOG"
+job_post_publish
+check "post-publish passes again with all of it restored" rc_is 0
+check "(and it was never given the token after gh: flatpak ran without it)" not file_has "$w/flatpak.log" "SAW GH_TOKEN"
+blob=$(find "$FAKE_GH_STATE.blobs" -type f | sort | head -n 1)
+echo tampered >> "$blob"
+job_post_publish
+check "post-publish fails on a download that is not the published file" rc_is 1
+check "(it says the downloaded files are not the release files)" out_has "downloaded files are not the release files"
+end_case "post-publish: a good release passes; no release attestation or a changed download fails"
 
 # ---- 18. no secret anywhere ----
 leaks=$keys/leaks

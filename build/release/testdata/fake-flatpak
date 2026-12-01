@@ -11,11 +11,24 @@ up the way it would for a client:
   remote-add        imports the --gpg-import key into a keyring of its own, under $FLATPAK_USER_DIR
   remote-ls         verifies summary.sig with that keyring
   install           verifies the .commitmeta of the ref's commit with that keyring
+  build-bundle      writes a tar with the head commit of the ref, its signature, the --gpg-keys file and --runtime-repo
+  install --bundle  imports the key embedded in the bundle and refuses a commit that key does not sign; keeps the commit
+                    in $FLATPAK_USER_DIR/repo, where `info --show-commit` and ostree pull-local find it
+  remote-add URL    a URL under $FAKE_PAGES_URL is a .flatpakrepo served by the gh-pages branch of $FAKE_PAGES_ORIGIN: its GPGKey
+                    is imported; `install` from it checks the commit as above and "installs" the metainfo of the commit
+  info --show-location  where the app of a remote install was "deployed" (its metainfo is there)
+  FAKE_FLATPAK_FAIL=build-bundle   the command exits 1
+  FAKE_FLATPAK_TAMPER=build-bundle build-bundle also changes a file of the repository (its config)
+  FAKE_FLATPAK_VERSION=X.Y.Z       the version a remote install "deploys", instead of the one of the commit
 """
+import base64
 import hashlib
+import io
 import os
+import re
 import subprocess
 import sys
+import tarfile
 import time
 
 LOG = os.environ.get("FAKE_FLATPAK_LOG")
@@ -109,6 +122,104 @@ def gpg_verify(home, signature, source):
     return done.returncode == 0 and "[GNUPG:] VALIDSIG" in done.stdout
 
 
+def add_member(archive, name, data):
+    info = tarfile.TarInfo(name)
+    info.size = len(data)
+    archive.addfile(info, io.BytesIO(data))
+
+
+def build_bundle(opts, positional):
+    repo, out, app_id, branch = positional[:4]
+    ref = "app/%s/%s/%s" % (app_id, opts.get("arch", "x86_64"), branch)
+    path = os.path.join(repo, "refs", "heads", ref)
+    if not os.path.isfile(path):
+        die("build-bundle: no ref " + ref)
+    commit = read(path)
+    with tarfile.open(out, "w") as archive:
+        add_member(archive, "ref", ref.encode())
+        add_member(archive, "commit", commit.encode())
+        add_member(archive, "commit.obj", open(obj(repo, commit, ".commit"), "rb").read())
+        if os.path.isfile(obj(repo, commit, ".commitmeta")):
+            add_member(archive, "commitmeta", open(obj(repo, commit, ".commitmeta"), "rb").read())
+        if "gpg-keys" in opts:
+            add_member(archive, "key", open(opts["gpg-keys"], "rb").read())
+        add_member(archive, "runtime-repo", opts.get("runtime-repo", "").encode())
+    if os.environ.get("FAKE_FLATPAK_TAMPER") == "build-bundle":
+        with open(os.path.join(repo, "config"), "a") as f:
+            f.write("\n")
+
+
+def install_bundle(path):
+    """The user installation of a bundle: its key is the only one the client knows."""
+    user = os.environ["FLATPAK_USER_DIR"]
+    with tarfile.open(path) as archive:
+        members = {m.name: archive.extractfile(m).read() for m in archive.getmembers()}
+    ref, commit = members["ref"].decode(), members["commit"].decode()
+    home = client_home()
+    os.makedirs(home, mode=0o700, exist_ok=True)
+    stage = os.path.join(user, "bundle-stage")
+    os.makedirs(stage, exist_ok=True)
+    with open(os.path.join(stage, "commit"), "wb") as f:
+        f.write(members["commit.obj"])
+    if "commitmeta" in members:
+        with open(os.path.join(stage, "commitmeta"), "wb") as f:
+            f.write(members["commitmeta"])
+    if "key" in members:
+        with open(os.path.join(stage, "key"), "wb") as f:
+            f.write(members["key"])
+        if subprocess.run(["gpg", "--homedir", home, "--batch", "--quiet", "--import", os.path.join(stage, "key")]).returncode != 0:
+            die("install: cannot import the key of the bundle")
+        if not gpg_verify(home, os.path.join(stage, "commitmeta"), os.path.join(stage, "commit")):
+            die("install: the commit of the bundle is not signed by the key embedded in it")
+    repo = os.path.join(user, "repo")
+    os.makedirs(os.path.dirname(obj(repo, commit, ".commit")), exist_ok=True)
+    os.makedirs(os.path.join(repo, "refs", "heads", os.path.dirname(ref)), exist_ok=True)
+    for name, ext in (("commit", ".commit"), ("commitmeta", ".commitmeta")):
+        if os.path.isfile(os.path.join(stage, name)):
+            os.replace(os.path.join(stage, name), obj(repo, commit, ext))
+    with open(os.path.join(repo, "refs", "heads", ref), "w") as f:
+        f.write(commit + "\n")
+
+
+def pages_repo():
+    """What Pages serves: the files of the gh-pages branch, unpacked once."""
+    dest = os.path.join(os.environ["FLATPAK_USER_DIR"], "pages")
+    if not os.path.isdir(dest):
+        os.makedirs(dest)
+        archive = subprocess.run(["git", "--git-dir=" + os.environ["FAKE_PAGES_ORIGIN"], "archive", "refs/heads/gh-pages"],
+                                 capture_output=True, check=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(dest, filter="data")
+    return os.path.join(dest, "repo")
+
+
+def pages_key(url):
+    """The key of a .flatpakrepo (the GPGKey line, base64), written to a file for gpg --import."""
+    pages_repo()
+    name = url.rsplit("/", 1)[1]
+    with open(os.path.join(os.environ["FLATPAK_USER_DIR"], "pages", name)) as f:
+        key = [line.split("=", 1)[1] for line in f.read().split("\n") if line.startswith("GPGKey=")][0]
+    path = os.path.join(os.environ["FLATPAK_USER_DIR"], "pages-key")
+    with open(path, "wb") as f:
+        f.write(base64.b64decode(key))
+    return path
+
+
+def commit_version(repo, commit):
+    """The version of an app commit of these fakes: the first x.y.z of its body, as fake-ostree cat finds it."""
+    with open(obj(repo, commit, ".commit")) as f:
+        return re.findall(r"\d+\.\d+\.\d+", f.read().split("\n")[1])[0]
+
+
+def install_metainfo(ref, version):
+    kind, app_id, arch, branch = ref.split("/")
+    folder = os.path.join(os.environ["FLATPAK_USER_DIR"], kind, app_id, arch, branch, "active", "files", "share", "metainfo")
+    os.makedirs(folder)
+    with open(os.path.join(folder, app_id + ".metainfo.xml"), "w") as f:
+        f.write('<component><releases><release version="%s" date="2026-01-01"/></releases></component>\n'
+                % (os.environ.get("FAKE_FLATPAK_VERSION") or version))
+
+
 def client_home():
     return os.path.join(os.environ["FLATPAK_USER_DIR"], "gnupg")
 
@@ -121,7 +232,22 @@ def main():
     args = sys.argv[1:]
     command, opts, positional = args[0], *options(args[1:])
     log(" ".join(args))
-    if command == "build-sign":
+    if command in os.environ.get("FAKE_FLATPAK_FAIL", "").split(","):
+        die(command + " failed on request")
+    if command == "build-bundle":
+        build_bundle(opts, positional)
+    elif command == "info" and "show-location" in opts:
+        base = os.path.join(os.environ["FLATPAK_USER_DIR"], "app", positional[0])
+        found = [os.path.join(root, "active") for root, dirs, _ in os.walk(base) if "active" in dirs]
+        if not found:
+            die("info: %s is not installed" % positional[0], 1)
+        print(found[0])
+    elif command == "info":
+        refs = refs_of(os.path.join(os.environ["FLATPAK_USER_DIR"], "repo"), ("app/%s/" % positional[0],))
+        if "show-commit" not in opts or not refs:
+            die("info: %s is not installed" % positional[0], 1)
+        print(refs[0][1])
+    elif command == "build-sign":
         repo, app_id, branch = positional[0], positional[1], positional[2]
         kind = "runtime" if "runtime" in opts else "app"
         ref = "%s/%s/%s/%s" % (kind, app_id, opts.get("arch", "x86_64"), branch)
@@ -168,6 +294,8 @@ def main():
         name, url = positional[0], positional[1]
         home = client_home()
         os.makedirs(home, mode=0o700, exist_ok=True)
+        if url.startswith(os.environ.get("FAKE_PAGES_URL", "-").rstrip("/") + "/"):
+            opts["gpg-import"] = pages_key(url)
         if "gpg-import" in opts:
             done = subprocess.run(["gpg", "--homedir", home, "--batch", "--quiet", "--import", opts["gpg-import"]])
             if done.returncode != 0:
@@ -183,8 +311,11 @@ def main():
             die("remote-ls: the summary is not signed by a key of the remote")
         for ref, _ in refs_of(repo):
             print(ref)
+    elif command == "install" and "bundle" in opts:
+        install_bundle(positional[0])
     elif command == "install":
-        repo = remote_url(positional[0])[len("file://"):]
+        url = remote_url(positional[0])
+        repo = url[len("file://"):] if url.startswith("file://") else pages_repo()
         ref = positional[1]
         path = os.path.join(repo, "refs", "heads", ref)
         if not os.path.isfile(path):
@@ -193,6 +324,8 @@ def main():
         if not gpg_verify(client_home(), obj(repo, commit, ".commitmeta"),
                           obj(repo, commit, ".commit")):
             die("install: the commit of %s is not signed by a key of the remote" % ref)
+        if not url.startswith("file://"):
+            install_metainfo(ref, commit_version(repo, commit))
     else:
         die("unsupported command: " + command, 99)
 

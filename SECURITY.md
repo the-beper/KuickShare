@@ -33,3 +33,7 @@ These come from the Quick Share protocol, from the library used for it (`rqs_lib
 - Many addresses can hold the 32 LAN session slots until the handshake and idle limits end them, and each session can hold about 10 MiB of memory before you answer.
 - With your consent for a session, the hotspot of the Wi-Fi upgrade can run in firewalld's `trusted` zone (every port open to the phone that joins), or, without firewalld, in the zone NetworkManager picks, where another firewall may leave ports open or block the phone. Cleanup of the hotspot at stop is bounded at 2 s, so a hotspot or an open firewall port can remain after a timeout or a crash until the next start. None of this was hand-tested with a phone.
 - Discovery uses mDNS and a fixed or random TCP port, which must be reachable on the local network.
+
+## Verifying a download
+
+How to check the signature, attestation and hashes of a release: [Verify a download](docs/usage.md#verify-a-download).

@@ -10,6 +10,12 @@ Environment:
   FAKE_GH_PARTIAL  1: a failed upload leaves an unfinished asset behind, as an interrupted upload does
   FAKE_GH_NO_DIGEST 1: assets have no digest, the caller must download them
   FAKE_GH_LIST_LAG N: the list of releases leaves out a newly created release for the next N reads, as GitHub can
+  FAKE_GH_ATTESTED comma list of SHA-256: the files `attestation verify` accepts; FAKE_GH_ATTEST_COMMIT and
+                   FAKE_GH_ATTEST_REF are the commit and the ref those attestations say. It also needs every flag
+                   publish.sh passes, and the release workflow of --repo at --source-ref as the certificate identity
+  `release create` requires --target and records it ("create-target SHA" in the log)
+  FAKE_GH_ON_UPLOAD tag: the first upload moves the tag of FAKE_GH_ORIGIN (RELEASE_TAG) to another commit
+  FAKE_GH_FAIL also takes release-verify (`release verify` exits 1)
 """
 import hashlib
 import json
@@ -83,6 +89,33 @@ def sha256(path):
     return h.hexdigest()
 
 
+def move_tag(tag):
+    """The tag of the origin now names another commit, as a push of someone else would make it."""
+    git = ["git", "--git-dir=" + os.environ["FAKE_GH_ORIGIN"]]
+    new = subprocess.run(git + ["commit-tree", tag + "^{tree}", "-p", tag + "^{commit}", "-m", "moved"], capture_output=True, text=True, check=True).stdout.strip()
+    subprocess.run(git + ["update-ref", "refs/tags/" + tag, new], check=True)
+
+
+def attestation(args):
+    if args.pop(0) != "verify":
+        die("unsupported attestation command", 99)
+    if not os.environ.get("GH_TOKEN"):
+        die("gh: GH_TOKEN is not set", 4)
+    flags = {name: option(args, name) for name in ("--repo", "--cert-identity", "--source-digest", "--source-ref")}
+    deny = option(args, "--deny-self-hosted-runners", False)
+    if not all(flags.values()) or not deny or len(args) != 1:
+        die("attestation verify: a flag publish.sh always passes is missing: %s" % " ".join(sys.argv[1:]), 99)
+    log("attestation verify %s --repo %s --cert-identity %s --source-digest %s --source-ref %s --deny-self-hosted-runners"
+        % (os.path.basename(args[0]), flags["--repo"], flags["--cert-identity"], flags["--source-digest"], flags["--source-ref"]))
+    digest = sha256(args[0])
+    if digest not in os.environ.get("FAKE_GH_ATTESTED", "").split(","):
+        die("no attestation for sha256:" + digest)
+    if flags["--source-digest"] != os.environ.get("FAKE_GH_ATTEST_COMMIT") or flags["--source-ref"] != os.environ.get("FAKE_GH_ATTEST_REF"):
+        die("the attestation is for another commit or ref than %s %s" % (flags["--source-digest"], flags["--source-ref"]))
+    if flags["--cert-identity"] != "https://github.com/%s/.github/workflows/release.yml@%s" % (flags["--repo"], flags["--source-ref"]):
+        die("the attestation was not made by the release workflow at this ref")
+
+
 def api(args):
     method = option(args, "-X") or "GET"
     if not os.environ.get("GH_TOKEN"):
@@ -124,6 +157,9 @@ def release(args):
     if sub == "create":
         draft = option(args, "--draft", False)
         verify = option(args, "--verify-tag", False)
+        target = option(args, "--target")
+        if not target:
+            die("release create: --target is missing, GitHub could create the tag again on another commit", 99)
         title = option(args, "--title")
         notes = option(args, "--notes-file")
         tag = args[0]
@@ -145,6 +181,7 @@ def release(args):
                                   "prerelease": bool(prerelease), "assets": []})
         state["lag"] = int(os.environ.get("FAKE_GH_LIST_LAG") or 0)
         log("create %s draft=%s" % (tag, bool(draft)))
+        log("create-target " + target)
     elif sub == "upload":
         if option(args, "--clobber", False):
             die("--clobber is never allowed", 99)
@@ -171,6 +208,9 @@ def release(args):
             shutil.copy(path, os.path.join(BLOBS, str(asset["id"])))
             rel["assets"].append(asset)
             log("upload " + name)
+            if os.environ.get("FAKE_GH_ON_UPLOAD") == "tag" and not os.path.exists(STATE + ".moved"):
+                open(STATE + ".moved", "w").close()
+                move_tag(tag)
     elif sub == "edit":
         draft = option(args, "--draft")
         latest = option(args, "--latest", False)
@@ -191,6 +231,12 @@ def release(args):
         if latest:
             state["latest"] = rel["id"]
         log("edit %s draft=%s" % (args[0], rel["draft"]))
+    elif sub == "verify":
+        # A published release has its attestation; a draft has none
+        rel = find(state, args[0])
+        log("release verify " + args[0])
+        if "release-verify" in FAIL or rel["draft"]:
+            die("release %s has no valid attestation" % args[0])
     elif sub == "download":
         pattern = option(args, "--pattern") or option(args, "-p")
         out = option(args, "--dir") or "."
@@ -214,6 +260,8 @@ def main():
         api(args)
     elif command == "release":
         release(args)
+    elif command == "attestation":
+        attestation(args)
     else:
         die("unsupported command: " + command, 99)
 

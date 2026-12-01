@@ -8,7 +8,8 @@
 #      build/flatpak/publish-repo.sh finishes the repository. A client adds it from its .flatpakrepo and installs.
 #   2. Site S2 is made the new way: an unsigned commit is exported on top of a clone of S1 (the build job), taken out with
 #      build/release/export-flatpak-commits.sh, finished unsigned by prepare-flatpak-repo.sh, signed with the same key by
-#      sign-flatpak-repo.sh (--check, --unpack, --sign), and checked and archived by finish-flatpak-repo.sh.
+#      sign-flatpak-repo.sh (--check, --unpack, --sign), and checked and archived by finish-flatpak-repo.sh, which also builds the
+#      bundle of the release; check-flatpak-bundle.sh installs that bundle with the real flatpak and checks its commit and signature.
 #   3. The same URL then serves S3: S2 whose new commit (and summary) is signed by another key; the client's update must fail
 #      and leave the installed commit alone. Then S2 itself: the update must succeed and reach the new commit, whose parent is
 #      the installed one. There are no static deltas: the client fetches objects.
@@ -135,6 +136,9 @@ FLATPAK_GPG_PRIVATE_KEY=$(GNUPGHOME=$work/key-a gpg --batch --pinentry-mode loop
 EXPECT_PREPARED_SHA256=$EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256=$EXPECT_SIGNLIST_SHA256 EXPECT_BASE_SHA=$base \
     EXPECT_SIGNED_SHA256=$(sed -n 's/^signed_sha256=//p' "$work/ci/sign.out") EXPECT_REFS_SHA256=$(sha256sum "$work/commits/refs.txt" | cut -d' ' -f1) \
     "$root/build/release/finish-flatpak-repo.sh" "$work/prepared/prepared.tar" "$work/prepared/sign-list.txt" "$work/signed-repo/signed-repo.tar" "$work/commits/refs.txt" "$work/signed"
+# check-bundle: installs the bundle finish built (build/release/check-flatpak-bundle.sh) with the real flatpak and ostree
+EXPECT_SHA256_FLATPAK=$(sha256sum "$work/signed/KuickShare-x86_64.flatpak" | cut -d' ' -f1) EXPECT_REFS_SHA256=$(sha256sum "$work/commits/refs.txt" | cut -d' ' -f1) \
+    "$root/build/release/check-flatpak-bundle.sh" "$work/signed/KuickShare-x86_64.flatpak" "$work/commits/refs.txt"
 mkdir "$work/s2"
 tar -xf "$work/signed/site.tar" -C "$work/s2"
 c2=$(ostree --repo="$work/s2/repo" rev-parse "$ref")

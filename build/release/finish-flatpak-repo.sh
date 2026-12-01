@@ -1,8 +1,9 @@
 #!/bin/sh
 # Release gate 3c, keyless, on a machine of its own. Trusts nothing the signing job returned: it checks, with the public key
 # only, that the signed repository is the prepared one plus signatures, and then writes the site as a tar archive for
-# publish.sh. Nothing is pushed.
-#   finish-flatpak-repo.sh <prepared.tar> <sign-list.txt> <signed-repo.tar> <refs.txt> <out-dir>      writes <out-dir>/site.tar
+# publish.sh, and the bundle of the release made from the signed repository. Nothing is pushed.
+#   finish-flatpak-repo.sh <prepared.tar> <sign-list.txt> <signed-repo.tar> <refs.txt> <out-dir>
+#                          writes <out-dir>/site.tar and <out-dir>/KuickShare-x86_64.flatpak
 # What it checks:
 #   - the four files against the hashes the earlier jobs reported; plain files and directories only; the sign list against
 #     the refs.txt of the build;
@@ -19,7 +20,9 @@
 #     listed commits (no other object, no stray file, no config change);
 #   - a client that has only signing-key.asc accepts the summary and every listed commit (flatpak remote-add, remote-ls,
 #     install --no-deploy for the app ref; for every listed ref an ostree pull with commit and summary signatures checked);
-#   - the GPGKey of the .flatpakrepo and the .flatpakref is exactly that key.
+#   - the GPGKey of the .flatpakrepo and the .flatpakref is exactly that key;
+#   - the bundle is built from the signed repository with that key embedded (flatpak build-bundle, runtime repository Flathub),
+#     and building it changes no file of the repository. Installing it is check-flatpak-bundle.sh, in a job of its own.
 # Environment:
 #   EXPECT_PREPARED_SHA256, EXPECT_SIGNLIST_SHA256, EXPECT_SIGNED_SHA256, EXPECT_REFS_SHA256   as prepare-flatpak, sign-flatpak
 #                            and build-flatpak reported them
@@ -30,7 +33,7 @@
 #   RUNNER_TEMP              where scratch files go (default $TMPDIR, then /tmp)
 #   SIGNING_PUBKEY           (optional) the public key, default build/flatpak/signing-key.asc
 #   KUICKSHARE_ROOT          (optional) the checkout whose HEAD is compared
-# Refuses to run when FLATPAK_GPG_PRIVATE_KEY is set. Writes site_sha256= and base_sha= to $GITHUB_OUTPUT when it is set.
+# Refuses to run when FLATPAK_GPG_PRIVATE_KEY is set. Writes site_sha256=, flatpak_sha256= and base_sha= to $GITHUB_OUTPUT when it is set.
 # Needs flatpak, ostree, gpg 2.2+, git, tar, base64, diff. Exit codes: 0 ok, 1 a check failed, 2 bad input or the secret is
 # set, 3 gh-pages is not at the base of the build.
 set -eu
@@ -156,16 +159,35 @@ ostree --repo="$tmp/chk" remote add --set=gpg-verify=true --set=gpg-verify-summa
 ostree --repo="$tmp/chk" pull --untrusted chk $(cat "$tmp/sign.refs") > "$tmp/pull.log" 2>&1 || { sed 's/^/    /' "$tmp/pull.log" >&2; fail "a pull with signature checks of the listed refs failed"; }
 echo "$me: a client with only the public key accepts the summary and the new commits"
 
-# ---- the site, without git metadata and scratch files ----
+# ---- the site, without git metadata and scratch files, and the bundle made from it ----
 rm -rf "$old"
 mv "$new" "$old"
+# The tools that read the repository get an empty tmp/ to open it.
 rm -rf "$old/tmp"
+mkdir "$old/tmp"
+# The bundle carries the public key (--gpg-keys) and the Flathub runtime repository, so that installing it without Flathub
+# configured offers to add Flathub (inferred). It is made in scratch space until the repository has been checked again below.
+mkdir "$tmp/bundle-out"
+bundle=$tmp/bundle-out/KuickShare-x86_64.flatpak
+(cd "$old" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > "$tmp/files.pre-bundle")
+flatpak build-bundle --arch=x86_64 --gpg-keys="$tmp/public.gpg" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$old" "$bundle" "$app_id" "$branch" \
+    > "$tmp/bundle.log" 2>&1 || { sed 's/^/    /' "$tmp/bundle.log" >&2; fail "flatpak build-bundle failed"; }
+rm -rf "$old/tmp"
+no_deltas "$old"
+check_repo_entries "$old"
+check_repo_paths "$old"
+(cd "$old" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > "$tmp/files.post-bundle")
+# Building the bundle only reads the repository: no file may differ.
+cmp -s "$tmp/files.pre-bundle" "$tmp/files.post-bundle" || fail "flatpak build-bundle changed the repository"
+mv "$bundle" "$out/KuickShare-x86_64.flatpak"
+flatpak_sha=$(sha256sum "$out/KuickShare-x86_64.flatpak" | cut -d' ' -f1)
 tar --sort=name --owner=0 --group=0 --numeric-owner --exclude=./.git -C "$site" -cf "$out/site.tar" .
 site_sha=$(sha256sum "$out/site.tar" | cut -d' ' -f1)
-echo "$me: site.tar $site_sha, built on gh-pages $EXPECT_BASE_SHA"
+echo "$me: site.tar $site_sha, built on gh-pages $EXPECT_BASE_SHA; KuickShare-x86_64.flatpak $flatpak_sha"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
     {
         echo "site_sha256=$site_sha"
+        echo "flatpak_sha256=$flatpak_sha"
         echo "base_sha=$EXPECT_BASE_SHA"
     } >> "$GITHUB_OUTPUT"
 fi

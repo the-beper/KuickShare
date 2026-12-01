@@ -3,7 +3,8 @@
 # after any failure; each step looks at what is already there and does only what is missing.
 #
 #   1. Checks again what it was given: the five assets against SHA256SUMS, the site archive against the hash the sign
-#      job reported, and that the tag still points to the commit of the run.
+#      job reported, that the tag still points to the commit of the run, and that every asset has a valid attestation of
+#      the release workflow for this commit and tag (gh attestation verify), before anything is written.
 #   2. Finds the release for the tag (drafts included). Creates a DRAFT when there is none, then uploads the assets that
 #      are missing. An asset that exists with the same SHA-256 is skipped; one that differs fails the run. Never --clobber.
 #      A published release (immutable: it takes no new file) goes on only when it already has every file with its
@@ -14,11 +15,12 @@
 #      reports a failure both branches are read again: gh-pages already at the new commit means the push had landed (the
 #      acknowledgement was lost) and the run goes on; exit 3 if either branch moved to something else, exit 1 if not.
 #   4. Waits until Pages serves the new repo/summary and repo/summary.sig.
-#   5. Publishes the draft (--latest) and checks the release again: exactly the five assets, each with its SHA-256.
+#   5. Looks at the tag and at the release once more, then publishes the draft (--latest), looks at the tag a last time and
+#      checks the release again: exactly the five assets, each with its SHA-256.
 # The release stays a draft until the Flatpak repository is live, so a release that people can see is never incomplete.
 #
 # Environment (nothing from the command line):
-#   RELEASE_TAG, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN
+#   RELEASE_TAG, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN (with attestations: read for gh attestation verify)
 #   ASSETS_DIR           the five release files
 #   EXPECT_SUMS_SHA256   SHA-256 of SHA256SUMS, as reported by the verify job
 #   SITE_TAR             the site archive from the finish job, EXPECT_SITE_SHA256 its SHA-256
@@ -62,6 +64,23 @@ push_failed() {
     fi
     fail "the push to gh-pages failed and neither branch has moved (network or server error, or the server refused it): nothing was pushed; run this job again"
 }
+# The tag on the remote is the commit of this run. Asked in step 1 and again right before each step that makes the release
+# public or moves gh-pages, and once more after the release is public: a tag that moved after the checks means the files are no
+# longer the ones the tag names. $1 is added to the message.
+tag_points_here() {
+    tags=$(git ls-remote "$remote" "refs/tags/$tag" "refs/tags/$tag^{}") || fail "cannot read the tag $tag on the remote"
+    peeled=$(printf '%s\n' "$tags" | awk -v r="refs/tags/$tag^{}" '$2 == r { print $1 }')
+    direct=$(printf '%s\n' "$tags" | awk -v r="refs/tags/$tag" '$2 == r { print $1 }')
+    [ "${peeled:-$direct}" = "$GITHUB_SHA" ] || fail "the tag $tag on the remote points to '${peeled:-$direct}', not to $GITHUB_SHA${1:+ ($1)}"
+}
+# attested FILE: the build attestation of this commit and tag, made by the release workflow on a GitHub-hosted runner. The
+# identity is exact (--cert-identity): gh reads --signer-workflow as an unanchored regular expression. The issuer is gh's default,
+# the one of GitHub Actions.
+attested() {
+    gh attestation verify "$1" --repo "$repo" --cert-identity "https://github.com/$repo/.github/workflows/release.yml@refs/tags/$tag" \
+        --source-digest "$GITHUB_SHA" --source-ref "refs/tags/$tag" --deny-self-hosted-runners > "$tmp/attest.log" 2>&1 \
+        || { sed 's/^/    /' "$tmp/attest.log" >&2; fail "$(basename "$1") has no valid attestation of the release workflow for $GITHUB_SHA and $tag"; }
+}
 printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "publish: the tag is not vMAJOR.MINOR.PATCH" >&2; exit 2; }
 printf '%s\n' "$repo" | grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' || { echo "publish: bad repository name" >&2; exit 2; }
 printf '%s\n' "$SITE_BASE_SHA" | grep -Eq '^(-|[0-9a-f]{40})$' || { echo "publish: SITE_BASE_SHA is neither - nor a commit id" >&2; exit 2; }
@@ -93,11 +112,9 @@ set -- KuickShare-x86_64.AppImage KuickShare-x86_64.AppImage.zsync KuickShare-x8
 [ "$(sha256_of "$SITE_TAR")" = "$EXPECT_SITE_SHA256" ] || fail "the site archive is not the one the finish job produced"
 tar -tf "$SITE_TAR" > "$tmp/site.list"
 if grep -Eq '(^/|(^|/)\.\.(/|$)|(^|/)\.git(/|$))' "$tmp/site.list"; then fail "the site archive has an unsafe path"; fi
-tags=$(git ls-remote "$remote" "refs/tags/$tag" "refs/tags/$tag^{}")
-peeled=$(printf '%s\n' "$tags" | awk -v r="refs/tags/$tag^{}" '$2 == r { print $1 }')
-direct=$(printf '%s\n' "$tags" | awk -v r="refs/tags/$tag" '$2 == r { print $1 }')
-[ "${peeled:-$direct}" = "$GITHUB_SHA" ] || fail "the tag $tag on the remote points to '${peeled:-$direct}', not to $GITHUB_SHA"
-echo "publish: $tag, commit $GITHUB_SHA, files and site verified"
+tag_points_here
+for name in "$@"; do attested "$ASSETS_DIR/$name"; done
+echo "publish: $tag, commit $GITHUB_SHA, files, site and attestations verified"
 
 # ---- release lookup ----
 # Prints "none", or "<id> <draft:true|false>" and writes the assets (id, name, state, digest, size; tab separated) to
@@ -168,7 +185,8 @@ info=$(lookup)
 if [ "$info" = none ]; then
     python3 -I "$tools/build/release/release-notes.py" "$root/data/io.github.the_beper.KuickShare.metainfo.xml" "$version" \
         --repo "$repo" > "$tmp/notes.md"
-    gh release create "$tag" --repo "$repo" --draft --verify-tag --title "$tag" --notes-file "$tmp/notes.md"
+    # --target: if the tag is deleted before the release is public, GitHub cannot create it again on another commit.
+    gh release create "$tag" --repo "$repo" --draft --verify-tag --target "$GITHUB_SHA" --title "$tag" --notes-file "$tmp/notes.md"
     # The list of releases can lag behind the creation (seen on v1.6.0): look again for a while.
     waited=0
     info=$(lookup)
@@ -236,6 +254,7 @@ base=$SITE_BASE_SHA
 if [ "$remote_tree" = "$site_tree" ]; then
     echo "publish: gh-pages already has this site (tree $site_tree), no push"
 elif [ "$remote_head" = "$base" ]; then
+    tag_points_here
     commit=$(GIT_AUTHOR_NAME=github-actions GIT_AUTHOR_EMAIL=github-actions@users.noreply.github.com \
         GIT_COMMITTER_NAME=github-actions GIT_COMMITTER_EMAIL=github-actions@users.noreply.github.com \
         git -C "$g" commit-tree "$site_tree" -m "Flatpak repository for $tag")
@@ -276,11 +295,17 @@ done
 echo "publish: Pages serves the new repository"
 
 # ---- 5. publish ----
+# Pages can take minutes: the tag and the release are looked at again right before the release becomes public.
+tag_points_here
+info=$(check_release "$@")
 if [ "$published" = true ]; then
     # Already published: only the latest flag may still be missing (a rerun after the publication).
     gh release edit "$tag" --repo "$repo" --latest
 else
+    [ "${info#* }" = true ] || fail "the release $tag is not a draft any more"
     gh release edit "$tag" --repo "$repo" --draft=false --latest
+    # Public already: a moved tag cannot be undone here (releases are immutable), only reported.
+    tag_points_here "the release is public already: do not use it, see CONTRIBUTING.md, Releases, When a run fails"
 fi
 info=$(check_release "$@")
 [ "${info#* }" = false ] || fail "the release is still a draft"
