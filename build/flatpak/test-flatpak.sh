@@ -1,6 +1,7 @@
 #!/bin/sh
 # Smoke test of the Flatpak bundle in a throw-away container (no desktop: offscreen Qt, a private session bus,
-# a fake tray watcher, the document portal but no desktop portal): install with non-default XDG folders, start,
+# a fake tray watcher, the document portal but no desktop portal): install with non-default XDG folders, check the
+# catalogs and the sandbox grants (build/flatpak/sandbox-permissions.txt), start,
 # check the core answers on D-Bus, the tray item registers, the Dolphin entry lands in the host folder, and file
 # forwarding hands a file to the sandbox. Notifications, job progress, the file chooser and Dolphin itself need a
 # real Plasma session.
@@ -16,6 +17,7 @@ if [ ! -e /run/.containerenv ]; then
     [ "$(podman info --format '{{.Host.Security.Rootless}}')" = true ] || { echo "test-flatpak.sh needs rootless podman" >&2; exit 1; }
     exec podman run --rm --security-opt unmask=ALL --cap-add SYS_ADMIN --cap-add NET_ADMIN --security-opt label=disable -e KUICKSHARE_EXPECT_VERSION \
         --device /dev/fuse -v kuickshare-flatpak:/var/lib/flatpak -v "$bundle:/bundle.flatpak:ro" -v "$root/build/flatpak/test-flatpak.sh:/test.sh:ro" \
+        -v "$root/po/LINGUAS:/LINGUAS:ro" -v "$root/build/flatpak/sandbox-permissions.txt:/permissions.txt:ro" \
         -e XDG_RUNTIME_DIR=/run/user/0 \
         "$image" sh -c 'mkdir -p -m 700 /run/user/0 && exec dbus-run-session -- /test.sh /bundle.flatpak'
 fi
@@ -31,6 +33,42 @@ mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
 
 flatpak install --user -y --noninteractive --bundle "$1" >/dev/null 2>&1 || fail "install"
 echo "ok: installed"
+# Every catalog inside the app itself: a bundle carries no Locale extension. test -s also fails on a dangling link.
+langs=$(cat /LINGUAS)
+[ -n "$langs" ] || fail "no languages in /LINGUAS (is po/LINGUAS mounted?)"
+for l in $langs; do
+    flatpak run --command=test "$id" -s "/app/share/locale/$l/LC_MESSAGES/kuickshare.mo" || fail "no catalog for $l inside the app"
+done
+echo "ok: catalogs"
+# What the sandbox grants (the manifest's finish-args plus what the runtime adds): every section of the metadata but
+# Application, Build and Extension *, keys and Context lists sorted, against build/flatpak/sandbox-permissions.txt; a grant
+# changes only together with that file.
+flatpak info --user --show-metadata "$id" | python3 -I -c '
+import configparser, difflib, sys
+c = configparser.ConfigParser(interpolation=None, delimiters=("=",))
+c.optionxform = str
+c.read_string(sys.stdin.read())
+built = []
+# Every section but those that describe the app and its build, so a grant in a section not listed here shows up too.
+known = ["Context", "Session Bus Policy", "System Bus Policy", "Environment", "USB Devices"]
+others = sorted(s for s in c.sections() if s not in known and s not in ("Application", "Build") and not s.startswith("Extension "))
+for section in known + others:
+    if not c.has_section(section):
+        continue
+    if built:
+        built.append("\n")
+    built.append("[%s]\n" % section)
+    for key in sorted(c[section]):
+        value = c[section][key]
+        if section in ("Context", "USB Devices"):
+            value = "".join(v + ";" for v in sorted(v for v in value.split(";") if v))
+        built.append("%s=%s\n" % (key, value))
+with open(sys.argv[1]) as f:
+    expected = f.readlines()
+sys.stdout.writelines(difflib.unified_diff(expected, built, "expected", "built"))
+sys.exit(expected != built)
+' /permissions.txt || fail "the sandbox permissions differ from build/flatpak/sandbox-permissions.txt (above)"
+echo "ok: sandbox permissions"
 if [ -n "${KUICKSHARE_EXPECT_VERSION:-}" ]; then
     out=$(flatpak run --env=QT_QPA_PLATFORM=offscreen "$id" --version 2>&1) || fail "--version failed: $out"
     printf '%s\n' "$out" | grep -qxF -e "kuickshare $KUICKSHARE_EXPECT_VERSION" -e "kuickshare: $KUICKSHARE_EXPECT_VERSION" \

@@ -13,8 +13,8 @@
 #   sign-flatpak-repo.sh --sign <work-dir> <out-dir>        the secret; writes <out-dir>/signed-repo.tar
 #   sign-flatpak-repo.sh --cleanup [<work-dir>]             an `if: always()` step
 # --check, on its own machine: the three files against the hashes the earlier jobs reported; gh-pages still where the
-# build left it (git ls-remote, ref hashes only); the archive holds plain files and directories under site/; every app
-# and runtime ref of the list is one of refs.txt with the commit the build made; the listed heads are those of the
+# build left it (git ls-remote, ref hashes only); the archive holds plain files and directories under site/; the app ref
+# of the list is the one of refs.txt with the commit the build made; the listed heads are those of the
 # repository, they have no signature yet and each says it belongs to its own ref (ostree.ref-binding); the appstream
 # commits have the metadata keys, empty collection binding, subject and empty body of an honest run; the config of the
 # repository has only the lines ostree and flatpak write and the top of repo/ only the entries ostree writes, and every

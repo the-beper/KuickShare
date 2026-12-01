@@ -3,15 +3,21 @@
 # that holds no key can hand them to the one that does.
 #   export-flatpak-commits.sh <pages-dir> <out-dir>
 # <pages-dir> is a clone of the gh-pages branch (or an empty directory for the first release) that
-# build-flatpak.sh exported its build into (KUICKSHARE_FLATPAK_REPO=<pages-dir>/repo). For every app and runtime ref whose
-# commit is not the published one, the commit is copied (ostree pull-local, so its checksum does not change) into a fresh
-# repository <out-dir>/repo, and <out-dir>/refs.txt records what was done:
+# build-flatpak.sh exported its build into (KUICKSHARE_FLATPAK_REPO=<pages-dir>/repo). If the commit of the app ref
+# ($app_ref, flatpak-lib.sh) is not the published one, it is copied (ostree pull-local, so its checksum does not change) into a
+# fresh repository <out-dir>/repo, and <out-dir>/refs.txt records what was done; the other refs of the build (the Debug and
+# Locale extensions) are left out:
 #   base <TAB> <commit of gh-pages the build started from, or - when there was none>
 #   <ref> <TAB> <new commit> <TAB> <its parent, or - when it has none>
 # <out-dir>/flatpak-commits.tar holds both. Each new commit's parent must be the published commit of its ref, otherwise
 # the update chain of the installed clients would break: exit 3.
 # Needs ostree, git, tar. Exit codes: 0 ok, 1 nothing to export or a failed tool, 2 bad input, 3 broken parent chain.
+# shellcheck disable=SC2154 # $app_ref comes from flatpak-lib.sh
 set -eu
+tools=$(cd "$(dirname "$0")/../.." && pwd)
+me=export-flatpak-commits
+# shellcheck source=build/release/flatpak-lib.sh
+. "$tools/build/release/flatpak-lib.sh"
 [ $# -eq 2 ] || { echo "usage: export-flatpak-commits.sh <pages-dir> <out-dir>" >&2; exit 2; }
 [ -d "$1/repo" ] || { echo "export-flatpak-commits: $1/repo does not exist" >&2; exit 2; }
 pages=$(cd "$1" && pwd)
@@ -20,7 +26,6 @@ out=$(cd "$2" && pwd)
 repo=$pages/repo
 # A clone of gh-pages lacks the empty directories of the repository (git keeps none).
 mkdir -p "$repo/refs/heads" "$repo/refs/mirrors" "$repo/refs/remotes" "$repo/tmp"
-fail() { echo "export-flatpak-commits: $*" >&2; exit 1; }
 
 base=-
 if [ -d "$pages/.git" ]; then base=$(git -C "$pages" rev-parse HEAD); fi
@@ -30,7 +35,7 @@ printf 'base\t%s\n' "$base" > "$out/refs.txt"
 
 exported=
 for ref in $(ostree --repo="$repo" refs | sort); do
-    case $ref in app/* | runtime/*) ;; *) continue ;; esac
+    [ "$ref" = "$app_ref" ] || continue
     new=$(ostree --repo="$repo" rev-parse "$ref")
     old=-
     if [ "$base" != - ] && git -C "$pages" cat-file -e "HEAD:repo/refs/heads/$ref" 2> /dev/null; then

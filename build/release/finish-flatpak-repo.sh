@@ -18,7 +18,7 @@
 #   - no file of the signed repository differs from the prepared one except the summary files and the signatures of the
 #     listed commits (no other object, no stray file, no config change);
 #   - a client that has only signing-key.asc accepts the summary and every listed commit (flatpak remote-add, remote-ls,
-#     install --no-deploy for the app and runtime refs; for every listed ref an ostree pull with commit and summary signatures checked);
+#     install --no-deploy for the app ref; for every listed ref an ostree pull with commit and summary signatures checked);
 #   - the GPGKey of the .flatpakrepo and the .flatpakref is exactly that key.
 # Environment:
 #   EXPECT_PREPARED_SHA256, EXPECT_SIGNLIST_SHA256, EXPECT_SIGNED_SHA256, EXPECT_REFS_SHA256   as prepare-flatpak, sign-flatpak
@@ -147,11 +147,7 @@ export FLATPAK_USER_DIR
 mkdir "$FLATPAK_USER_DIR"
 flatpak remote-add --user --gpg-import="$tmp/public.gpg" verify "file://$new"
 flatpak remote-ls --user verify > /dev/null
-while IFS=$tab read -r ref commit; do
-    case $ref in
-        app/* | runtime/*) flatpak install --user --noninteractive -y --no-deps --no-related --no-deploy verify "$ref" ;;
-    esac
-done < "$signlist"
+flatpak install --user --noninteractive -y --no-deps --no-related --no-deploy verify "$app_ref"
 # Flatpak does not refuse an unsigned appstream commit when it updates the appstream data (tried), so every listed head, the
 # appstream ones too, is also pulled the way ostree does with signature checks on (commits and summary).
 ostree --repo="$tmp/chk" init --mode=archive

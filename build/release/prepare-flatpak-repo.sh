@@ -161,8 +161,7 @@ if [ "$base" != - ]; then
     # older, validly signed state, and a new version would be built on it. The version is read from the signed app head (the
     # first <release> of its metainfo, in the repository that was just pulled and verified), not from anything gh-pages says.
     if [ -n "$published" ]; then
-        app_ref=app/io.github.the_beper.KuickShare/x86_64/stable
-        metainfo=/files/share/metainfo/io.github.the_beper.KuickShare.metainfo.xml
+        metainfo=/files/share/metainfo/$app_id.metainfo.xml
         app_version=$({ ostree --repo="$tmp/verify" cat "published:$app_ref" "$metainfo" 2> /dev/null || ostree --repo="$tmp/verify" cat "$app_ref" "$metainfo" 2> /dev/null; } \
             | awk '/<release / && !d { v = $0; sub(/.*version="/, "", v); sub(/".*/, "", v); print v; d = 1 }') || app_version=
         printf '%s\n' "$app_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail "cannot read the version of the signed app head of gh-pages (metainfo, first <release>), and $published is published"

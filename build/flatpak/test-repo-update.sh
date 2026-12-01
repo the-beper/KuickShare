@@ -3,7 +3,8 @@
 # sign- and finish-flatpak-repo.sh) does not stop installed Flatpak clients from updating. Nothing real is used: no published
 # repository, no real key, no network.
 #
-#   1. Site S1 is made the way releases were once made: the commit is signed when it is created, then
+#   1. Site S1 is made the way releases were once made: the commits of the app and of its Debug extension (the legacy head
+#      that gh-pages keeps) are signed when they are created, then
 #      build/flatpak/publish-repo.sh finishes the repository. A client adds it from its .flatpakrepo and installs.
 #   2. Site S2 is made the new way: an unsigned commit is exported on top of a clone of S1 (the build job), taken out with
 #      build/release/export-flatpak-commits.sh, finished unsigned by prepare-flatpak-repo.sh, signed with the same key by
@@ -23,9 +24,11 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 built=$(readlink -f "${1:-$root/dist/flatpak-repo}")
 id=io.github.the_beper.KuickShare
 ref=app/$id/x86_64/stable
+debug_ref=runtime/$id.Debug/x86_64/stable
 fail() { echo "FAIL: $*" >&2; exit 1; }
 [ -d "$built/objects" ] || fail "$built is not an OSTree repository (build with build/flatpak/build-flatpak.sh first)"
 ostree --repo="$built" rev-parse "$ref" > /dev/null || fail "$built has no $ref"
+ostree --repo="$built" rev-parse "$debug_ref" > /dev/null || fail "$built has no $debug_ref"
 
 work=$(mktemp -d)
 server=
@@ -65,6 +68,9 @@ mkdir "$s1"
 ostree --repo="$s1/repo" init --mode=archive-z2
 flatpak build-commit-from --src-repo="$built" --src-ref="$ref" --gpg-sign="$fpr_a" --gpg-homedir="$work/key-a" \
     --no-update-summary --subject="update test 1" "$s1/repo" "$ref"
+# The Debug extension of earlier releases: its head stays on gh-pages, signed and unchanged, while the release no longer exports it.
+flatpak build-commit-from --src-repo="$built" --src-ref="$debug_ref" --gpg-sign="$fpr_a" --gpg-homedir="$work/key-a" \
+    --no-update-summary --subject="update test 1 (Debug)" "$s1/repo" "$debug_ref"
 GNUPGHOME=$work/key-a GPG_KEY_ID=$fpr_a "$root/build/flatpak/publish-repo.sh" "$s1" "$url"
 c1=$(ostree --repo="$s1/repo" rev-parse "$ref")
 echo "ok: S1 built the old way, commit $c1"

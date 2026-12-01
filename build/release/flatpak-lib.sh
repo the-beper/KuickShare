@@ -1,10 +1,20 @@
 # shellcheck shell=sh disable=SC2154
-# Shared by prepare-flatpak-repo.sh, sign-flatpak-repo.sh and finish-flatpak-repo.sh (sourced). The caller sets $me (its
-# name, for the messages) and $tmp (its scratch directory) before it calls anything here.
+# Sourced by prepare-flatpak-repo.sh, sign-flatpak-repo.sh and finish-flatpak-repo.sh, which set $me (their name, for the
+# messages) and $tmp (their scratch directory, needed by the checks that list files) before they call anything here; by
+# export-flatpak-commits.sh, which sets $me only (it calls fail and bad_input, not the checks that need $tmp); and by
+# build/flatpak/write-site-files.sh, which sets neither and only reads $app_id and $branch.
 tab=$(printf '\t')
 # Seconds a new commit may be dated ahead of the clock of the job that checks it (clock skew between runners). A signed commit
 # dated far ahead would stay the newest in a client's history for as long (inferred), so the margin is small.
 commit_future_margin=3600
+# The only ref a release exports and signs (besides the appstream refs), and its pattern for grep -E. The Locale and Debug
+# extensions that earlier releases signed are still on gh-pages (the Debug head at the 1.11.1 commit): they stay there signed
+# and unchanged (check_pages_base refuses to drop a ref), so check_repo_paths allows their heads (legacy_heads_re).
+app_id=io.github.the_beper.KuickShare
+branch=stable
+app_ref=app/$app_id/x86_64/$branch
+app_ref_re=$(printf '%s' "$app_ref" | sed 's/[.]/\\./g')
+legacy_heads_re=$(printf '%s' "runtime/$app_id.(Locale|Debug)/x86_64/$branch" | sed 's/[.]/\\./g')
 fail() { echo "$me: $*" >&2; exit 1; }
 bad_input() { echo "$me: $*" >&2; exit 2; }
 stale() { echo "$me: stale base: $*" >&2; exit 3; }
@@ -43,15 +53,15 @@ tar_safe() {
     fi
 }
 
-# read_refs FILE: checks the refs.txt export-flatpak-commits.sh wrote (a base line, then ref, new commit, parent), sets
-# $base and writes the refs, one per line, to $tmp/ref.names.
+# read_refs FILE: checks the refs.txt export-flatpak-commits.sh wrote (a base line, then $app_ref, its new commit and its parent),
+# sets $base and writes the refs, one per line, to $tmp/ref.names.
 read_refs() {
     base=$(awk -F'\t' '$1 == "base" { print $2 }' "$1")
     printf '%s\n' "$base" | grep -Eq '^(-|[0-9a-f]{40})$' || bad_input "refs.txt has no valid base"
     : > "$tmp/ref.names"
     while IFS=$tab read -r ref commit parent; do
         [ "$ref" != base ] || continue
-        printf '%s\n' "$ref" | grep -Eq '^(app|runtime)/[A-Za-z0-9._-]+/[A-Za-z0-9_-]+/[A-Za-z0-9._-]+$' || bad_input "refs.txt: bad ref '$ref'"
+        [ "$ref" = "$app_ref" ] || bad_input "refs.txt: '$ref' is not $app_ref, the only ref a release exports"
         printf '%s\n' "$commit" | grep -Eq '^[0-9a-f]{64}$' || bad_input "refs.txt: bad commit for $ref"
         printf '%s\n' "$parent" | grep -Eq '^(-|[0-9a-f]{64})$' || bad_input "refs.txt: bad parent for $ref"
         printf '%s\n' "$ref" >> "$tmp/ref.names"
@@ -67,18 +77,18 @@ key_fpr() {
         awk -F: '$1 == "pub" { n++; w = 1; next } $1 == "sec" { bad = 1 } $1 == "fpr" && w { f = $10; w = 0 } END { if (n == 1 && !bad && f != "") print f }'
 }
 
-# read_signlist FILE [REFS]: checks sign-list.txt (one `ref TAB commit` per ref to sign: the refs of the build and the
-# appstream refs) and writes the refs, one per line, to $tmp/sign.refs. With the refs.txt of the build: every app and
-# runtime ref of the list is a ref of the build with the commit the build made, and every ref of the build is listed.
+# read_signlist FILE [REFS]: checks sign-list.txt (one `ref TAB commit` per ref to sign: $app_ref and the appstream refs) and
+# writes the refs, one per line, to $tmp/sign.refs. With the refs.txt of the build: the app ref of the list is a ref of the
+# build with the commit the build made, and every ref of the build is listed.
 read_signlist() {
     : > "$tmp/sign.refs"
     while IFS=$tab read -r ref commit extra; do
-        printf '%s\n' "$ref" | grep -Eq '^((app|runtime)/[A-Za-z0-9._-]+/[A-Za-z0-9_-]+/[A-Za-z0-9._-]+|appstream2?/x86_64)$' || bad_input "sign list: bad ref '$ref'"
+        printf '%s\n' "$ref" | grep -Eq "^($app_ref_re|appstream2?/x86_64)\$" || bad_input "sign list: bad ref '$ref'"
         printf '%s\n' "$commit" | grep -Eq '^[0-9a-f]{64}$' || bad_input "sign list: bad commit for $ref"
         [ -z "$extra" ] || bad_input "sign list: more than two fields for $ref"
         if [ -n "${2:-}" ]; then
             case $ref in
-                app/* | runtime/*)
+                app/*)
                     [ "$(awk -F'\t' -v r="$ref" '$1 == r { print $2 }' "$2")" = "$commit" ] \
                         || bad_input "sign list: $ref is not a ref of the build, or has another commit than the build made"
                     ;;
@@ -223,12 +233,13 @@ check_repo_entries() {
 
 # check_repo_paths REPO: every file of an ostree repository is one that ostree writes: the config, .lock, an object
 # (archive-z2 and the signatures of commits: commit, commitmeta, commitmeta2 which the real gh-pages has, dirmeta,
-# dirtree, filez), the head of a ref of a build or an appstream ref, the summary files and the summaries folder.
+# dirtree, filez), the head of the app ref, of an appstream ref or of a legacy Locale or Debug ref that gh-pages still carries, the
+# summary files and the summaries folder.
 # Anything else (under state/, extensions/ or objects/, a stray file, a link) is ignored by ostree and the site would
 # publish it as it is.
 check_repo_paths() {
     (cd "$1" && find . ! -type d | LC_ALL=C sort) > "$tmp/repo.paths"
-    if bad=$(grep -Evx '\./config|\./\.lock|\./objects/[0-9a-f]{2}/[0-9a-f]{62}\.(commit|commitmeta|commitmeta2|dirmeta|dirtree|filez)|\./refs/heads/((app|runtime)/[A-Za-z0-9._-]+/[A-Za-z0-9_-]+/[A-Za-z0-9._-]+|appstream2?/x86_64)|\./summary|\./summary\.sig|\./summary\.idx|\./summary\.idx\.sig|\./summaries/[0-9a-f]{64}(\.gz|\.idx\.sig|-[0-9a-f]{64}\.delta)' "$tmp/repo.paths"); then
+    if bad=$(grep -Evx '\./config|\./\.lock|\./objects/[0-9a-f]{2}/[0-9a-f]{62}\.(commit|commitmeta|commitmeta2|dirmeta|dirtree|filez)|\./refs/heads/('"$app_ref_re|$legacy_heads_re"'|appstream2?/x86_64)|\./summary|\./summary\.sig|\./summary\.idx|\./summary\.idx\.sig|\./summaries/[0-9a-f]{64}(\.gz|\.idx\.sig|-[0-9a-f]{64}\.delta)' "$tmp/repo.paths"); then
         printf '%s\n' "$bad" | head -n 20 | sed 's/^/    /' >&2
         fail "$1 has files that are not the files of an ostree repository (see above)"
     fi
@@ -273,6 +284,16 @@ check_commit_names() {
     [ -z "$cn_bad" ] || { printf '%s\n' "$cn_bad" | sed 's/^/    /' >&2; fail "$1 has commit objects that do not hash to their names (see above)"; }
 }
 
+# no_large_objects REPO: no file over 100 MiB, which GitHub refuses in a push, so an object that big fails before the approval
+# and not at the push after signing. Needs $tmp.
+no_large_objects() {
+    find "$1" -type f -size +100M > "$tmp/large.files" || fail "cannot look for large files in $1"
+    if [ -s "$tmp/large.files" ]; then
+        head -n 5 "$tmp/large.files" | sed 's/^/    /' >&2
+        fail "$1 has a file over 100 MiB, which GitHub refuses to push (see above)"
+    fi
+}
+
 # check_tree REPO HEADS_SHA256: what the archived repository must be, before anything with the key reads it: the config of
 # an ostree repository, no static deltas, only the entries and files ostree writes, no summary (it is made again where the
 # key is), every commit object named by its SHA-256, and the refs and .commitmeta2 files the ones prepare reported
@@ -283,6 +304,7 @@ check_tree() {
     no_deltas "$1"
     check_repo_entries "$1"
     check_repo_paths "$1"
+    no_large_objects "$1"
     for ct_f in summary summary.sig summary.idx summary.idx.sig summaries; do
         [ ! -e "$1/$ct_f" ] || fail "the repository has $ct_f: the summary is made again where the key is"
     done

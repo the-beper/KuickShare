@@ -186,6 +186,8 @@ The tag triggers [`release.yml`](.github/workflows/release.yml), one run for one
 
 The anchor is the newest published release that has a Flatpak bundle; drafts, pre-releases and releases without files do not count. `prepare-flatpak` refuses a `gh-pages` whose signed app head is older than the anchor, and a missing `gh-pages` when an anchor exists.
 
+The release builds and exports only the app ref (`app/io.github.the_beper.KuickShare/x86_64/stable`) and signs it and the two appstream refs. The `runtime/io.github.the_beper.KuickShare.Locale/x86_64/stable` and `.Debug` heads of earlier releases stay on `gh-pages`, signed and unchanged (a release never drops a ref; the Debug head stays at the 1.11.1 commit). `flatpak-builder` still builds a Debug extension, which is no longer exported. The app no longer declares the Locale extension, and users of the repository can remove the orphaned extension with `flatpak uninstall --unused` *(inferred)*.
+
 `sign-flatpak` runs in two steps. `--unpack` has no key and checks the archive against the hashes of the earlier jobs, so a compromised `check-flatpak` alone cannot change what is signed. `--sign` signs the listed commits and the summary, and the secret leaves the environment of the script before any other command runs.
 
 After the approval only `finish-flatpak` and `publish` run. The release and the Flatpak repository are not one transaction: Flatpak users get the new version some minutes before the release is public, while `publish` waits for Pages.

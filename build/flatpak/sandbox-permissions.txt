@@ -1,0 +1,21 @@
+[Context]
+devices=dri;
+features=bluetooth;
+filesystems=xdg-config/autostart:create;xdg-config/kdeglobals:ro;xdg-data/kio/servicemenus:create;xdg-download;
+shared=ipc;network;
+sockets=fallback-x11;wayland;
+
+[Session Bus Policy]
+com.canonical.AppMenu.Registrar=talk
+org.freedesktop.Notifications=talk
+org.kde.KGlobalSettings=talk
+org.kde.StatusNotifierWatcher=talk
+org.kde.kconfig.notify=talk
+org.kde.klipper=talk
+org.kde.kuickshare=own
+
+[System Bus Policy]
+org.bluez=talk
+org.fedoraproject.FirewallD1=talk
+org.freedesktop.NetworkManager=talk
+org.freedesktop.PolicyKit1=talk
