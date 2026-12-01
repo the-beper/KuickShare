@@ -25,7 +25,6 @@
 # repository, which the signing job rebuilds from the archive it gets) and base_sha= to $GITHUB_OUTPUT when it is set.
 # Needs flatpak, ostree, gpg 2.2+, git, tar, base64, gh (GH_TOKEN, to list the releases) and python3. Exit codes: 0 ok, 1 a check failed, 2 bad input or the secret is set,
 # 3 gh-pages is not where the build left it ("stale base").
-# shellcheck disable=SC2154 # $base and $tab come from flatpak-lib.sh
 set -eu
 tools=$(cd "$(dirname "$0")/../.." && pwd)
 root=${KUICKSHARE_ROOT:-$tools}
@@ -40,7 +39,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
-# shellcheck source=/dev/null
+# shellcheck source=build/release/flatpak-lib.sh
 . "$tools/build/release/flatpak-lib.sh"
 
 no_secret

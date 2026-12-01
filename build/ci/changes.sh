@@ -41,7 +41,8 @@ elif [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/n
     code=true
     packaging=true
 else
-    files=$(git -c core.quotePath=false diff --name-only "$BASE_SHA" HEAD)
+    # --no-renames: a file moved into docs/ must count by its old path too.
+    files=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE_SHA" HEAD)
     echo "Changed files:"
     printf '%s\n' "$files" | sed 's/^/  /'
     # The loop reads a here-document, not a pipe, so the variables it sets are kept.

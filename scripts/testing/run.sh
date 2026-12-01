@@ -17,7 +17,7 @@ if gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus \
     exit 1
 fi
 
-# shellcheck source=sandbox.sh
+# shellcheck source=scripts/testing/sandbox.sh
 . "$(dirname "$0")/sandbox.sh"
 if [ -z "${NO_DEMO:-}" ]; then
     mkdir -p "$SANDBOX/home/.local/share/kuickshare"

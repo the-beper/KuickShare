@@ -33,7 +33,6 @@
 # Refuses to run when FLATPAK_GPG_PRIVATE_KEY is set. Writes site_sha256= and base_sha= to $GITHUB_OUTPUT when it is set.
 # Needs flatpak, ostree, gpg 2.2+, git, tar, base64, diff. Exit codes: 0 ok, 1 a check failed, 2 bad input or the secret is
 # set, 3 gh-pages is not at the base of the build.
-# shellcheck disable=SC2154,SC2034 # $tab and $remote (used by check_pages_base) come from flatpak-lib.sh
 set -eu
 tools=$(cd "$(dirname "$0")/../.." && pwd)
 root=${KUICKSHARE_ROOT:-$tools}
@@ -48,7 +47,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
-# shellcheck source=/dev/null
+# shellcheck source=build/release/flatpak-lib.sh
 . "$tools/build/release/flatpak-lib.sh"
 
 no_secret

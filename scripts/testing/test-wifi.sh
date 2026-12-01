@@ -40,7 +40,7 @@ cleanup() {
     sandbox_cleanup
     echo "logs: $LOGS"
 }
-# shellcheck source=sandbox.sh
+# shellcheck source=scripts/testing/sandbox.sh
 . "$(dirname "$0")/sandbox.sh"
 trap cleanup EXIT
 trap 'exit 0' INT TERM HUP

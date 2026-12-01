@@ -14,6 +14,12 @@ on:
 
 permissions: {}
 
+env:
+  # rustup-init of the check and tarball jobs. The hash is the .sha256 that static.rust-lang.org publishes next to the
+  # binary (rustup/archive/<version>/x86_64-unknown-linux-gnu/rustup-init.sha256). release.yml has its own copy.
+  RUSTUP_VERSION: "1.29.3"
+  RUSTUP_SHA256: b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+
 # Only a pull request cancels its older run (per ref); runs on main and manual runs always finish.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
@@ -54,6 +60,8 @@ jobs:
       SHELLCHECK_SHA256: b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6
       ACTIONLINT_VERSION: "1.7.12"
       ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      ZIZMOR_VERSION: "1.31.1"
+      ZIZMOR_SHA256: d185f726bdaf92df78273217dfdd24ebcd6b0ef48cf3ce776ff5762b6e138c99
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +80,14 @@ jobs:
       - name: shellcheck
         run: |
           shellcheck --version
-          find build scripts po \( -name '*.sh' -o -name '*.hook' \) -print0 | xargs -0 shellcheck --severity=warning
+          find build scripts po \( -name '*.sh' -o -name '*.hook' \) -print0 | xargs -0 shellcheck -x --severity=warning
+          # SC1091 (a sourced file not found) is only info: checked on its own so a wrong `source=` path fails.
+          find build scripts po \( -name '*.sh' -o -name '*.hook' \) -print0 | xargs -0 shellcheck -x --severity=info -i SC1091
+
+      - name: Python tests
+        run: |
+          python3 -m unittest discover -s tests/ci -v
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
       # The release scripts against fakes of gh, flatpak and ostree, with ephemeral GnuPG keys (build/release/simulate.sh).
       - name: Release simulation
@@ -94,6 +109,19 @@ jobs:
       - name: actionlint
         run: actionlint -color
 
+      - name: Install zizmor
+        run: |
+          dir="$RUNNER_TEMP/zizmor"
+          mkdir -p "$dir"
+          tarball="zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL --retry 3 -o "$dir/$tarball" "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/$tarball"
+          echo "$ZIZMOR_SHA256  $dir/$tarball" | sha256sum -c -
+          tar -xzf "$dir/$tarball" -C "$dir" zizmor
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: zizmor
+        run: zizmor --offline --config .github/zizmor.yml .github/workflows
+
   check:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -102,6 +130,7 @@ jobs:
     permissions:
       contents: read
     container:
+      # By tag on purpose: CI is the canary of the weekly image rebuild (images.yml), and the release pins the digest.
       image: ghcr.io/the-beper/kuickshare-build:fedora45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -110,7 +139,11 @@ jobs:
 
       - name: Install Rust (stable)
         run: |
-          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal -c rustfmt,clippy
+          dir=$(mktemp -d)
+          curl -fsSL --retry 3 -o "$dir/rustup-init" "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init"
+          echo "$RUSTUP_SHA256  $dir/rustup-init" | sha256sum -c -
+          chmod +x "$dir/rustup-init"
+          "$dir/rustup-init" -y --profile minimal -c rustfmt,clippy
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       # Saved from main only: a pull request restores the cache but never writes one.
@@ -171,6 +204,7 @@ jobs:
     permissions:
       contents: read
     container:
+      # By tag on purpose: CI is the canary of the weekly image rebuild (images.yml), and the release pins the digest.
       image: ghcr.io/the-beper/kuickshare-build:fedora45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -180,7 +214,11 @@ jobs:
       # The release's toolchain (RUST_VERSION in release.yml; check.sh keeps the two equal), so a tag never meets it first.
       - name: Install Rust 1.99.1
         run: |
-          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.99.1
+          dir=$(mktemp -d)
+          curl -fsSL --retry 3 -o "$dir/rustup-init" "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init"
+          echo "$RUSTUP_SHA256  $dir/rustup-init" | sha256sum -c -
+          chmod +x "$dir/rustup-init"
+          "$dir/rustup-init" -y --profile minimal --default-toolchain 1.99.1
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
