@@ -2,7 +2,7 @@
 # Sets the version of the sources for a release, in the three places check-version.sh compares with the tag
 # (CONTRIBUTING.md, Making a release): the [package] version of Cargo.toml (and kuickshare-core in Cargo.lock),
 # project(kuickshare VERSION) of src/shell/CMakeLists.txt, and a new first <release> of the metainfo dated today (UTC),
-# whose notes come from NOTES. Never commits, tags or pushes.
+# whose notes come from NOTES and which links the GitHub release page of the tag in a <url type="details">. Never commits, tags or pushes.
 #   build/release/version-bump.sh X.Y.Z NOTES
 #       NOTES  a text file: the first line is the summary (the <p> for software centers), every other line is
 #              "- text", one item each (the "What's Changed" list of the GitHub release); empty lines are skipped.
@@ -14,6 +14,8 @@
 set -eu
 root=${KUICKSHARE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 prog=version-bump
+# shellcheck source=build/release/version-lib.sh
+. "$(dirname "$0")/version-lib.sh"
 fail() { echo "$prog: $*" >&2; exit 1; }
 bad() { echo "$prog: $*" >&2; exit 2; }
 
@@ -30,10 +32,6 @@ meta=data/io.github.the_beper.KuickShare.metainfo.xml
 cml=src/shell/CMakeLists.txt
 for f in Cargo.toml Cargo.lock "$cml" "$meta"; do [ -f "$f" ] || fail "$f is missing"; done
 
-# The readers of check-version.sh, so what is written here is what the release checks.
-cargo_v() { sed -n 's/^version = "\(.*\)"/\1/p;/^\[dependencies\]/q' "$1" | head -1; }
-cmake_v() { sed -n 's/^project(kuickshare VERSION \([0-9.]*\).*/\1/p' "$1"; }
-meta_v() { sed -n 's/^ *<release version="\([^"]*\)".*/\1/p' "$1" | head -1; }
 lock_v() { awk '$0 == "name = \"kuickshare-core\"" { getline; sub(/^version = "/, ""); sub(/"$/, ""); print; exit }' "$1"; }
 
 cur=$(cargo_v Cargo.toml)
@@ -43,7 +41,7 @@ for pair in "$cml:$(cmake_v "$cml")" "the first metainfo <release>:$(meta_v "$me
 done
 [ "$new" != "$cur" ] && [ "$(printf '%s\n%s\n' "$cur" "$new" | sort -V | tail -1)" = "$new" ] || fail "$new is not above the current version $cur"
 if git rev-parse --verify --quiet "refs/tags/v$new" > /dev/null; then fail "the tag v$new exists already"; fi
-newest=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+newest=$(newest_release_tag .)
 [ -z "$newest" ] || [ "$(printf '%s\n%s\n' "${newest#v}" "$new" | sort -V | tail -1)" = "$new" ] || fail "$new is not above the newest release tag $newest (check-version.sh refuses a release below it)"
 [ -z "$(git status --porcelain -- Cargo.toml Cargo.lock "$cml" "$meta")" ] || fail "Cargo.toml, Cargo.lock, $cml or the metainfo has uncommitted changes: commit or drop them first"
 
@@ -68,7 +66,8 @@ awk -v cur="$cur" -v new="$new" 'BEGIN { p = "project(kuickshare VERSION " }
     !done && index($0, p cur) == 1 { rest = substr($0, length(p cur) + 1); if (rest == "" || rest ~ /^[ )]/) { $0 = p new rest; done = 1 } } { print }' "$cml" > "$t/cml"
 awk -v new="$new" -v date="$date" -v desc="$t/desc" '
     /^  <releases>/ && !done { print; print "    <release version=\"" new "\" date=\"" date "\">"; print "      <description>"
-        while ((getline l < desc) > 0) print l; print "      </description>"; print "    </release>"; done = 1; next }
+        while ((getline l < desc) > 0) print l; print "      </description>"
+        print "      <url type=\"details\">https://github.com/the-beper/KuickShare/releases/tag/v" new "</url>"; print "    </release>"; done = 1; next }
     { print }' "$meta" > "$t/meta"
 grep -q "<release version=\"$new\"" "$t/meta" || fail "no <releases> block found in $meta"
 
