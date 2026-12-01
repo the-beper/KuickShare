@@ -108,6 +108,8 @@ def api(args):
     elif method == "DELETE" and path.startswith("releases/assets/"):
         asset_id = int(path.rsplit("/", 1)[1])
         for release in state["releases"]:
+            if not release["draft"] and any(a["id"] == asset_id for a in release["assets"]):
+                die("HTTP 422: Cannot delete asset from an immutable release")
             release["assets"] = [a for a in release["assets"] if a["id"] != asset_id]
         log("delete-asset %d" % asset_id)
         save(state)
@@ -138,8 +140,9 @@ def release(args):
                 body = f.read()
             if not body.strip():
                 die("empty notes")
+        prerelease = option(args, "--prerelease", False)
         state["releases"].append({"id": new_id(state), "tag_name": tag, "name": title, "draft": bool(draft), "body": body,
-                                  "assets": []})
+                                  "prerelease": bool(prerelease), "assets": []})
         state["lag"] = int(os.environ.get("FAKE_GH_LIST_LAG") or 0)
         log("create %s draft=%s" % (tag, bool(draft)))
     elif sub == "upload":
@@ -147,6 +150,9 @@ def release(args):
             die("--clobber is never allowed", 99)
         tag = args.pop(0)
         rel = find(state, tag)
+        # The repository has immutable releases: a published release takes no new asset.
+        if not rel["draft"]:
+            die("HTTP 422: Cannot upload assets to an immutable release")
         for path in args:
             name = os.path.basename(path)
             if any(a["name"] == name for a in rel["assets"]):
@@ -168,15 +174,20 @@ def release(args):
     elif sub == "edit":
         draft = option(args, "--draft")
         latest = option(args, "--latest", False)
+        prerelease = option(args, "--prerelease", False)
         rel = find(state, args[0])
         if "edit" in FAIL:
             die("edit failed on request")
         if draft == "false":
             rel["draft"] = False
         elif draft == "true":
+            if not rel["draft"]:
+                die("HTTP 422: state cannot be changed when release is immutable")
             rel["draft"] = True
             if state["latest"] == rel["id"]:
                 state["latest"] = None
+        if prerelease:
+            rel["prerelease"] = True
         if latest:
             state["latest"] = rel["id"]
         log("edit %s draft=%s" % (args[0], rel["draft"]))
