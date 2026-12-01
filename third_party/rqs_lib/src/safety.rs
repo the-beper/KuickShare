@@ -160,6 +160,8 @@ pub enum Refusal {
     },
     /// The download folder cannot be used (missing, not writable, or replaced since the offer).
     Destination,
+    /// An offer of no single kind the session takes: files mixed with a text or a Wi-Fi network, several texts or networks, a text of an unknown type, or nothing.
+    Unsupported,
 }
 
 impl Refusal {
@@ -180,6 +182,7 @@ impl Refusal {
             Self::DuplicateId => "duplicate_id",
             Self::NotEnoughSpace { .. } => "not_enough_space",
             Self::Destination => "destination",
+            Self::Unsupported => "unsupported",
         }
     }
 }
@@ -1849,6 +1852,7 @@ mod tests {
             Refusal::TooManyFiles,
             Refusal::BadSize,
             Refusal::DuplicateId,
+            Refusal::Unsupported,
         ] {
             assert_eq!(r.status(), Status::UnsupportedAttachmentType);
         }

@@ -1121,6 +1121,12 @@ impl InboundRequest {
             )
         })?;
 
+        // Before anything is asked or written: an offer of no single kind is refused whole.
+        let kind = match offer_kind(introduction) {
+            Ok(kind) => kind,
+            Err(refusal) => return self.refuse(refusal).await,
+        };
+
         // No need to inform the channel here, we'll do it anyway with files info
         self.update_state(
             |e| {
@@ -1131,215 +1137,190 @@ impl InboundRequest {
         .await;
         self.consent_since = Instant::now();
 
-        if !introduction.file_metadata.is_empty() && introduction.text_metadata.is_empty() {
-            trace!("process_introduction: handling file_metadata");
-            let offered = match safety::check_offer(&introduction.file_metadata, &self.limits) {
-                Ok(offered) => offered,
-                Err(refusal) => return self.refuse(refusal).await,
-            };
-            let total_bytes = offered
-                .iter()
-                .fold(0u64, |sum, o| sum.saturating_add(o.size));
-            debug!("Offer of {} file(s), {} bytes", offered.len(), total_bytes);
+        match kind {
+            OfferKind::Files => {
+                trace!("process_introduction: handling file_metadata");
+                let offered = match safety::check_offer(&introduction.file_metadata, &self.limits) {
+                    Ok(offered) => offered,
+                    Err(refusal) => return self.refuse(refusal).await,
+                };
+                let total_bytes = offered
+                    .iter()
+                    .fold(0u64, |sum, o| sum.saturating_add(o.size));
+                debug!("Offer of {} file(s), {} bytes", offered.len(), total_bytes);
 
-            // Where the files would go and whether they fit, without creating anything yet.
-            let dir = self.dest_dir();
-            let names: Vec<String> = offered.iter().map(|o| o.name.clone()).collect();
-            let need = total_bytes.saturating_add(self.limits.space_reserve);
-            // Only looks: the folder is not created before the user accepted.
-            let task = {
-                let dir = dir.clone();
-                tokio::task::spawn_blocking(move || {
-                    let dest = match DestDir::open_existing(&dir) {
-                        Ok(d) => Some(d),
-                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-                        Err(e) => return Err(e),
-                    };
-                    // A file system that does not report its size is not a reason to refuse.
-                    let free_now = |dest: &Option<std::sync::Arc<DestDir>>| {
-                        match dest {
-                            Some(d) => d.free_bytes(),
-                            None => DestDir::free_bytes_near(&dir),
+                // Where the files would go and whether they fit, without creating anything yet.
+                let dir = self.dest_dir();
+                let names: Vec<String> = offered.iter().map(|o| o.name.clone()).collect();
+                let need = total_bytes.saturating_add(self.limits.space_reserve);
+                // Only looks: the folder is not created before the user accepted.
+                let task = {
+                    let dir = dir.clone();
+                    tokio::task::spawn_blocking(move || {
+                        let dest = match DestDir::open_existing(&dir) {
+                            Ok(d) => Some(d),
+                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                            Err(e) => return Err(e),
+                        };
+                        // A file system that does not report its size is not a reason to refuse.
+                        let free_now = |dest: &Option<std::sync::Arc<DestDir>>| {
+                            match dest {
+                                Some(d) => d.free_bytes(),
+                                None => DestDir::free_bytes_near(&dir),
+                            }
+                            .unwrap_or(u64::MAX)
+                        };
+                        let mut free = free_now(&dest);
+                        // A crashed session's staging folder must not make every offer too big:
+                        // the only thing an offer removes, and only when space is short.
+                        if free < need
+                            && let Some(d) = &dest
+                        {
+                            d.sweep_stale();
+                            free = free_now(&dest);
                         }
-                        .unwrap_or(u64::MAX)
-                    };
-                    let mut free = free_now(&dest);
-                    // A crashed session's staging folder must not make every offer too big:
-                    // the only thing an offer removes, and only when space is short.
-                    if free < need
-                        && let Some(d) = &dest
-                    {
-                        d.sweep_stale();
-                        free = free_now(&dest);
+                        let planned = match &dest {
+                            Some(d) => d.predict(&names),
+                            None => names,
+                        };
+                        Ok((dest, free, planned))
+                    })
+                };
+                // A hung network mount must not hold the offer for ever.
+                let probe = match tokio::time::timeout(PROBE_TIMEOUT, task).await {
+                    Ok(joined) => joined.context("inspecting the download folder")?,
+                    Err(_) => Err(std::io::ErrorKind::TimedOut.into()),
+                };
+                let (dest, free, planned) = match probe {
+                    Ok(probe) => probe,
+                    Err(e) => {
+                        debug!("The download folder cannot be used: {e}");
+                        return self.refuse(Refusal::Destination).await;
                     }
-                    let planned = match &dest {
-                        Some(d) => d.predict(&names),
-                        None => names,
-                    };
-                    Ok((dest, free, planned))
-                })
-            };
-            // A hung network mount must not hold the offer for ever.
-            let probe = match tokio::time::timeout(PROBE_TIMEOUT, task).await {
-                Ok(joined) => joined.context("inspecting the download folder")?,
-                Err(_) => Err(std::io::ErrorKind::TimedOut.into()),
-            };
-            let (dest, free, planned) = match probe {
-                Ok(probe) => probe,
-                Err(e) => {
-                    debug!("The download folder cannot be used: {e}");
-                    return self.refuse(Refusal::Destination).await;
+                };
+                // The core starts its own consent timer when it sees the offer, after this probe:
+                // count the library's ceiling from here so it stays well above the core's.
+                self.consent_since = Instant::now();
+                if free < need {
+                    return self.refuse(Refusal::NotEnoughSpace { need, free }).await;
                 }
-            };
-            // The core starts its own consent timer when it sees the offer, after this probe:
-            // count the library's ceiling from here so it stays well above the core's.
-            self.consent_since = Instant::now();
-            if free < need {
-                return self.refuse(Refusal::NotEnoughSpace { need, free }).await;
-            }
 
-            let saved_paths = planned
-                .iter()
-                .map(|n| dir.join(n).to_string_lossy().into_owned())
-                .collect();
-            let files_name = offered.iter().map(|o| o.name.clone()).collect();
-            self.state.inbound.set(offered);
-            self.state.inbound.dest = dest;
+                let saved_paths = planned
+                    .iter()
+                    .map(|n| dir.join(n).to_string_lossy().into_owned())
+                    .collect();
+                let files_name = offered.iter().map(|o| o.name.clone()).collect();
+                self.state.inbound.set(offered);
+                self.state.inbound.dest = dest;
 
-            let metadata = TransferMetadata {
-                id: self.state.id.clone(),
-                source: self.state.remote_device_info.clone(),
-                payload_kind: TransferPayloadKind::Files,
-                payload_preview: Default::default(),
-                payload: Some(TransferPayload::Files(files_name)),
-                pin_code: self.state.pin_code.clone(),
-                total_bytes,
-                ack_bytes: Default::default(),
-                saved_paths,
-                refusal: None,
-            };
+                let metadata = TransferMetadata {
+                    id: self.state.id.clone(),
+                    source: self.state.remote_device_info.clone(),
+                    payload_kind: TransferPayloadKind::Files,
+                    payload_preview: Default::default(),
+                    payload: Some(TransferPayload::Files(files_name)),
+                    pin_code: self.state.pin_code.clone(),
+                    total_bytes,
+                    ack_bytes: Default::default(),
+                    saved_paths,
+                    refusal: None,
+                };
 
-            info!("Asking for user consent: files");
-            self.update_state(
-                |e| {
-                    e.transfer_metadata = Some(metadata);
-                },
-                true,
-            )
-            .await;
-        } else if introduction.text_metadata.len() == 1 {
-            trace!("process_introduction: handling text_metadata");
-            let meta = introduction.text_metadata.first().unwrap();
-
-            match meta.r#type() {
-                text_metadata::Type::Url => {
-                    let metadata = TransferMetadata {
-                        id: self.state.id.clone(),
-                        source: self.state.remote_device_info.clone(),
-                        payload_kind: TransferPayloadKind::Url,
-                        payload_preview: Some(meta.text_title.clone().unwrap_or_default()),
-                        pin_code: self.state.pin_code.clone(),
-                        payload: Default::default(),
-                        total_bytes: Default::default(),
-                        ack_bytes: Default::default(),
-                        saved_paths: Vec::new(),
-                        refusal: None,
-                    };
-
-                    info!("Asking for user consent: URL");
-                    self.update_state(
-                        |e| {
-                            e.text_payload = Some(TextPayloadInfo::Url(meta.payload_id()));
-                            e.transfer_metadata = Some(metadata);
-                        },
-                        true,
-                    )
-                    .await;
-                }
-                text_metadata::Type::PhoneNumber
-                | text_metadata::Type::Address
-                | text_metadata::Type::Text => {
-                    let metadata = TransferMetadata {
-                        id: self.state.id.clone(),
-                        source: self.state.remote_device_info.clone(),
-                        payload_kind: TransferPayloadKind::Text,
-                        payload_preview: Some(meta.text_title.clone().unwrap_or_default()),
-                        pin_code: self.state.pin_code.clone(),
-                        payload: Default::default(),
-                        total_bytes: Default::default(),
-                        ack_bytes: Default::default(),
-                        saved_paths: Vec::new(),
-                        refusal: None,
-                    };
-
-                    info!("Asking for user consent: text");
-                    self.update_state(
-                        |e| {
-                            e.text_payload = Some(TextPayloadInfo::Text(meta.payload_id()));
-                            e.transfer_metadata = Some(metadata);
-                        },
-                        true,
-                    )
-                    .await;
-                }
-                text_metadata::Type::Unknown => {
-                    // Reject transfer; nobody is asked, so the idle timeout applies again
-                    self.update_state(|e| e.state = TransferState::Rejected, false)
-                        .await;
-                    self.reject_transfer(Some(
-                        sharing_nearby::connection_response_frame::Status::UnsupportedAttachmentType,
-                    ))
-                    .await?;
-                    self.linger().await;
-                    return Err(anyhow!(crate::errors::AppError::NotAnError));
-                }
-            }
-        } else if introduction.wifi_credentials_metadata.len() == 1 {
-            trace!("process_introduction: handling wifi_credentials_metadata");
-            let meta = introduction.wifi_credentials_metadata.first().unwrap();
-
-            let metadata = TransferMetadata {
-                id: self.state.id.clone(),
-                source: self.state.remote_device_info.clone(),
-                payload_kind: TransferPayloadKind::WiFi,
-                payload_preview: Some(meta.ssid.clone().unwrap_or_default()),
-                pin_code: self.state.pin_code.clone(),
-                payload: Default::default(),
-                total_bytes: Default::default(),
-                ack_bytes: Default::default(),
-                saved_paths: Vec::new(),
-                refusal: None,
-            };
-
-            info!("Asking for user consent: Wi-Fi credentials");
-            self.update_state(
-                |e| {
-                    e.text_payload = Some(TextPayloadInfo::Wifi((
-                        meta.payload_id(),
-                        meta.ssid().to_owned(),
-                        meta.security_type(),
-                    )));
-                    e.transfer_metadata = Some(metadata);
-                },
-                true,
-            )
-            .await;
-        } else {
-            // Reject transfer; nobody is asked, so the idle timeout applies again
-            self.update_state(|e| e.state = TransferState::Rejected, false)
+                info!("Asking for user consent: files");
+                self.update_state(
+                    |e| {
+                        e.transfer_metadata = Some(metadata);
+                    },
+                    true,
+                )
                 .await;
-            self.reject_transfer(Some(
-                sharing_nearby::connection_response_frame::Status::UnsupportedAttachmentType,
-            ))
-            .await?;
-            self.linger().await;
-            return Err(anyhow!(crate::errors::AppError::NotAnError));
-        }
+            }
+            OfferKind::Url(meta) => {
+                trace!("process_introduction: handling text_metadata");
+                let metadata = TransferMetadata {
+                    id: self.state.id.clone(),
+                    source: self.state.remote_device_info.clone(),
+                    payload_kind: TransferPayloadKind::Url,
+                    payload_preview: Some(meta.text_title.clone().unwrap_or_default()),
+                    pin_code: self.state.pin_code.clone(),
+                    payload: Default::default(),
+                    total_bytes: Default::default(),
+                    ack_bytes: Default::default(),
+                    saved_paths: Vec::new(),
+                    refusal: None,
+                };
 
-        // A text or link is sent as soon as the user accepts, too soon for an upgrade started
-        // then. Offer the existing LAN now, while the user is still reading the notice.
-        if introduction.file_metadata.is_empty() && !introduction.text_metadata.is_empty() {
-            self.start_lan_upgrade_early().await;
+                info!("Asking for user consent: URL");
+                self.update_state(
+                    |e| {
+                        e.text_payload = Some(TextPayloadInfo::Url(meta.payload_id()));
+                        e.transfer_metadata = Some(metadata);
+                    },
+                    true,
+                )
+                .await;
+
+                // A link is sent as soon as the user accepts, too soon for an upgrade started
+                // then. Offer the existing LAN now, while the user is still reading the notice.
+                self.start_lan_upgrade_early().await;
+            }
+            OfferKind::Text(meta) => {
+                trace!("process_introduction: handling text_metadata");
+                let metadata = TransferMetadata {
+                    id: self.state.id.clone(),
+                    source: self.state.remote_device_info.clone(),
+                    payload_kind: TransferPayloadKind::Text,
+                    payload_preview: Some(meta.text_title.clone().unwrap_or_default()),
+                    pin_code: self.state.pin_code.clone(),
+                    payload: Default::default(),
+                    total_bytes: Default::default(),
+                    ack_bytes: Default::default(),
+                    saved_paths: Vec::new(),
+                    refusal: None,
+                };
+
+                info!("Asking for user consent: text");
+                self.update_state(
+                    |e| {
+                        e.text_payload = Some(TextPayloadInfo::Text(meta.payload_id()));
+                        e.transfer_metadata = Some(metadata);
+                    },
+                    true,
+                )
+                .await;
+
+                // As for a link: offer the existing LAN now.
+                self.start_lan_upgrade_early().await;
+            }
+            OfferKind::Wifi(meta) => {
+                trace!("process_introduction: handling wifi_credentials_metadata");
+                let metadata = TransferMetadata {
+                    id: self.state.id.clone(),
+                    source: self.state.remote_device_info.clone(),
+                    payload_kind: TransferPayloadKind::WiFi,
+                    payload_preview: Some(meta.ssid.clone().unwrap_or_default()),
+                    pin_code: self.state.pin_code.clone(),
+                    payload: Default::default(),
+                    total_bytes: Default::default(),
+                    ack_bytes: Default::default(),
+                    saved_paths: Vec::new(),
+                    refusal: None,
+                };
+
+                info!("Asking for user consent: Wi-Fi credentials");
+                self.update_state(
+                    |e| {
+                        e.text_payload = Some(TextPayloadInfo::Wifi((
+                            meta.payload_id(),
+                            meta.ssid().to_owned(),
+                            meta.security_type(),
+                        )));
+                        e.transfer_metadata = Some(metadata);
+                    },
+                    true,
+                )
+                .await;
+            }
         }
 
         Ok(())
@@ -2322,6 +2303,37 @@ impl InboundRequest {
     }
 }
 
+/// What an offer holds. The session takes exactly one kind: files, one text or link, or one
+/// Wi-Fi network. An offer that mixes kinds would arrive in part (a text without its files, files
+/// without the network), so it is refused whole.
+enum OfferKind<'a> {
+    Files,
+    Url(&'a sharing_nearby::TextMetadata),
+    Text(&'a sharing_nearby::TextMetadata),
+    Wifi(&'a sharing_nearby::WifiCredentialsMetadata),
+}
+
+/// The kind of `intro`, or [`Refusal::Unsupported`]: no entry at all, entries of two kinds, more
+/// than one text or Wi-Fi entry, or a text of a type this library does not know.
+fn offer_kind(intro: &sharing_nearby::IntroductionFrame) -> Result<OfferKind<'_>, Refusal> {
+    match (
+        intro.file_metadata.as_slice(),
+        intro.text_metadata.as_slice(),
+        intro.wifi_credentials_metadata.as_slice(),
+    ) {
+        ([_, ..], [], []) => Ok(OfferKind::Files),
+        ([], [meta], []) => match meta.r#type() {
+            text_metadata::Type::Url => Ok(OfferKind::Url(meta)),
+            text_metadata::Type::PhoneNumber
+            | text_metadata::Type::Address
+            | text_metadata::Type::Text => Ok(OfferKind::Text(meta)),
+            text_metadata::Type::Unknown => Err(Refusal::Unsupported),
+        },
+        ([], [], [meta]) => Ok(OfferKind::Wifi(meta)),
+        _ => Err(Refusal::Unsupported),
+    }
+}
+
 /// Whether the session is still before the transfer proper (handshake and offer).
 fn is_handshaking(state: &TransferState) -> bool {
     !matches!(
@@ -2650,24 +2662,34 @@ mod tests {
     #[tokio::test]
     async fn a_text_offer_prepares_the_lan_before_consent() {
         use crate::location_nearby_connections::connection_request_frame::Medium as M;
-        let tmp = TempDir::new("early-lan-text");
-        let link = Arc::new(FakeLink {
-            lan_address: Some(std::net::Ipv4Addr::LOCALHOST),
-            ..Default::default()
-        });
-        let mut s = Session::new(&tmp.0);
-        s.req.upgrade = UpgradeState::new(Some(link.clone()));
-        s.req.upgrade.set_peer_mediums(&[M::WifiLan as i32]);
-        s.req.upgrade.set_peer_endpoint_id("WXYZ");
+        // A link takes the same path as a text.
+        for kind in [text_metadata::Type::Text, text_metadata::Type::Url] {
+            let tmp = TempDir::new("early-lan-text");
+            let link = Arc::new(FakeLink {
+                lan_address: Some(std::net::Ipv4Addr::LOCALHOST),
+                ..Default::default()
+            });
+            let mut s = Session::new(&tmp.0);
+            s.req.upgrade = UpgradeState::new(Some(link.clone()));
+            s.req.upgrade.set_peer_mediums(&[M::WifiLan as i32]);
+            s.req.upgrade.set_peer_endpoint_id("WXYZ");
 
-        s.offer(vec![], vec![text_meta(INTRO_ID, 4)]).await.unwrap();
-        assert_eq!(s.req.state.state, TransferState::WaitingForUserConsent);
-        assert!(s.req.upgrade.in_progress(), "no LAN preparation started");
-        assert!(matches!(
-            s.req.upgrade.next_event().await,
-            UpgradeEvent::Prepared(Ok(upgrade::Prepared::HostedLan(..)))
-        ));
-        assert_eq!(link.lan_hosts.load(Ordering::SeqCst), 1);
+            let text = sharing_nearby::TextMetadata {
+                r#type: Some(kind.into()),
+                ..text_meta(INTRO_ID, 4)
+            };
+            s.offer(vec![], vec![text]).await.unwrap();
+            assert_eq!(s.req.state.state, TransferState::WaitingForUserConsent);
+            assert!(
+                s.req.upgrade.in_progress(),
+                "no LAN preparation started for {kind:?}"
+            );
+            assert!(matches!(
+                s.req.upgrade.next_event().await,
+                UpgradeEvent::Prepared(Ok(upgrade::Prepared::HostedLan(..)))
+            ));
+            assert_eq!(link.lan_hosts.load(Ordering::SeqCst), 1);
+        }
     }
 
     /// A text is too small to pay for a hotspot: when the early LAN offer fails, nothing else
@@ -3050,6 +3072,14 @@ mod tests {
         files: Vec<sharing_nearby::FileMetadata>,
         texts: Vec<sharing_nearby::TextMetadata>,
     ) -> Vec<u8> {
+        introduction_with_wifi(files, texts, vec![])
+    }
+
+    fn introduction_with_wifi(
+        files: Vec<sharing_nearby::FileMetadata>,
+        texts: Vec<sharing_nearby::TextMetadata>,
+        wifis: Vec<sharing_nearby::WifiCredentialsMetadata>,
+    ) -> Vec<u8> {
         sharing_nearby::Frame {
             version: Some(sharing_nearby::frame::Version::V1.into()),
             v1: Some(sharing_nearby::V1Frame {
@@ -3057,12 +3087,21 @@ mod tests {
                 introduction: Some(sharing_nearby::IntroductionFrame {
                     file_metadata: files,
                     text_metadata: texts,
+                    wifi_credentials_metadata: wifis,
                     ..Default::default()
                 }),
                 ..Default::default()
             }),
         }
         .encode_to_vec()
+    }
+
+    fn wifi_meta(id: i64) -> sharing_nearby::WifiCredentialsMetadata {
+        sharing_nearby::WifiCredentialsMetadata {
+            ssid: Some("home".into()),
+            payload_id: Some(id),
+            ..Default::default()
+        }
     }
 
     fn file_meta(name: &str, id: i64, size: i64) -> sharing_nearby::FileMetadata {
@@ -4196,7 +4235,17 @@ mod tests {
             &mut self,
             files: Vec<sharing_nearby::FileMetadata>,
         ) -> (Result<(), anyhow::Error>, Status) {
-            let body = introduction(files, vec![]);
+            self.offer_all_and_read_reply(files, vec![], vec![]).await
+        }
+
+        /// Like `offer_and_read_reply`, with texts and Wi-Fi networks in the offer too.
+        async fn offer_all_and_read_reply(
+            &mut self,
+            files: Vec<sharing_nearby::FileMetadata>,
+            texts: Vec<sharing_nearby::TextMetadata>,
+            wifis: Vec<sharing_nearby::WifiCredentialsMetadata>,
+        ) -> (Result<(), anyhow::Error>, Status) {
+            let body = introduction_with_wifi(files, texts, wifis);
             let data = payload_frame(
                 payload_header::PayloadType::Bytes,
                 INTRO_ID,
@@ -4295,6 +4344,214 @@ mod tests {
         assert_eq!(status, Status::UnsupportedAttachmentType);
         assert_eq!(rejected_with(&s.events()), Some(Refusal::TooManyFiles));
         assert!(dir_names(&tmp.0).is_empty());
+    }
+
+    /// An offer that mixes kinds, or holds none the session can take, is refused whole: the app
+    /// gets one `Rejected` with `Unsupported`, the peer the status, and nothing is written.
+    async fn assert_refused_unsupported(
+        name: &str,
+        files: Vec<sharing_nearby::FileMetadata>,
+        texts: Vec<sharing_nearby::TextMetadata>,
+        wifis: Vec<sharing_nearby::WifiCredentialsMetadata>,
+    ) {
+        let tmp = TempDir::new(name);
+        let mut s = Session::new(&tmp.0);
+        let (result, status) = s.offer_all_and_read_reply(files, texts, wifis).await;
+        assert!(is_end_of_session(&result), "{result:?}");
+        assert_eq!(status, Status::UnsupportedAttachmentType);
+        let events = s.events();
+        let rejected = events
+            .iter()
+            .filter(|e| e.state == Some(TransferState::Rejected))
+            .count();
+        assert_eq!(rejected, 1, "{events:?}");
+        assert_eq!(rejected_with(&events), Some(Refusal::Unsupported));
+        assert!(dir_names(&tmp.0).is_empty());
+    }
+
+    /// Files with a text: the text would arrive without the files, or the files would end the session lost.
+    #[tokio::test]
+    async fn files_and_text_offer_is_refused_unsupported() {
+        assert_refused_unsupported(
+            "files-text",
+            vec![file_meta("a.txt", 1, 4)],
+            vec![text_meta(2, 4)],
+            vec![],
+        )
+        .await;
+    }
+
+    /// Files with a Wi-Fi network: the files would arrive without the network.
+    #[tokio::test]
+    async fn files_and_wifi_offer_is_refused_unsupported() {
+        assert_refused_unsupported(
+            "files-wifi",
+            vec![file_meta("a.txt", 1, 4)],
+            vec![],
+            vec![wifi_meta(2)],
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn two_texts_are_refused_and_reported() {
+        assert_refused_unsupported(
+            "two-texts",
+            vec![],
+            vec![text_meta(1, 4), text_meta(2, 4)],
+            vec![],
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn unknown_text_type_is_refused_and_reported() {
+        let unknown = sharing_nearby::TextMetadata {
+            r#type: Some(text_metadata::Type::Unknown.into()),
+            ..text_meta(1, 4)
+        };
+        assert_refused_unsupported("unknown-text", vec![], vec![unknown], vec![]).await;
+    }
+
+    /// The kind `offer_kind` picks, as a label (an `OfferKind` borrows its offer).
+    fn kind_label(
+        files: Vec<sharing_nearby::FileMetadata>,
+        texts: Vec<sharing_nearby::TextMetadata>,
+        wifis: Vec<sharing_nearby::WifiCredentialsMetadata>,
+    ) -> Result<&'static str, Refusal> {
+        let intro = sharing_nearby::IntroductionFrame {
+            file_metadata: files,
+            text_metadata: texts,
+            wifi_credentials_metadata: wifis,
+            ..Default::default()
+        };
+        offer_kind(&intro).map(|kind| match kind {
+            OfferKind::Files => "files",
+            OfferKind::Url(_) => "url",
+            OfferKind::Text(_) => "text",
+            OfferKind::Wifi(_) => "wifi",
+        })
+    }
+
+    fn text_of_type(kind: text_metadata::Type) -> sharing_nearby::TextMetadata {
+        sharing_nearby::TextMetadata {
+            r#type: Some(kind.into()),
+            ..text_meta(1, 4)
+        }
+    }
+
+    /// An offer takes exactly one kind: files, one link, one text (a phone number and an address
+    /// are texts) or one Wi-Fi network. Anything else is refused as unsupported.
+    #[test]
+    fn offer_kind_takes_exactly_one_kind() {
+        use text_metadata::Type as T;
+        let files = || vec![file_meta("a.txt", 1, 4)];
+        let wifi = || vec![wifi_meta(3)];
+
+        assert_eq!(kind_label(files(), vec![], vec![]), Ok("files"));
+        assert_eq!(
+            kind_label(
+                vec![file_meta("a", 1, 4), file_meta("b", 2, 4)],
+                vec![],
+                vec![]
+            ),
+            Ok("files")
+        );
+        assert_eq!(
+            kind_label(vec![], vec![text_of_type(T::Url)], vec![]),
+            Ok("url")
+        );
+        for text_type in [T::Text, T::PhoneNumber, T::Address] {
+            assert_eq!(
+                kind_label(vec![], vec![text_of_type(text_type)], vec![]),
+                Ok("text"),
+                "{text_type:?}"
+            );
+        }
+        assert_eq!(kind_label(vec![], vec![], wifi()), Ok("wifi"));
+
+        let unsupported = Err(Refusal::Unsupported);
+        assert_eq!(kind_label(vec![], vec![], vec![]), unsupported);
+        assert_eq!(
+            kind_label(files(), vec![text_of_type(T::Text)], vec![]),
+            unsupported
+        );
+        assert_eq!(kind_label(files(), vec![], wifi()), unsupported);
+        assert_eq!(
+            kind_label(vec![], vec![text_of_type(T::Text)], wifi()),
+            unsupported
+        );
+        assert_eq!(
+            kind_label(
+                vec![],
+                vec![text_of_type(T::Text), text_of_type(T::Url)],
+                vec![]
+            ),
+            unsupported
+        );
+        assert_eq!(
+            kind_label(vec![], vec![], vec![wifi_meta(3), wifi_meta(4)]),
+            unsupported
+        );
+        assert_eq!(
+            kind_label(vec![], vec![text_of_type(T::Unknown)], vec![]),
+            unsupported
+        );
+    }
+
+    /// A link alone is asked about as a link.
+    #[tokio::test]
+    async fn url_only_offer_waits_for_consent() {
+        let tmp = TempDir::new("url-offer");
+        let mut s = Session::new(&tmp.0);
+        s.offer(vec![], vec![text_of_type(text_metadata::Type::Url)])
+            .await
+            .unwrap();
+        assert_eq!(s.req.state.state, TransferState::WaitingForUserConsent);
+        assert!(matches!(
+            s.req
+                .state
+                .transfer_metadata
+                .as_ref()
+                .map(|m| &m.payload_kind),
+            Some(TransferPayloadKind::Url)
+        ));
+    }
+
+    /// A Wi-Fi network alone is asked about as a Wi-Fi network.
+    #[tokio::test]
+    async fn wifi_only_offer_waits_for_consent() {
+        use crate::location_nearby_connections::connection_request_frame::Medium as M;
+        let tmp = TempDir::new("wifi-offer");
+        let link = Arc::new(FakeLink {
+            lan_address: Some(std::net::Ipv4Addr::LOCALHOST),
+            ..Default::default()
+        });
+        let mut s = Session::new(&tmp.0);
+        s.req.upgrade = UpgradeState::new(Some(link.clone()));
+        s.req.upgrade.set_peer_mediums(&[M::WifiLan as i32]);
+        s.req.upgrade.set_peer_endpoint_id("WXYZ");
+        let body = introduction_with_wifi(vec![], vec![], vec![wifi_meta(3)]);
+        let frame = payload_frame(
+            payload_header::PayloadType::Bytes,
+            INTRO_ID,
+            body.len() as i64,
+            0,
+            1,
+            &body,
+        );
+        s.feed(&frame).await.unwrap();
+        assert_eq!(s.req.state.state, TransferState::WaitingForUserConsent);
+        assert!(matches!(
+            s.req
+                .state
+                .transfer_metadata
+                .as_ref()
+                .map(|m| &m.payload_kind),
+            Some(TransferPayloadKind::WiFi)
+        ));
+        // Only a text or a link prepares the LAN before the consent.
+        assert!(!s.req.upgrade.in_progress());
     }
 
     #[tokio::test]

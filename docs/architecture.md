@@ -289,6 +289,7 @@ Older versions recognised a device by name and address alone. Because both can b
 | --- | --- |
 | Files in one offer | 10,000; a larger offer is refused whole |
 | Declared sizes | Negative sizes and sums that overflow are refused; two files with one payload id are refused |
+| Kinds in one offer | Files, or one text or link, or one Wi-Fi network. Files mixed with a text or a network, several texts or networks, a text of an unknown type and an empty offer are refused whole (`unsupported`), before anything is written |
 | Free space | The offer must fit with 32 MiB left over; the download folder must be usable, and is not created by the offer |
 | In-memory payloads (text, URLs, Wi-Fi, sharing frames) | 5 MiB each; 1 open before the accept, 4 after |
 | Frame length | 5 MiB; a body is read as it arrives, not allocated from the announced length |
@@ -348,7 +349,10 @@ A phone can share a Wi-Fi network with the computer. `rqs_lib` hands the core th
 | Joinable | WPA/WPA2 and WPA3-SAE passphrases (8 to 63 characters; a 64-hex PSK is refused) and open networks; WEP and unknown security types are kept without a password and `JoinNetwork` refuses them. SSIDs starting with `kuickshare-` are refused: the sweep of temporary profiles would delete them |
 | Join | `NmLink::join_saved` in `link.rs`: one NetworkManager profile named after the SSID, saved to disk, autoconnect on, normal routing and DNS (unlike the temporary upgrade profile `kuickshare-join`, which is memory-only and never takes the default route). `key-mgmt` is `wpa-psk` for WPA/WPA2 and `sae` for WPA3. On failure the profile is removed and the previous connection restored. A profile that already exists for the SSID is not looked up, so a second one is added *(inferred)*. The join runs in its own task, so it ends (and frees the link) even if the D-Bus caller goes away; worst case about 15 s |
 | Automatic join | Off by default (`wifi_auto_join`, the shell's "Join shared networks automatically"). When on, the desktop joins a finished inbound Wi-Fi transfer in a task of its own through the same `join_saved` path and shows "Wi-Fi Network Joined" or "Could Not Join Wi-Fi" instead of the generic "Text Received" notice. A failure keeps the credentials stored, so the row's Join network button and `JoinNetwork` still work. The generic guard applies: a transfer that starts first makes the attempt fail |
-| Guard | Refused while a transfer is in flight (the core's active-transfer list) or while the Wi-Fi upgrade holds the link (`NmLink` allows one session at a time) |
+| Guard | Refused while a transfer is in flight (the core's active-transfer list) or while the Wi-Fi link is busy: the temporary link of a transfer or another join (`NmLink` allows one session at a time) |
+| Errors | `join_received` in `wifi_credentials.rs` is the one sequence both joins run: it takes the core lock only to get the handles of the `NmLink` and of the credentials `Store` (`Core::wifi_join_parts`, which refuses while a transfer is in flight), then reads the credentials and calls `join_saved` without it. The cause goes to the log at debug level and its `io::ErrorKind` at info level (never the password); the sentence shown to the user does not repeat it. `JoinNetwork` returns the sentence and the automatic join shows it in its notification |
+
+`JoinError` maps the `io::ErrorKind` of `join_saved` to a translated sentence: `WouldBlock` means the Wi-Fi link is busy (a transfer's temporary link or another join), `InvalidInput` that the network is not joinable, `NotFound` that there is no Wi-Fi adapter, anything else a NetworkManager failure.
 
 The shell shows the button from the transfer row alone (payload kind `WiFi`, inbound, finished, live row), not from a D-Bus key; if the credentials expired, `JoinNetwork` answers with an error.
 

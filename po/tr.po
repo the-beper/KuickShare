@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kuickshare 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 23:35+0000\n"
+"POT-Creation-Date: 2026-12-01 14:24+0000\n"
 "PO-Revision-Date: 2026-10-25 22:10+0300\n"
 "Last-Translator: dosulu <eray.ulu@tutamail.com>\n"
 "Language-Team: Turkish\n"
@@ -16,14 +16,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/core/desktop.rs:90 src/core/desktop.rs:1324 src/shell/corebridge.cpp:762
+#: src/core/desktop.rs:90 src/core/desktop.rs:1300 src/shell/corebridge.cpp:769
 msgid ""
 "The offer has too many files. Ask the sender to send fewer files at once"
 msgstr ""
 "Teklif çok fazla dosya içeriyor. Göndericiden bir seferde daha az dosya "
 "göndermesini isteyin"
 
-#: src/core/desktop.rs:94 src/core/desktop.rs:1329 src/shell/corebridge.cpp:766
+#: src/core/desktop.rs:94 src/core/desktop.rs:1305 src/shell/corebridge.cpp:773
 msgid ""
 "There is not enough free space in the download folder. Free some space or "
 "choose another download folder in Preferences"
@@ -31,7 +31,7 @@ msgstr ""
 "İndirilenler klasöründe yeterli boş alan yok. Biraz alan açın veya "
 "Tercihler’den başka bir indirilenler klasörü seçin"
 
-#: src/core/desktop.rs:98 src/core/desktop.rs:1335 src/shell/corebridge.cpp:770
+#: src/core/desktop.rs:98 src/core/desktop.rs:1311 src/shell/corebridge.cpp:777
 msgid ""
 "The download folder cannot be used. Choose another download folder in "
 "Preferences"
@@ -39,8 +39,8 @@ msgstr ""
 "İndirilenler klasörü kullanılamıyor. Tercihler’den başka bir indirilenler "
 "klasörü seçin"
 
-#: src/core/desktop.rs:101 src/core/desktop.rs:1341
-#: src/shell/corebridge.cpp:774
+#: src/core/desktop.rs:101 src/core/desktop.rs:1317
+#: src/shell/corebridge.cpp:781
 msgid ""
 "A file name in the offer cannot be saved. Ask the sender to rename the file "
 "and send it again"
@@ -48,14 +48,21 @@ msgstr ""
 "Teklifteki bir dosya adı kaydedilemiyor. Göndericiden dosyayı yeniden "
 "adlandırıp yeniden göndermesini isteyin"
 
-#: src/core/desktop.rs:104 src/core/desktop.rs:1346 src/core/desktop.rs:1350
-#: src/shell/corebridge.cpp:778
+#: src/core/desktop.rs:104 src/core/desktop.rs:1322 src/core/desktop.rs:1326
+#: src/shell/corebridge.cpp:785
 msgid "The offer is malformed. Ask the sender to try again"
 msgstr ""
 "Teklif hatalı biçimlendirilmiş. Göndericiden yeniden denemesini isteyin"
 
-#: src/core/desktop.rs:110 src/core/desktop.rs:1355
-#: src/shell/corebridge.cpp:781
+#: src/core/desktop.rs:107 src/core/desktop.rs:1331
+#: src/shell/corebridge.cpp:789
+msgid ""
+"This kind of offer is not supported. Ask the sender to send files, a text, a "
+"link or a Wi-Fi network separately"
+msgstr "Bu tür teklif desteklenmiyor. Göndericiden dosyaları, bir metni, bir bağlantıyı veya bir Wi-Fi ağını ayrı ayrı göndermesini isteyin"
+
+#: src/core/desktop.rs:113 src/core/desktop.rs:1337
+#: src/shell/corebridge.cpp:792
 msgid ""
 "The offer was refused for an unknown reason. Ask the sender to try again"
 msgstr ""
@@ -274,6 +281,50 @@ msgctxt "@action:inmenu"
 msgid "Quit"
 msgstr "Çık"
 
+#: src/core/wifi_credentials.rs:89
+msgid ""
+"These Wi-Fi details are no longer available. Ask the sender to send them "
+"again"
+msgstr "Bu Wi-Fi bilgileri artık kullanılamıyor. Göndericiden bunları yeniden göndermesini isteyin"
+
+#: src/core/wifi_credentials.rs:94
+msgid ""
+"These Wi-Fi details arrived without the password. Ask the sender to send "
+"them again"
+msgstr "Bu Wi-Fi bilgileri parola olmadan geldi. Göndericiden bunları yeniden göndermesini isteyin"
+
+#: src/core/wifi_credentials.rs:99
+msgid ""
+"The security type of this network is not supported. Connect to it in the "
+"network settings instead"
+msgstr "Bu ağın güvenlik türü desteklenmiyor. Bu ağa bunun yerine ağ ayarlarından bağlanın"
+
+#: src/core/wifi_credentials.rs:126
+msgid "Wait for the current transfer to finish before joining a network"
+msgstr "Bir ağa bağlanmadan önce devam eden aktarımın bitmesini bekleyin"
+
+#: src/core/wifi_credentials.rs:129
+msgid ""
+"Another Wi-Fi connection is being set up. Wait for it to finish, then try "
+"again"
+msgstr "Başka bir Wi-Fi bağlantısı kuruluyor. Bitmesini bekleyin, ardından yeniden deneyin"
+
+#: src/core/wifi_credentials.rs:134
+msgid "No Wi-Fi adapter was found. Plug in a Wi-Fi adapter and try again"
+msgstr "Wi-Fi adaptörü bulunamadı. Bir Wi-Fi adaptörü takıp yeniden deneyin"
+
+#: src/core/wifi_credentials.rs:137
+msgid ""
+"KuickShare does not accept the name or password of this network. Connect to "
+"it in the network settings instead"
+msgstr "KuickShare bu ağın adını veya parolasını kabul etmiyor. Bu ağa bunun yerine ağ ayarlarından bağlanın"
+
+#: src/core/wifi_credentials.rs:141
+msgid ""
+"The connection failed. Check that the network is in range and Wi-Fi is on, "
+"then try again"
+msgstr "Bağlantı kurulamadı. Ağın menzilde olduğunu ve Wi-Fi’ın açık olduğunu denetleyip yeniden deneyin"
+
 #: src/shell/corebridge.cpp:92
 msgid "The sharing service is not responding. Restart KuickShare and try again"
 msgstr ""
@@ -290,53 +341,53 @@ msgid ""
 "Something went wrong. Try again, and look in the log if it keeps happening"
 msgstr "Bir şeyler ters gitti. Yeniden deneyin; sorun sürerse günlüğe bakın"
 
-#: src/shell/corebridge.cpp:740
+#: src/shell/corebridge.cpp:747
 msgid "This transfer is no longer waiting for an answer"
 msgstr "Bu paylaşım artık yanıt beklemiyor"
 
-#: src/shell/corebridge.cpp:747
+#: src/shell/corebridge.cpp:754
 msgid "This device cannot be trusted: its network address is not known"
 msgstr "Bu cihaza güvenilemiyor: ağ adresi bilinmiyor"
 
-#: src/shell/corebridge.cpp:749
+#: src/shell/corebridge.cpp:756
 msgid "This device cannot be trusted: it sent no name"
 msgstr "Bu cihaza güvenilemiyor: hiç isim göndermedi"
 
-#: src/shell/corebridge.cpp:751
+#: src/shell/corebridge.cpp:758
 msgid ""
 "This device cannot be trusted: its network address now belongs to another "
 "device"
 msgstr "Bu cihaza güvenilemiyor: ağ adresi artık başka bir cihaza ait"
 
-#: src/shell/corebridge.cpp:816
+#: src/shell/corebridge.cpp:827
 msgid "Bluetooth (BlueZ)"
 msgstr "Bluetooth (BlueZ)"
 
-#: src/shell/corebridge.cpp:819
+#: src/shell/corebridge.cpp:830
 msgid "NetworkManager"
 msgstr "NetworkManager"
 
-#: src/shell/corebridge.cpp:822
+#: src/shell/corebridge.cpp:833
 msgid "Wi-Fi adapter"
 msgstr "Wi-Fi adaptörü"
 
-#: src/shell/corebridge.cpp:825
+#: src/shell/corebridge.cpp:836
 msgid "Hotspot addresses (dnsmasq)"
 msgstr "Hotspot adresleri (dnsmasq)"
 
-#: src/shell/corebridge.cpp:828
+#: src/shell/corebridge.cpp:839
 msgid "Firewall (firewalld)"
 msgstr "Güvenlik duvarı (firewalld)"
 
-#: src/shell/corebridge.cpp:831
+#: src/shell/corebridge.cpp:842
 msgid "Flatpak permissions"
 msgstr "Flatpak izinleri"
 
-#: src/shell/corebridge.cpp:846
+#: src/shell/corebridge.cpp:857
 msgid "The check took too long"
 msgstr "Kontrol çok uzun sürdü"
 
-#: src/shell/corebridge.cpp:846
+#: src/shell/corebridge.cpp:857
 msgid ""
 "Refresh to check again; if it keeps happening, the service it asks may be "
 "busy or stuck"
@@ -344,71 +395,71 @@ msgstr ""
 "Yeniden kontrol etmek için yenileyin; bu durum sürerse, sorgulanan servis "
 "meşgul ya da takılmış olabilir"
 
-#: src/shell/corebridge.cpp:849
+#: src/shell/corebridge.cpp:860
 msgid "The system message bus could not be reached"
 msgstr "Sistem mesaj veriyoluna ulaşılamadı"
 
-#: src/shell/corebridge.cpp:849
+#: src/shell/corebridge.cpp:860
 msgid "The check needs the system D-Bus; refresh to try again"
 msgstr "Kontrol sistem D-Bus’ını gerektiriyor; yeniden denemek için yenileyin"
 
-#: src/shell/corebridge.cpp:852
+#: src/shell/corebridge.cpp:863
 msgid "The service gave an answer that could not be understood"
 msgstr "Servis anlaşılamayan bir yanıt verdi"
 
-#: src/shell/corebridge.cpp:852
+#: src/shell/corebridge.cpp:863
 msgid "Refresh to try again; if it persists, update the service"
 msgstr "Yeniden denemek için yenileyin; sorun sürerse servisi güncelleyin"
 
-#: src/shell/corebridge.cpp:855
+#: src/shell/corebridge.cpp:866
 msgid "The check failed"
 msgstr "Kontrol başarısız oldu"
 
-#: src/shell/corebridge.cpp:855
+#: src/shell/corebridge.cpp:866
 msgid "Refresh to try again"
 msgstr "Yeniden denemek için yenileyin"
 
-#: src/shell/corebridge.cpp:858
+#: src/shell/corebridge.cpp:869
 msgid "Not checked, because something it depends on is not ready"
 msgstr "Bağlı olduğu bir şey hazır olmadığı için kontrol edilmedi"
 
-#: src/shell/corebridge.cpp:858
+#: src/shell/corebridge.cpp:869
 msgid "Fix the items that are blocked or unknown first"
 msgstr "Önce engellenen veya bilinmeyen öğeleri düzeltin"
 
-#: src/shell/corebridge.cpp:863
+#: src/shell/corebridge.cpp:874
 msgid "The Bluetooth service is not running"
 msgstr "Bluetooth servisi çalışmıyor"
 
-#: src/shell/corebridge.cpp:863
+#: src/shell/corebridge.cpp:874
 msgid ""
 "Start the Bluetooth service; if BlueZ is not installed, install it first"
 msgstr "Bluetooth servisini başlatın; BlueZ kurulu değilse önce onu kurun"
 
-#: src/shell/corebridge.cpp:866
+#: src/shell/corebridge.cpp:877
 msgid "The Bluetooth service is installed but not running"
 msgstr "Bluetooth servisi kurulu ama çalışmıyor"
 
-#: src/shell/corebridge.cpp:866 src/shell/corebridge.cpp:919
+#: src/shell/corebridge.cpp:877 src/shell/corebridge.cpp:930
 msgid "It starts when something needs it; to start it now, use the command"
 msgstr ""
 "Gerektiğinde kendiliğinden başlar; şimdi başlatmak için komutu kullanın"
 
-#: src/shell/corebridge.cpp:869
+#: src/shell/corebridge.cpp:880
 msgid "The sandbox hides the Bluetooth service"
 msgstr "Sandbox Bluetooth servisini gizliyor"
 
-#: src/shell/corebridge.cpp:869
+#: src/shell/corebridge.cpp:880
 msgid "Allow the sandbox to talk to BlueZ, then restart KuickShare"
 msgstr ""
 "Sandbox’un BlueZ ile iletişim kurmasına izin verin, sonra KuickShare’i "
 "yeniden başlatın"
 
-#: src/shell/corebridge.cpp:873
+#: src/shell/corebridge.cpp:884
 msgid "No Bluetooth adapter was found"
 msgstr "Bluetooth adaptörü bulunamadı"
 
-#: src/shell/corebridge.cpp:873
+#: src/shell/corebridge.cpp:884
 msgid ""
 "Plug in or enable a Bluetooth adapter; if one is installed, check that its "
 "driver is loaded"
@@ -416,11 +467,11 @@ msgstr ""
 "Bir Bluetooth adaptörü takın veya etkinleştirin; zaten takılıysa sürücüsünün "
 "yüklendiğini kontrol edin"
 
-#: src/shell/corebridge.cpp:877
+#: src/shell/corebridge.cpp:888
 msgid "The Bluetooth adapter is turned off"
 msgstr "Bluetooth adaptörü kapalı"
 
-#: src/shell/corebridge.cpp:877
+#: src/shell/corebridge.cpp:888
 msgid ""
 "KuickShare turns it on when it needs it; you can also turn Bluetooth on in "
 "the system settings"
@@ -428,35 +479,35 @@ msgstr ""
 "KuickShare gerektiğinde onu açar; Bluetooth’u sistem ayarlarından da "
 "açabilirsiniz"
 
-#: src/shell/corebridge.cpp:880
+#: src/shell/corebridge.cpp:891
 msgid "Blocked by a radio switch"
 msgstr "Bir radyo anahtarı tarafından engellendi"
 
-#: src/shell/corebridge.cpp:880
+#: src/shell/corebridge.cpp:891
 msgid "Turn Bluetooth on in the system settings"
 msgstr "Bluetooth’u sistem ayarlarından açın"
 
-#: src/shell/corebridge.cpp:884
+#: src/shell/corebridge.cpp:895
 msgid "The Bluetooth adapter does not support Bluetooth Low Energy"
 msgstr "Bluetooth adaptörü Bluetooth Low Energy desteklemiyor"
 
-#: src/shell/corebridge.cpp:884
+#: src/shell/corebridge.cpp:895
 msgid "Use an adapter that supports Bluetooth 4.0 or newer"
 msgstr "Bluetooth 4.0 veya daha yenisini destekleyen bir adaptör kullanın"
 
-#: src/shell/corebridge.cpp:887
+#: src/shell/corebridge.cpp:898
 msgid "BlueZ does not report what the adapter can do"
 msgstr "BlueZ, adaptörün neler yapabildiğini bildirmiyor"
 
-#: src/shell/corebridge.cpp:887 src/shell/corebridge.cpp:901
+#: src/shell/corebridge.cpp:898 src/shell/corebridge.cpp:912
 msgid "This may still work; a newer BlueZ reports it"
 msgstr "Yine de çalışabilir; daha yeni bir BlueZ bunu bildirir"
 
-#: src/shell/corebridge.cpp:891
+#: src/shell/corebridge.cpp:902
 msgid "The Bluetooth adapter cannot advertise"
 msgstr "Bluetooth adaptörü duyuru yapamıyor"
 
-#: src/shell/corebridge.cpp:891
+#: src/shell/corebridge.cpp:902
 msgid ""
 "Receiving by Bluetooth needs an adapter that can advertise; sending is not "
 "affected"
@@ -464,39 +515,39 @@ msgstr ""
 "Bluetooth ile almak duyuru yapabilen bir adaptör gerektirir; göndermeye "
 "etkisi yoktur"
 
-#: src/shell/corebridge.cpp:894
+#: src/shell/corebridge.cpp:905
 msgid "The adapter has no free advertising slot now"
 msgstr "Adaptörde şu an boş duyuru yuvası yok"
 
-#: src/shell/corebridge.cpp:894
+#: src/shell/corebridge.cpp:905
 msgid "Another program uses them; close it and refresh"
 msgstr "Başka bir program bunları kullanıyor; onu kapatıp yenileyin"
 
-#: src/shell/corebridge.cpp:898
+#: src/shell/corebridge.cpp:909
 msgid "The Bluetooth adapter cannot scan for devices"
 msgstr "Bluetooth adaptörü cihazları tarayamıyor"
 
-#: src/shell/corebridge.cpp:898
+#: src/shell/corebridge.cpp:909
 msgid "Sending needs an adapter that can scan; use another one"
 msgstr "Göndermek, tarayabilen bir adaptör gerektirir; başka birini kullanın"
 
-#: src/shell/corebridge.cpp:901
+#: src/shell/corebridge.cpp:912
 msgid "BlueZ does not report how the adapter can scan"
 msgstr "BlueZ, adaptörün nasıl tarama yapabildiğini bildirmiyor"
 
-#: src/shell/corebridge.cpp:905
+#: src/shell/corebridge.cpp:916
 msgid "BlueZ offers no GATT services"
 msgstr "BlueZ GATT servisi sunmuyor"
 
-#: src/shell/corebridge.cpp:905
+#: src/shell/corebridge.cpp:916
 msgid "Update BlueZ to a version with GATT support"
 msgstr "BlueZ’u GATT desteği olan bir sürüme güncelleyin"
 
-#: src/shell/corebridge.cpp:909
+#: src/shell/corebridge.cpp:920
 msgid "The sandbox does not allow Bluetooth sockets"
 msgstr "Sandbox Bluetooth soketlerine izin vermiyor"
 
-#: src/shell/corebridge.cpp:909
+#: src/shell/corebridge.cpp:920
 msgid ""
 "Transfers still work over a slower path; allow Bluetooth for the Flatpak to "
 "use the faster one"
@@ -504,19 +555,19 @@ msgstr ""
 "Paylaşımlar hâlâ daha yavaş bir yoldan çalışır; daha hızlı olanı kullanmak "
 "için Flatpak’ın Bluetooth’a erişmesine izin verin"
 
-#: src/shell/corebridge.cpp:912
+#: src/shell/corebridge.cpp:923
 msgid "The kernel does not report Bluetooth socket support"
 msgstr "Çekirdek Bluetooth soket desteğini bildirmiyor"
 
-#: src/shell/corebridge.cpp:912
+#: src/shell/corebridge.cpp:923
 msgid "Transfers still work over a slower path if it is missing"
 msgstr "Eksikse paylaşımlar yine de daha yavaş bir yoldan çalışır"
 
-#: src/shell/corebridge.cpp:916
+#: src/shell/corebridge.cpp:927
 msgid "NetworkManager is not running"
 msgstr "NetworkManager çalışmıyor"
 
-#: src/shell/corebridge.cpp:916
+#: src/shell/corebridge.cpp:927
 msgid ""
 "Wi-Fi Direct needs NetworkManager; start it, or install it if this system "
 "uses another network tool"
@@ -524,57 +575,57 @@ msgstr ""
 "Wi-Fi Direct, NetworkManager gerektirir; onu başlatın ya da bu sistem başka "
 "bir ağ aracı kullanıyorsa kurun"
 
-#: src/shell/corebridge.cpp:919
+#: src/shell/corebridge.cpp:930
 msgid "NetworkManager is installed but not running"
 msgstr "NetworkManager kurulu ama çalışmıyor"
 
-#: src/shell/corebridge.cpp:922
+#: src/shell/corebridge.cpp:933
 msgid "The sandbox hides NetworkManager"
 msgstr "Sandbox NetworkManager’ı gizliyor"
 
-#: src/shell/corebridge.cpp:922
+#: src/shell/corebridge.cpp:933
 msgid "Allow the sandbox to talk to NetworkManager, then restart KuickShare"
 msgstr ""
 "Sandbox’un NetworkManager ile iletişim kurmasına izin verin, sonra "
 "KuickShare’i yeniden başlatın"
 
-#: src/shell/corebridge.cpp:926
+#: src/shell/corebridge.cpp:937
 msgid "Networking is turned off in NetworkManager"
 msgstr "NetworkManager’da ağ kapalı"
 
-#: src/shell/corebridge.cpp:926
+#: src/shell/corebridge.cpp:937
 msgid "Turn networking on in the network settings"
 msgstr "Ağı ağ ayarlarından açın"
 
-#: src/shell/corebridge.cpp:930
+#: src/shell/corebridge.cpp:941
 msgid "Wi-Fi is turned off"
 msgstr "Wi-Fi kapalı"
 
-#: src/shell/corebridge.cpp:930
+#: src/shell/corebridge.cpp:941
 msgid "Turn Wi-Fi on in the system settings"
 msgstr "Wi-Fi’yi sistem ayarlarından açın"
 
-#: src/shell/corebridge.cpp:934
+#: src/shell/corebridge.cpp:945
 msgid "A hardware switch has turned the Wi-Fi radio off"
 msgstr "Bir donanım anahtarı Wi-Fi radyosunu kapattı"
 
-#: src/shell/corebridge.cpp:934
+#: src/shell/corebridge.cpp:945
 msgid "Use the Wi-Fi switch or key of this system"
 msgstr "Bu sistemdeki Wi-Fi anahtarını veya tuşunu kullanın"
 
-#: src/shell/corebridge.cpp:938
+#: src/shell/corebridge.cpp:949
 msgid "There are several Wi-Fi adapters; the first one is used"
 msgstr "Birden çok Wi-Fi adaptörü var; ilki kullanılıyor"
 
-#: src/shell/corebridge.cpp:938
+#: src/shell/corebridge.cpp:949
 msgid "If transfers fail, turn off the adapters you do not need"
 msgstr "Paylaşımlar başarısız olursa, ihtiyacınız olmayan adaptörleri kapatın"
 
-#: src/shell/corebridge.cpp:941
+#: src/shell/corebridge.cpp:952
 msgid "No Wi-Fi adapter was found"
 msgstr "Wi-Fi adaptörü bulunamadı"
 
-#: src/shell/corebridge.cpp:941
+#: src/shell/corebridge.cpp:952
 msgid ""
 "Plug in a Wi-Fi adapter, or check that the driver of the built-in one is "
 "loaded"
@@ -582,11 +633,11 @@ msgstr ""
 "Bir Wi-Fi adaptörü takın ya da yerleşik olanın sürücüsünün yüklendiğini "
 "kontrol edin"
 
-#: src/shell/corebridge.cpp:945
+#: src/shell/corebridge.cpp:956
 msgid "NetworkManager does not manage the Wi-Fi adapter"
 msgstr "NetworkManager Wi-Fi adaptörünü yönetmiyor"
 
-#: src/shell/corebridge.cpp:945
+#: src/shell/corebridge.cpp:956
 msgid ""
 "Let NetworkManager manage it: another network tool or an unmanaged-devices "
 "setting may be holding it"
@@ -594,11 +645,11 @@ msgstr ""
 "NetworkManager’ın onu yönetmesine izin verin: başka bir ağ aracı ya da "
 "yönetilmeyen cihazlar ayarı onu tutuyor olabilir"
 
-#: src/shell/corebridge.cpp:949
+#: src/shell/corebridge.cpp:960
 msgid "The Wi-Fi adapter needs firmware that is not installed"
 msgstr "Wi-Fi adaptörü, kurulu olmayan bir donanım yazılımına ihtiyaç duyuyor"
 
-#: src/shell/corebridge.cpp:949
+#: src/shell/corebridge.cpp:960
 msgid ""
 "Install the firmware package for the adapter (often linux-firmware), then "
 "restart this system"
@@ -606,11 +657,11 @@ msgstr ""
 "Adaptör için donanım yazılımı paketini (çoğunlukla linux-firmware) kurun, "
 "sonra bu sistemi yeniden başlatın"
 
-#: src/shell/corebridge.cpp:953
+#: src/shell/corebridge.cpp:964
 msgid "The NetworkManager plugin for the Wi-Fi adapter is missing"
 msgstr "Wi-Fi adaptörü için NetworkManager eklentisi eksik"
 
-#: src/shell/corebridge.cpp:953
+#: src/shell/corebridge.cpp:964
 msgid ""
 "Install the NetworkManager Wi-Fi plugin package of your distribution, then "
 "restart NetworkManager"
@@ -618,19 +669,19 @@ msgstr ""
 "Dağıtımınızın NetworkManager Wi-Fi eklenti paketini kurun, sonra "
 "NetworkManager’ı yeniden başlatın"
 
-#: src/shell/corebridge.cpp:956
+#: src/shell/corebridge.cpp:967
 msgid "NetworkManager reports the Wi-Fi adapter as unavailable"
 msgstr "NetworkManager, Wi-Fi adaptörünü kullanılamaz olarak bildiriyor"
 
-#: src/shell/corebridge.cpp:956
+#: src/shell/corebridge.cpp:967
 msgid "Check that its driver loaded and its radio is on"
 msgstr "Sürücüsünün yüklendiğini ve radyosunun açık olduğunu kontrol edin"
 
-#: src/shell/corebridge.cpp:960
+#: src/shell/corebridge.cpp:971
 msgid "NetworkManager asks for authentication to control the network"
 msgstr "NetworkManager, ağı denetlemek için kimlik doğrulaması istiyor"
 
-#: src/shell/corebridge.cpp:960
+#: src/shell/corebridge.cpp:971
 msgid ""
 "The hotspot may prompt for a password or be refused; allow network control "
 "for your user in the PolicyKit settings"
@@ -638,11 +689,11 @@ msgstr ""
 "Hotspot parola isteyebilir ya da reddedilebilir; PolicyKit ayarlarında "
 "kullanıcınız için ağ denetimine izin verin"
 
-#: src/shell/corebridge.cpp:963
+#: src/shell/corebridge.cpp:974
 msgid "NetworkManager does not allow this user to control the network"
 msgstr "NetworkManager bu kullanıcının ağı denetlemesine izin vermiyor"
 
-#: src/shell/corebridge.cpp:963
+#: src/shell/corebridge.cpp:974
 msgid ""
 "Ask the administrator to allow network control and changes to system "
 "connections for your user"
@@ -650,15 +701,15 @@ msgstr ""
 "Yöneticiye, kullanıcınız için ağ denetimine ve sistem bağlantılarında "
 "değişikliğe izin vermesini isteyin"
 
-#: src/shell/corebridge.cpp:967
+#: src/shell/corebridge.cpp:978
 msgid "Joining Wi-Fi cannot work: something it needs is blocked"
 msgstr "Wi-Fi ağına katılma çalışamaz: ihtiyaç duyduğu bir şey engellenmiş"
 
-#: src/shell/corebridge.cpp:967
+#: src/shell/corebridge.cpp:978
 msgid "Fix the blocked items of NetworkManager and the Wi-Fi adapter"
 msgstr "Engellenen NetworkManager ve Wi-Fi adaptörü öğelerini düzeltin"
 
-#: src/shell/corebridge.cpp:970
+#: src/shell/corebridge.cpp:981
 msgid ""
 "It is not known whether joining Wi-Fi works: something it needs could not be "
 "checked"
@@ -666,23 +717,23 @@ msgstr ""
 "Wi-Fi ağına katılmanın çalışıp çalışmadığı bilinmiyor: ihtiyaç duyduğu bir "
 "şey kontrol edilemedi"
 
-#: src/shell/corebridge.cpp:970
+#: src/shell/corebridge.cpp:981
 msgid "Refresh when the items above are sorted out"
 msgstr "Yukarıdaki öğeler düzeltildiğinde yenileyin"
 
-#: src/shell/corebridge.cpp:973 src/shell/corebridge.cpp:995
+#: src/shell/corebridge.cpp:984 src/shell/corebridge.cpp:1006
 msgid "The sandbox has no network access"
 msgstr "Sandbox’un ağ erişimi yok"
 
-#: src/shell/corebridge.cpp:973 src/shell/corebridge.cpp:995
+#: src/shell/corebridge.cpp:984 src/shell/corebridge.cpp:1006
 msgid "Allow the network for the Flatpak"
 msgstr "Flatpak için ağa erişime izin verin"
 
-#: src/shell/corebridge.cpp:977
+#: src/shell/corebridge.cpp:988
 msgid "The Wi-Fi adapter cannot create a hotspot"
 msgstr "Wi-Fi adaptörü bir hotspot oluşturamıyor"
 
-#: src/shell/corebridge.cpp:977
+#: src/shell/corebridge.cpp:988
 msgid ""
 "Receiving by Wi-Fi needs an adapter with access point mode; Bluetooth still "
 "works"
@@ -690,36 +741,36 @@ msgstr ""
 "Wi-Fi ile almak erişim noktası modunu destekleyen bir adaptör gerektirir; "
 "Bluetooth yine de çalışır"
 
-#: src/shell/corebridge.cpp:980
+#: src/shell/corebridge.cpp:991
 msgid "The Wi-Fi adapter cannot protect a hotspot with WPA2"
 msgstr "Wi-Fi adaptörü hotspot’u WPA2 ile koruyamıyor"
 
-#: src/shell/corebridge.cpp:980
+#: src/shell/corebridge.cpp:991
 msgid "Receiving by Wi-Fi needs WPA2 on the adapter; Bluetooth still works"
 msgstr "Wi-Fi ile almak adaptörde WPA2 gerektirir; Bluetooth yine de çalışır"
 
-#: src/shell/corebridge.cpp:983
+#: src/shell/corebridge.cpp:994
 msgid "The Wi-Fi adapter reports no 2.4 GHz or 5 GHz band for a hotspot"
 msgstr "Wi-Fi adaptörü hotspot için 2,4 GHz veya 5 GHz bandı bildirmiyor"
 
-#: src/shell/corebridge.cpp:983
+#: src/shell/corebridge.cpp:994
 msgid "Receiving by Wi-Fi needs one of them; Bluetooth still works"
 msgstr "Wi-Fi ile almak bunlardan birini gerektirir; Bluetooth yine de çalışır"
 
-#: src/shell/corebridge.cpp:986
+#: src/shell/corebridge.cpp:997
 msgid "The Wi-Fi driver does not report what the adapter can do"
 msgstr "Wi-Fi sürücüsü, adaptörün neler yapabildiğini bildirmiyor"
 
-#: src/shell/corebridge.cpp:986
+#: src/shell/corebridge.cpp:997
 msgid "The hotspot may still work; it could not be checked"
 msgstr "Hotspot yine de çalışabilir; kontrol edilemedi"
 
-#: src/shell/corebridge.cpp:989
+#: src/shell/corebridge.cpp:1000
 msgid "NetworkManager asks for authentication to share a connection"
 msgstr ""
 "NetworkManager, bir bağlantıyı paylaşmak için kimlik doğrulaması istiyor"
 
-#: src/shell/corebridge.cpp:989
+#: src/shell/corebridge.cpp:1000
 msgid ""
 "The hotspot may prompt for a password or be refused; allow it in the "
 "PolicyKit settings"
@@ -727,28 +778,28 @@ msgstr ""
 "Hotspot parola isteyebilir ya da reddedilebilir; PolicyKit ayarlarında buna "
 "izin verin"
 
-#: src/shell/corebridge.cpp:992
+#: src/shell/corebridge.cpp:1003
 msgid "This user may not share a connection"
 msgstr "Bu kullanıcı bir bağlantıyı paylaşamaz"
 
-#: src/shell/corebridge.cpp:992
+#: src/shell/corebridge.cpp:1003
 msgid "Ask the administrator to allow sharing connections in NetworkManager"
 msgstr ""
 "Yöneticiye NetworkManager’da bağlantı paylaşımına izin vermesini isteyin"
 
-#: src/shell/corebridge.cpp:999
+#: src/shell/corebridge.cpp:1010
 msgid "dnsmasq is installed"
 msgstr "dnsmasq kurulu"
 
-#: src/shell/corebridge.cpp:1002
+#: src/shell/corebridge.cpp:1013
 msgid "The hotspot already handed out addresses in this session"
 msgstr "Hotspot bu oturumda zaten adres dağıttı"
 
-#: src/shell/corebridge.cpp:1005
+#: src/shell/corebridge.cpp:1016
 msgid "dnsmasq was not found"
 msgstr "dnsmasq bulunamadı"
 
-#: src/shell/corebridge.cpp:1005
+#: src/shell/corebridge.cpp:1016
 msgid ""
 "The hotspot hands out addresses with dnsmasq; install the dnsmasq or dnsmasq-"
 "base package"
@@ -756,27 +807,27 @@ msgstr ""
 "Hotspot adreslerini dnsmasq ile dağıtır; dnsmasq veya dnsmasq-base paketini "
 "kurun"
 
-#: src/shell/corebridge.cpp:1008
+#: src/shell/corebridge.cpp:1019
 msgid "Checked when the first hotspot starts"
 msgstr "İlk hotspot başladığında kontrol edilir"
 
-#: src/shell/corebridge.cpp:1008
+#: src/shell/corebridge.cpp:1019
 msgid "The sandbox cannot look for dnsmasq on this system"
 msgstr "Sandbox bu sistemde dnsmasq’ı arayamıyor"
 
-#: src/shell/corebridge.cpp:1011
+#: src/shell/corebridge.cpp:1022
 msgid "The hotspot could not start its address service"
 msgstr "Hotspot adres servisini başlatamadı"
 
-#: src/shell/corebridge.cpp:1011
+#: src/shell/corebridge.cpp:1022
 msgid "Install the dnsmasq or dnsmasq-base package"
 msgstr "dnsmasq veya dnsmasq-base paketini kurun"
 
-#: src/shell/corebridge.cpp:1015
+#: src/shell/corebridge.cpp:1026
 msgid "The firewall service (firewalld) is not running"
 msgstr "Güvenlik duvarı servisi (firewalld) çalışmıyor"
 
-#: src/shell/corebridge.cpp:1015
+#: src/shell/corebridge.cpp:1026
 msgid ""
 "KuickShare cannot open the hotspot port by itself; it asks you before the "
 "hotspot uses an open zone"
@@ -784,142 +835,142 @@ msgstr ""
 "KuickShare hotspot bağlantı noktasını kendi başına açamaz; hotspot açık bir "
 "bölge kullanmadan önce size sorar"
 
-#: src/shell/corebridge.cpp:1018
+#: src/shell/corebridge.cpp:1029
 msgid "The sandbox hides the firewall service"
 msgstr "Sandbox güvenlik duvarı servisini gizliyor"
 
-#: src/shell/corebridge.cpp:1018
+#: src/shell/corebridge.cpp:1029
 msgid "Allow the sandbox to talk to firewalld, then restart KuickShare"
 msgstr ""
 "Sandbox’un firewalld ile iletişim kurmasına izin verin, sonra KuickShare’i "
 "yeniden başlatın"
 
-#: src/shell/corebridge.cpp:1021
+#: src/shell/corebridge.cpp:1032
 msgid "The firewall has no zone for the hotspot (nm-shared)"
 msgstr "Güvenlik duvarında hotspot için bir bölge yok (nm-shared)"
 
-#: src/shell/corebridge.cpp:1021
+#: src/shell/corebridge.cpp:1032
 msgid "The hotspot may be blocked or open; add the zone or check its rules"
 msgstr ""
 "Hotspot engellenmiş ya da açık olabilir; bölgeyi ekleyin veya kurallarını "
 "kontrol edin"
 
-#: src/shell/corebridge.cpp:1024
+#: src/shell/corebridge.cpp:1035
 msgid "Changing the firewall asks for authentication"
 msgstr "Güvenlik duvarını değiştirmek kimlik doğrulaması istiyor"
 
-#: src/shell/corebridge.cpp:1024
+#: src/shell/corebridge.cpp:1035
 msgid "Opening the hotspot port may prompt for a password or be refused"
 msgstr ""
 "Hotspot bağlantı noktasını açmak parola isteyebilir ya da reddedilebilir"
 
-#: src/shell/corebridge.cpp:1027
+#: src/shell/corebridge.cpp:1038
 msgid "This user may not change the firewall"
 msgstr "Bu kullanıcı güvenlik duvarını değiştiremez"
 
-#: src/shell/corebridge.cpp:1027
+#: src/shell/corebridge.cpp:1038
 msgid "The hotspot port cannot be opened; ask the administrator to allow it"
 msgstr ""
 "Hotspot bağlantı noktası açılamıyor; yöneticiye buna izin vermesini isteyin"
 
-#: src/shell/corebridge.cpp:1030
+#: src/shell/corebridge.cpp:1041
 msgid "It cannot be checked whether this user may change the firewall"
 msgstr ""
 "Bu kullanıcının güvenlik duvarını değiştirip değiştiremeyeceği kontrol "
 "edilemiyor"
 
-#: src/shell/corebridge.cpp:1030
+#: src/shell/corebridge.cpp:1041
 msgid "polkit could not be asked without a prompt; the hotspot is tried anyway"
 msgstr ""
 "polkit, kimlik doğrulaması istemeden sorulamadı; hotspot yine de denenir"
 
-#: src/shell/corebridge.cpp:1033
+#: src/shell/corebridge.cpp:1044
 msgid "The firewall refused the hotspot in this session"
 msgstr "Güvenlik duvarı bu oturumda hotspot’u reddetti"
 
-#: src/shell/corebridge.cpp:1033
+#: src/shell/corebridge.cpp:1044
 msgid ""
 "Allow the hotspot in the firewall, or let it use an open zone when asked"
 msgstr ""
 "Hotspot’a güvenlik duvarında izin verin ya da sorulduğunda açık bir bölge "
 "kullanmasına izin verin"
 
-#: src/shell/corebridge.cpp:1036
+#: src/shell/corebridge.cpp:1047
 msgid "You allowed the hotspot to use an open firewall zone in this session"
 msgstr ""
 "Bu oturumda hotspot’un açık bir güvenlik duvarı bölgesi kullanmasına izin "
 "verdiniz"
 
-#: src/shell/corebridge.cpp:1036
+#: src/shell/corebridge.cpp:1047
 msgid "Turning the setting off takes this back"
 msgstr "Ayarı kapatmak bunu geri alır"
 
-#: src/shell/corebridge.cpp:1041
+#: src/shell/corebridge.cpp:1052
 msgid "The Flatpak lacks permissions it needs"
 msgstr "Flatpak’ın ihtiyaç duyduğu izinler eksik"
 
-#: src/shell/corebridge.cpp:1041
+#: src/shell/corebridge.cpp:1052
 msgid "Allow them, then restart KuickShare"
 msgstr "Bunlara izin verin, sonra KuickShare’i yeniden başlatın"
 
-#: src/shell/corebridge.cpp:1044
+#: src/shell/corebridge.cpp:1055
 msgid "The Flatpak can see the whole file system"
 msgstr "Flatpak tüm dosya sistemini görebiliyor"
 
-#: src/shell/corebridge.cpp:1044
+#: src/shell/corebridge.cpp:1055
 msgid "It does not need to; take that permission away"
 msgstr "Buna gerek yok; bu izni kaldırın"
 
-#: src/shell/corebridge.cpp:1048
+#: src/shell/corebridge.cpp:1059
 msgid "No more information is available"
 msgstr "Başka bilgi yok"
 
-#: src/shell/corebridge.cpp:1055
+#: src/shell/corebridge.cpp:1066
 msgctxt "@info:status requirement check"
 msgid "Ready"
 msgstr "Hazır"
 
-#: src/shell/corebridge.cpp:1057
+#: src/shell/corebridge.cpp:1068
 msgctxt "@info:status requirement check"
 msgid "Warning"
 msgstr "Uyarı"
 
-#: src/shell/corebridge.cpp:1059
+#: src/shell/corebridge.cpp:1070
 msgctxt "@info:status requirement check"
 msgid "Blocked"
 msgstr "Engellendi"
 
-#: src/shell/corebridge.cpp:1061
+#: src/shell/corebridge.cpp:1072
 msgctxt "@info:status requirement check"
 msgid "Checking"
 msgstr "Kontrol ediliyor"
 
-#: src/shell/corebridge.cpp:1065
+#: src/shell/corebridge.cpp:1076
 msgctxt "@info:status requirement check"
 msgid "Unknown"
 msgstr "Bilinmiyor"
 
-#: src/shell/corebridge.cpp:1089
+#: src/shell/corebridge.cpp:1100
 msgctxt "@info:status capability"
 msgid "Available"
 msgstr "Kullanılabilir"
 
-#: src/shell/corebridge.cpp:1091
+#: src/shell/corebridge.cpp:1102
 msgctxt "@info:status capability"
 msgid "Limited"
 msgstr "Sınırlı"
 
-#: src/shell/corebridge.cpp:1093
+#: src/shell/corebridge.cpp:1104
 msgctxt "@info:status capability"
 msgid "Unavailable"
 msgstr "Kullanılamıyor"
 
-#: src/shell/corebridge.cpp:1097
+#: src/shell/corebridge.cpp:1108
 msgctxt "@info:status capability"
 msgid "Unknown"
 msgstr "Bilinmiyor"
 
-#: src/shell/corebridge.cpp:1410
+#: src/shell/corebridge.cpp:1413
 msgid ""
 "Could not update Dolphin’s context menu. Check the permissions of your home "
 "folder and try again"
@@ -927,7 +978,7 @@ msgstr ""
 "Dolphin’in bağlam menüsü güncellenemedi. Ana klasörünüzün izinlerini kontrol "
 "edip yeniden deneyin"
 
-#: src/shell/corebridge.cpp:1434
+#: src/shell/corebridge.cpp:1437
 msgid ""
 "Could not update the application menu. Check the permissions of your home "
 "folder and try again"
@@ -935,7 +986,7 @@ msgstr ""
 "Uygulama menüsü güncellenemedi. Ana klasörünüzün izinlerini kontrol edip "
 "yeniden deneyin"
 
-#: src/shell/corebridge.cpp:1445
+#: src/shell/corebridge.cpp:1448
 msgid ""
 "Could not add KuickShare to the menus. Check the permissions of your home "
 "folder and try again"
@@ -943,11 +994,11 @@ msgstr ""
 "KuickShare menülere eklenemedi. Ana klasörünüzün izinlerini kontrol edip "
 "yeniden deneyin"
 
-#: src/shell/corebridge.cpp:1507 src/shell/corebridge.cpp:1514
+#: src/shell/corebridge.cpp:1510 src/shell/corebridge.cpp:1517
 msgid "The sharing service did not accept the request"
 msgstr "Paylaşım hizmeti isteği kabul etmedi"
 
-#: src/shell/corebridge.cpp:1627
+#: src/shell/corebridge.cpp:1630
 msgid ""
 "The Flatpak has no access to %1. Allow it with: flatpak override --user --"
 "filesystem=\"%1\" %2"
@@ -955,7 +1006,7 @@ msgstr ""
 "Flatpak ın %1 konumuna erişimi yok. Erişim vermek için: flatpak override --"
 "user --filesystem=\"%1\" %2"
 
-#: src/shell/corebridge.cpp:1692
+#: src/shell/corebridge.cpp:1695
 msgid ""
 "Could not update the autostart entry. Check the permissions of your home "
 "folder and try again"
@@ -963,15 +1014,15 @@ msgstr ""
 "Otomatik başlatma girdisi güncellenemedi. Ana klasörünüzün izinlerini "
 "kontrol edip yeniden deneyin"
 
-#: src/shell/corebridge.cpp:1808
+#: src/shell/corebridge.cpp:1811
 msgid "The folder %1 has more than %2 files"
 msgstr "%1 klasörü %2 dosyadan fazla içeriyor"
 
-#: src/shell/corebridge.cpp:1812
+#: src/shell/corebridge.cpp:1815
 msgid "The folder %1 has no files to send"
 msgstr "%1 klasöründe gönderilecek dosya yok"
 
-#: src/shell/corebridge.cpp:1847
+#: src/shell/corebridge.cpp:1850
 msgid "Only local files and folders can be shared"
 msgstr "Yalnızca yerel dosyalar ve klasörler paylaşılabilir"
 

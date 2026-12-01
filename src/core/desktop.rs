@@ -103,6 +103,9 @@ fn refusal_text(reason: &str) -> String {
         "bad_size" | "duplicate_id" => {
             crate::i18n::i18n!("The offer is malformed. Ask the sender to try again")
         }
+        "unsupported" => crate::i18n::i18n!(
+            "This kind of offer is not supported. Ask the sender to send files, a text, a link or a Wi-Fi network separately"
+        ),
         // The offer may be refused without a reason in this version, or the reason is a word
         // unknown to it.
         "" => String::default(),
@@ -1125,7 +1128,7 @@ fn auto_join_wanted(event: &TransferEvent, enabled: bool) -> bool {
 }
 
 /// What an automatic join ended with: the network name for the notice and, on failure, why.
-/// The reason comes from NetworkManager or the core and never contains the password.
+/// The reason is a text for the user (`JoinError::text`), never the cause NetworkManager gave.
 struct AutoJoined {
     ssid: String,
     error: Option<String>,
@@ -1143,40 +1146,16 @@ impl AutoJoined {
     }
 }
 
-/// Joins the network of a finished Wi-Fi transfer and forgets its password on success. `ssid` is
-/// the name the transfer showed, used until the store can name the network itself. A failure
-/// leaves the credentials in the store, so the transfer's Join network button still works.
+/// Joins the network of a finished Wi-Fi transfer (see `wifi_credentials::join_received`). `ssid`
+/// is the name the transfer showed, kept for the notice when the join fails.
 async fn auto_join(core: &Mutex<Core>, id: &str, ssid: String) -> AutoJoined {
-    let mut outcome = AutoJoined { ssid, error: None };
-    let (nm, store) = {
-        let core = core.lock().await;
-        match core.wifi_join_parts() {
-            Ok(parts) => parts,
-            Err(e) => {
-                outcome.error = Some(e.to_string());
-                return outcome;
-            }
-        }
-    };
-    let wifi = match store.lock().unwrap().get(id, Instant::now()) {
-        Ok(wifi) => wifi,
-        Err(e) => {
-            outcome.error = Some(e.to_string());
-            return outcome;
-        }
-    };
-    outcome.ssid.clone_from(&wifi.ssid);
-    let Some(security) = wifi.saved_security() else {
-        outcome.error = Some(wifi_credentials::Error::Unsupported.to_string());
-        return outcome;
-    };
-    let psk = wifi.psk().map(str::to_owned);
-    if let Err(e) = nm.join_saved(&outcome.ssid, security, psk.as_deref()).await {
-        outcome.error = Some(e.to_string());
-        return outcome;
+    match wifi_credentials::join_received(core, id).await {
+        Ok(ssid) => AutoJoined { ssid, error: None },
+        Err(e) => AutoJoined {
+            ssid,
+            error: Some(e.text()),
+        },
     }
-    store.lock().unwrap().remove(id);
-    outcome
 }
 
 // Do Not Disturb --------------------------------------------------------------------
@@ -1346,6 +1325,12 @@ mod tests {
             refusal_text("duplicate_id"),
             i18n!("The offer is malformed. Ask the sender to try again")
         );
+        assert_eq!(
+            refusal_text("unsupported"),
+            i18n!(
+                "This kind of offer is not supported. Ask the sender to send files, a text, a link or a Wi-Fi network separately"
+            )
+        );
         assert_eq!(refusal_text(""), "");
         assert_eq!(
             refusal_text("some_future_code"),
@@ -1361,6 +1346,20 @@ mod tests {
             appraise_final(&event, &Tracked::default(), false),
             Some(Notice::Refusal { device, .. }) if device == "Pixel"
         ));
+    }
+
+    /// An offer of more than one kind (files with a text, for one) ends as a `Rejected` with `unsupported`: the notice says why.
+    #[test]
+    fn unsupported_refusal_is_noticed() {
+        let mut event = TransferEvent::for_test("10.0.0.5:1", "inbound", "Rejected", "Pixel");
+        event.reason = "unsupported".to_owned();
+        assert_eq!(
+            appraise_final(&event, &Tracked::default(), false),
+            Some(Notice::Refusal {
+                device: "Pixel".to_owned(),
+                reason: refusal_text("unsupported"),
+            })
+        );
     }
 
     #[test]
@@ -1521,6 +1520,17 @@ mod tests {
         assert!(matches!(
             appraise_final(&web, &Tracked::default(), false),
             Some(Notice::Text { is_link: true, .. })
+        ));
+    }
+
+    /// A shared Wi-Fi network is told by its name, like a text: not as received files.
+    #[test]
+    fn a_finished_wifi_share_gets_no_files_notice() {
+        let mut wifi = received("10.0.0.5:1", "Home");
+        wifi.payload_kind = "WiFi".to_owned();
+        assert!(matches!(
+            appraise_final(&wifi, &Tracked::default(), false),
+            Some(Notice::Text { .. })
         ));
     }
 

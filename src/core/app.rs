@@ -1262,10 +1262,13 @@ impl Core {
 
     /// What `JoinNetwork` needs, taken under the core lock so the join itself (seconds) runs
     /// without it. Joining another network drops the connection a transfer may be using, so it
-    /// waits for the transfers to end; a running Wi-Fi upgrade is refused by the link itself.
-    pub fn wifi_join_parts(&self) -> Result<(Arc<NmLink>, wifi_credentials::Shared)> {
+    /// waits for the transfers to end; a busy Wi-Fi link (a transfer's temporary link, another
+    /// join) is refused by the link itself.
+    pub fn wifi_join_parts(
+        &self,
+    ) -> Result<(Arc<NmLink>, wifi_credentials::Shared), wifi_credentials::JoinError> {
         if !self.is_idle() {
-            bail!("Wait for the current transfer to finish before joining a network");
+            return Err(wifi_credentials::JoinError::Busy);
         }
         Ok((self.nm.clone(), self.wifi_creds.clone()))
     }
@@ -2958,6 +2961,30 @@ mod tests {
         assert!(core.ensure_idle().is_err());
         drop(kept);
         core.ensure_idle().unwrap();
+    }
+
+    /// A join waits for the transfers to end, and asks nothing of NetworkManager before it knows
+    /// the transfer is idle.
+    #[tokio::test]
+    async fn joining_a_network_is_refused_while_a_transfer_runs() {
+        let core = test_core();
+        seed_active(&core, "10.0.0.5:4000", "inbound", "ReceivingFiles", "phone");
+        let core = tokio::sync::Mutex::new(core);
+        assert_eq!(
+            wifi_credentials::join_received(&core, "10.0.0.5:4000").await,
+            Err(wifi_credentials::JoinError::Busy)
+        );
+    }
+
+    #[tokio::test]
+    async fn joining_the_network_of_an_unknown_transfer_fails_before_networkmanager() {
+        let core = tokio::sync::Mutex::new(test_core());
+        assert_eq!(
+            wifi_credentials::join_received(&core, "10.0.0.5:4000").await,
+            Err(wifi_credentials::JoinError::Credentials(
+                wifi_credentials::Error::Unknown
+            ))
+        );
     }
 
     #[tokio::test]
