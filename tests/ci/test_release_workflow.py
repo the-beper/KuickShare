@@ -20,6 +20,9 @@ SIGN_STEP = "Sign the Flatpak repository"
 SECRET = "FLATPAK_GPG_PRIVATE_KEY"
 GH_TOKEN_JOBS = ("ci-gate", "prepare-flatpak", "publish")
 WRITE_JOB = "publish"
+PUSH_ONLY = "github.event_name == 'push'"
+MANUAL_ONLY = "github.event_name == 'workflow_dispatch'"
+CONCURRENCY_GROUPS = {"release", "release-candidate", "release-build-only"}
 
 # The variable each job reads a pin from and the output it comes from: a pin read from the wrong job pins nothing.
 EXPECT_SOURCES = {
@@ -160,6 +163,11 @@ def step_name(step: str) -> str | None:
     return found.group(1) if found else None
 
 
+def step_if(step: str) -> str | None:
+    found = re.search(r"^        if: (.*)$", normalised(step), flags=re.M)
+    return found.group(1) if found else None
+
+
 def step_run(step: str) -> str:
     found = re.search(r"^        run: (.*(?:\n          .*|\n)*)", normalised(step), flags=re.M)
     return found.group(1) if found else ""
@@ -215,6 +223,18 @@ class ParserRefusals(unittest.TestCase):
         self.assertEqual(step_env(first_uses), {})
 
 
+def needs_closure(jobs: dict[str, str], name: str) -> set[str]:
+    """The jobs that job `name` needs, directly or through other jobs."""
+    found: set[str] = set()
+    todo = list(needs_of(jobs[name]))
+    while todo:
+        job = todo.pop()
+        if job not in found:
+            found.add(job)
+            todo.extend(needs_of(jobs[job]))
+    return found
+
+
 class ReleaseWorkflow(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -223,6 +243,81 @@ class ReleaseWorkflow(unittest.TestCase):
 
     def test_the_jobs_are_the_expected_ones(self) -> None:
         self.assertEqual(list(self.jobs), JOBS)
+
+    def test_the_triggers_are_a_tag_push_and_a_manual_run_without_inputs(self) -> None:
+        found = re.search(r"^on:\n((?:  .*\n|\n)+)", self.text, flags=re.M)
+        self.assertIsNotNone(found, "no `on:` block")
+        lines = [line for line in found.group(1).splitlines() if line.strip()]
+        self.assertEqual(lines, ["  push:", '    tags: ["v*"]', "  workflow_dispatch:"])
+        self.assertNotIn("inputs", found.group(1))
+
+    def test_the_concurrency_groups_are_the_three_and_nothing_is_cancelled(self) -> None:
+        self.assertEqual(len(re.findall(r"^\s*concurrency:", self.text, flags=re.M)), 1, "one concurrency block, at the top level")
+        found = re.search(r"^concurrency:\n  group: (.*)\n  cancel-in-progress: (.*)$", self.text, flags=re.M)
+        self.assertIsNotNone(found, "the top-level concurrency block is not `group:` then `cancel-in-progress:`")
+        group, cancel = found.groups()
+        self.assertEqual(cancel, "false")
+        self.assertEqual({name for name in re.findall(r"'([^']*)'", group) if name.startswith("release")}, CONCURRENCY_GROUPS)
+        # The exact expression: a tag push is `release` (or `release-candidate` for -rc.), every other event `release-build-only`.
+        self.assertEqual(
+            group,
+            "${{ github.event_name == 'push' && (contains(github.ref, '-rc.') && 'release-candidate' || 'release') || 'release-build-only' }}",
+        )
+
+    def test_the_tag_name_of_the_event_is_read_in_validate_only(self) -> None:
+        self.assertEqual(len(re.findall(r"github\.ref_name", self.text)), 1)
+        for name, job in self.jobs.items():
+            with self.subTest(job=name):
+                runs = " ".join(step_run(step) for step in steps_of(job))
+                self.assertNotRegex(runs, re.compile(r"github[._]ref", re.I), "the ref of the event read in a run: step")
+                tags = [step_env(step).get("RELEASE_TAG") for step in steps_of(job)]
+                for tag in tags:
+                    if tag is not None:
+                        self.assertEqual(tag, "${{ github.ref_name }}" if name == "validate" else "${{ needs.validate.outputs.tag }}")
+        self.assertEqual(
+            block(header_of(self.jobs["validate"]), "outputs", 4),
+            {
+                "version": "${{ steps.check.outputs.version || steps.current.outputs.version }}",
+                "tag": "${{ steps.check.outputs.tag || steps.current.outputs.tag }}",
+            },
+        )
+        for name in ("verify", "publish"):
+            with self.subTest(reads_the_tag=name):
+                tags = [step_env(step).get("RELEASE_TAG") for step in steps_of(self.jobs[name])]
+                self.assertIn("${{ needs.validate.outputs.tag }}", tags)
+
+    def test_validate_reads_the_tag_on_a_push_and_the_sources_on_a_manual_run(self) -> None:
+        by_if = {step_if(step): step for step in steps_of(self.jobs["validate"]) if step_if(step)}
+        self.assertEqual(set(by_if), {PUSH_ONLY, MANUAL_ONLY})
+        self.assertEqual(step_env(by_if[PUSH_ONLY]), {"RELEASE_TAG": "${{ github.ref_name }}"})
+        self.assertEqual(step_run(by_if[PUSH_ONLY]).strip(), "build/release/check-version.sh")
+        self.assertEqual(step_env(by_if[MANUAL_ONLY]), {})
+        self.assertEqual(step_run(by_if[MANUAL_ONLY]).strip(), "build/release/check-version.sh --current")
+
+    def test_the_ci_wait_runs_on_a_push_only(self) -> None:
+        waits = [step for step in steps_of(self.jobs["ci-gate"]) if "actions/workflows/ci.yml/runs" in step]
+        self.assertEqual(len(waits), 1)
+        self.assertEqual(step_if(waits[0]), PUSH_ONLY)
+
+    def test_the_signing_job_is_skipped_on_a_manual_run_and_so_is_everything_that_needs_it(self) -> None:
+        self.assertEqual(key_of(self.jobs[SIGN_JOB], "if"), PUSH_ONLY)
+        for name, job in self.jobs.items():
+            with self.subTest(job=name):
+                if name != SIGN_JOB:
+                    self.assertIsNone(key_of(job, "if"), "a job-level `if:` that could undo the skip of the signing job")
+                for step in steps_of(job):
+                    condition = step_if(step) or ""
+                    if name != SIGN_JOB or step_name(step) != "Remove the keyring and the work folder":
+                        self.assertNotRegex(condition, r"always|failure|cancelled", "a step that runs when a job it needs was skipped")
+        holders = {SIGN_JOB}
+        for name, job in self.jobs.items():
+            writes = "write" in permissions_of(job).values() or "id-token" in permissions_of(job)
+            if writes or key_of(job, "environment") is not None or SECRETS.search(job):
+                holders.add(name)
+        self.assertLessEqual(holders, {SIGN_JOB, WRITE_JOB})
+        for name in holders - {SIGN_JOB}:
+            with self.subTest(holder=name):
+                self.assertIn(SIGN_JOB, needs_closure(self.jobs, name), "a job with write access, an environment or a secret that a manual run can reach")
 
     def test_every_job_needs_jobs_that_exist(self) -> None:
         for name, job in self.jobs.items():

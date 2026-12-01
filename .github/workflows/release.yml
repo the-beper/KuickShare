@@ -4,7 +4,7 @@ name: Release
 # commit (github.sha). See CONTRIBUTING.md, Releases, for the order and for how to recover from a failed run.
 #
 #   validate        the tag names the version of the sources and the commit, which is on main
-#   ci-gate         the CI run for that commit, pushed to main, finished green
+#   ci-gate         the CI run for that commit, pushed to main, finished green (a tag push only)
 #   build-*         build and test the AppImage, the tarball and the Flatpak. No
 #                   secret, no write permission; the Flatpak commits are exported unsigned
 #   verify          the exact set of files, their hashes, the tarball's VERSION and the .zsync header against the AppImage
@@ -18,15 +18,23 @@ name: Release
 #                   only the public key, writes the site archive
 #   publish         the only job with write permission: draft release, assets, gh-pages, then publishes the release.
 #                   It rebuilds nothing and can be run again after a failure
+#
+# A manual run (Actions, Release, Run workflow, no input) builds, prepares and checks on the runners and never signs or
+# publishes: validate takes the version from the sources, and sign-flatpak, which finish-flatpak and publish need, runs on a
+# tag push only. A dispatched branch runs its own copy of this file, so the `if:` of sign-flatpak is no protection of the
+# key: that is the tag rule v* and the required reviewer of release-signing (CONTRIBUTING.md, Releases, Manual run).
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions: {}
 
-# One release at a time, and a running release is never cancelled (it may have written something already).
+# One run at a time per group, and a running one is never cancelled (it may have written something already). GitHub keeps
+# one pending run per group and a newer one replaces it, so a manual run and a candidate tag (vX.Y.Z-rc.N, refused by
+# validate for now) each have a group of their own: neither can replace a pending release run.
 concurrency:
-  group: release
+  group: ${{ github.event_name == 'push' && (contains(github.ref, '-rc.') && 'release-candidate' || 'release') || 'release-build-only' }}
   cancel-in-progress: false
 
 defaults:
@@ -50,7 +58,8 @@ jobs:
     permissions:
       contents: read
     outputs:
-      version: ${{ steps.check.outputs.version }}
+      version: ${{ steps.check.outputs.version || steps.current.outputs.version }}
+      tag: ${{ steps.check.outputs.tag || steps.current.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,11 +68,19 @@ jobs:
           fetch-tags: true
           persist-credentials: false
 
+      # The only place that reads the tag name of the event: the jobs after this one take it from the output tag.
       - name: Check the tag, the version and the commit
+        if: github.event_name == 'push'
         id: check
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: build/release/check-version.sh
+
+      # No tag in a manual run: the three version files must still agree with each other, and the commit is the one of the run.
+      - name: Read the version of the sources
+        if: github.event_name == 'workflow_dispatch'
+        id: current
+        run: build/release/check-version.sh --current
 
   # CI does not run on a tag. The release needs the CI run of the push of this very commit to main to have finished green
   # (the workflow run, whose result includes the `required` job). A check from a pull request run does not count: its
@@ -77,6 +94,7 @@ jobs:
       actions: read
     steps:
       - name: Wait for the CI run of this commit on main
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -303,7 +321,7 @@ jobs:
       - name: Verify the files and write SHA256SUMS
         id: verify
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
           EXPECT_SHA256_APPIMAGE: ${{ needs.build-appimage.outputs.appimage_sha256 }}
           EXPECT_SHA256_ZSYNC: ${{ needs.build-appimage.outputs.zsync_sha256 }}
           EXPECT_SHA256_TARBALL: ${{ needs.build-tarball.outputs.tarball_sha256 }}
@@ -440,6 +458,8 @@ jobs:
   # --privileged: signing needs no sandbox.
   sign-flatpak:
     needs: [validate, ci-gate, verify, build-flatpak, prepare-flatpak, check-flatpak]
+    # Not on a manual run: finish-flatpak and publish need this job, so they are skipped with it.
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release-signing
@@ -589,7 +609,7 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
           ASSETS_DIR: release-assets
           EXPECT_SUMS_SHA256: ${{ needs.verify.outputs.sums_sha256 }}
           SITE_TAR: flatpak-site/site.tar
