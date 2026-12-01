@@ -56,18 +56,15 @@ Three formats, all for KDE Plasma 6:
 
 | Format | For | How |
 |---|---|---|
-| Flatpak | Any distribution | Add the repository and install (below); updates arrive through the software center |
+| Flatpak | Any distribution | Install with the command below; updates arrive through the software center |
 | AppImage | Any distribution | Download [`KuickShare-x86_64.AppImage`](https://github.com/the-beper/KuickShare/releases/latest/download/KuickShare-x86_64.AppImage) (stable link to the latest release), make it executable and run it. It brings its own libraries and installs nothing; use it with an AppImage manager such as [Gear Lever](https://github.com/mijorus/gearlever), [AM / AppMan](https://github.com/ivan-hc/AM) or [soar](https://github.com/pkgforge/soar) |
 | Tarball | Fedora 45; other distributions with Qt 6.11 and KDE Frameworks 6, untested | Download `KuickShare-x86_64.tar.gz`, extract it and run `install.sh`: it installs into `~/.local` and uses the system libraries |
 
 ```sh
-flatpak remote-add --if-not-exists kuickshare https://the-beper.github.io/KuickShare/kuickshare.flatpakrepo
-flatpak install kuickshare io.github.the_beper.KuickShare
+flatpak install --user https://the-beper.github.io/KuickShare/kuickshare.flatpakref
 ```
 
-Or open [kuickshare.flatpakrepo](https://the-beper.github.io/KuickShare/kuickshare.flatpakrepo) with the software center (Discover, GNOME Software). The KDE runtime comes from [Flathub](https://flathub.org/setup), which must be set up.
-
-Update, uninstall and requirements are in the [usage guide](docs/usage.md).
+The KDE runtime comes from [Flathub](https://flathub.org/setup). Adding the repository separately, updating, uninstalling and the requirements are in the [usage guide](docs/usage.md).
 
 ## Documentation
 

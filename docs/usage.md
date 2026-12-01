@@ -22,6 +22,12 @@ KuickShare has two programs. `kuickshared` is the background service: it speaks 
 ### Flatpak
 
 ```sh
+flatpak install --user https://the-beper.github.io/KuickShare/kuickshare.flatpakref
+```
+
+The `.flatpakref` file names the KuickShare repository and Flathub as the source of the runtime, so Flatpak should add Flathub when it is missing *(inferred: the file has a `RuntimeRepo` line pointing to Flathub, not run)*. To add the repository first and install from it:
+
+```sh
 flatpak remote-add --user --if-not-exists kuickshare https://the-beper.github.io/KuickShare/kuickshare.flatpakrepo
 flatpak install --user kuickshare io.github.the_beper.KuickShare
 ```
@@ -31,8 +37,10 @@ The software center can add the repository from the same `.flatpakrepo` file. Up
 | Command | Effect |
 |---|---|
 | `flatpak run io.github.the_beper.KuickShare` | Start the app (also in the application menu) |
-| `flatpak uninstall io.github.the_beper.KuickShare` | Remove the program |
-| `flatpak uninstall --delete-data io.github.the_beper.KuickShare` | Also delete settings, history, paired devices and the identity key (`~/.var/app/io.github.the_beper.KuickShare`) |
+| `flatpak uninstall --user io.github.the_beper.KuickShare` | Remove the program |
+| `flatpak uninstall --user --delete-data io.github.the_beper.KuickShare` | Also delete settings, history, paired devices and the identity key (`~/.var/app/io.github.the_beper.KuickShare`) |
+| `flatpak remote-delete --user kuickshare` | Remove the repository |
+| `flatpak uninstall --user --unused` | Remove runtimes no app needs any more |
 
 The sandbox is deliberately open where the integration needs it:
 
