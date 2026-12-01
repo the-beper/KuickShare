@@ -1,0 +1,3 @@
+# LF everywhere: the tree is Linux-only.
+* text=auto eol=lf
+*.png binary
