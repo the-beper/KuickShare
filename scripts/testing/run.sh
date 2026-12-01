@@ -2,20 +2,25 @@
 # Quick hand test after a rebuild: starts the built daemon and shell with settings, history and received files in RAM (see sandbox.sh); everything is deleted when the shell closes.
 # The sandbox starts with a synthetic transfer history (demo-history.py); NO_DEMO=1 starts it empty.
 # Extra arguments go to the shell, for example: scripts/testing/run.sh --page settings
-# Build first: build/build-env.sh cargo build && build/build-env.sh cmake --build dist/tmp/cmake-dev
+# It builds the daemon and the shell first (incremental, as CONTRIBUTING.md, Build); KUICKSHARE_NO_BUILD=1 runs what is built.
 set -u
 
 [ "$(id -u)" -ne 0 ] || { echo "run as your normal user, without sudo" >&2; exit 1; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 GUI=$ROOT/dist/tmp/cmake-dev/kuickshare
 DAEMON=$ROOT/target/debug/kuickshared
-[ -x "$GUI" ] && [ -x "$DAEMON" ] || { echo "binaries missing, build first (see header)" >&2; exit 1; }
 
 if gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus \
     -m org.freedesktop.DBus.NameHasOwner io.github.the_beper.KuickShare | grep -q true; then
     echo "another KuickShare is running on this session: quit it first" >&2
     exit 1
 fi
+
+if [ -z "${KUICKSHARE_NO_BUILD:-}" ]; then
+    "$ROOT/build/build-env.sh" cargo build || exit 1
+    "$ROOT/build/build-env.sh" sh -c 'cmake -S src/shell -B dist/tmp/cmake-dev -G Ninja >/dev/null && cmake --build dist/tmp/cmake-dev' || exit 1
+fi
+[ -x "$GUI" ] && [ -x "$DAEMON" ] || { echo "binaries missing: build them (CONTRIBUTING.md, Build) or drop KUICKSHARE_NO_BUILD" >&2; exit 1; }
 
 # shellcheck source=scripts/testing/sandbox.sh
 . "$(dirname "$0")/sandbox.sh"

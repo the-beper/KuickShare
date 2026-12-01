@@ -85,7 +85,7 @@ The feature needs a real adapter and phone and cannot run in CI. Build with `bui
 
 | Script | Use |
 |---|---|
-| `run.sh` | Quick run after a rebuild: daemon and shell, no sudo, no captures; starts with a synthetic transfer history (`demo-history.py`, `NO_DEMO=1` for an empty one) |
+| `run.sh` | Quick run: builds the daemon and the shell (incremental; `KUICKSHARE_NO_BUILD=1` skips it), then starts them, no sudo, no captures, with a synthetic transfer history (`demo-history.py`, `NO_DEMO=1` for an empty one) |
 | `test-wifi.sh` | Desktop hand test with `btmon`, journal, `adb logcat` and NAT captures in `dist/logs/<timestamp>/` |
 | `test-laptop.sh` | Same test on a laptop over ssh; copy it next to the binaries, state goes to `./state` |
 | `sandbox.sh` | The RAM home, sourced by the others |
