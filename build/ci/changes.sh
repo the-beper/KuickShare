@@ -17,7 +17,7 @@ packaging=false
 # Not code: the paths the old trigger filter ignored (*.md covers THIRD_PARTY.md and the pull request template).
 is_doc() {
     case $1 in
-        *.md | docs/* | LICENSE | .github/ISSUE_TEMPLATE/* | .gitignore) return 0 ;;
+        *.md | docs/* | LICENSE | .github/ISSUE_TEMPLATE/* | .github/CODEOWNERS | .gitignore | .editorconfig) return 0 ;;
     esac
     return 1
 }
