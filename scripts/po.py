@@ -3,7 +3,8 @@
 
   po.py todo                 pending entries (untranslated or fuzzy) of every language, as JSON
   po.py apply FILE.json      write translations, in the format of `todo` plus "msgstr"
-  po.py status               pending count per language
+  po.py status [--strict]    pending count per language; --strict exits 1 if any is not 0
+  po.py verify-template POT  every message of the template is in every catalog (and none is extra)
 
 `todo` prints {"<lang>": [{"msgid": ..., "context": ..., "msgid_plural": ..., "forms": N}, ...]};
 "context" is there only for a message with a msgctxt, "msgid_plural" and "forms" only for a plural
@@ -120,6 +121,43 @@ def pending(lang: str) -> list[dict]:
     return result
 
 
+def message_keys(path: Path) -> set[tuple[str, str | None]]:
+    """The (msgid, msgctxt) of the active messages of a catalog or template: no header, no obsolete entry."""
+    keys: set[tuple[str, str | None]] = set()
+    for block in path.read_text(encoding="utf-8").split("\n\n"):
+        entry = parse(block)
+        if entry is None:
+            continue
+        fields = entry[1]
+        msgid = unquote(fields["msgid"])
+        if msgid:
+            keys.add((msgid, unquote(fields["msgctxt"]) if "msgctxt" in fields else None))
+    return keys
+
+
+def verify_template(pot: Path) -> list[str]:
+    """The problems of po/kuickshare.pot and the catalogs against a freshly extracted template: missing or extra messages."""
+    expected = message_keys(pot)
+    if not expected:
+        return ["the template has no messages"]
+    tracked = PO_DIR / "kuickshare.pot"
+    files = [f"{lang}.po" for lang in languages()]
+    if tracked.resolve() != pot.resolve():
+        files.insert(0, tracked.name)
+    problems = []
+    for name in files:
+        path = PO_DIR / name
+        if not path.is_file():
+            problems.append(f"po/{name} is missing")
+            continue
+        present = message_keys(path)
+        for keys, what in ((expected - present, "is missing from po/%s"), (present - expected, "is in po/%s but not in the template")):
+            for msgid, context in sorted(keys, key=str):
+                where = f" (context {context!r})" if context is not None else ""
+                problems.append(f"{msgid!r}{where} " + what % name)
+    return problems
+
+
 def apply(translations: dict[str, list[dict]]) -> dict[str, int]:
     """Writes the translations; raises ValueError, before writing any file, if one does not fit."""
     texts, applied = {}, {}
@@ -181,9 +219,21 @@ def main(argv: list[str]) -> int:
         except ValueError as error:
             print(f"nothing written: {error}", file=sys.stderr)
             return 1
-    elif command == "status":
-        for lang in languages():
-            print(f"{lang}: {len(pending(lang))} pending")
+    elif command == "status" and argv[2:] in ([], ["--strict"]):
+        counts = {lang: len(pending(lang)) for lang in languages()}
+        for lang, count in counts.items():
+            print(f"{lang}: {count} pending")
+        if argv[2:] == ["--strict"] and any(counts.values()):
+            print("translate the pending entries (/update-translations), or push them to the branch of the pull request", file=sys.stderr)
+            return 1
+        return 0
+    elif command == "verify-template" and len(argv) == 3:
+        problems = verify_template(Path(argv[2]))
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        if problems:
+            return 1
+        print("the template and every catalog have the same messages")
     else:
         print(__doc__)
         return 2

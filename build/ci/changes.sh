@@ -1,7 +1,7 @@
 #!/bin/sh
 # Decides which CI jobs a change needs. Writes "code=true|false" and "packaging=true|false" to $GITHUB_OUTPUT
 # (stdout when it is not set).
-#   code       anything except documentation and repository chrome: rustfmt, Clippy, the tests, cargo deny
+#   code       anything except documentation and repository chrome: the gates, rustfmt, Clippy, the tests, cargo deny
 #   packaging  the files the AppImage, tarball and Flatpak are built from, or how they are built
 # Inputs come from the environment, never from the command line (the workflow passes event data through env:):
 #   EVENT_NAME  github.event_name; a pull_request is diffed, a schedule needs neither (the weekly run is only `cargo deny`,

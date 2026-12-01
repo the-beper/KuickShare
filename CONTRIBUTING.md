@@ -56,19 +56,23 @@ The app also needs a few files from `data/` on the host:
 One script runs every automated check, locally and in CI: [`build/check.sh`](build/check.sh). Run it before opening a pull request.
 
 ```sh
-build/build-env.sh build/check.sh
+build/build-env.sh build/check.sh [all|gates|build]
 ```
 
-| Step | Command |
-|---|---|
-| Format | `cargo fmt --check`, also in `third_party/rqs_lib` |
-| Lint | `cargo clippy --locked --all-targets --all-features -- -D warnings` |
-| Rust tests | `cargo test --locked --all-features` (needs `dbus-daemon`), and `cargo test -p rqs_lib` for the vendored library, which is not a workspace member |
-| Shell | CMake build with `-DBUILD_TESTING=ON` into `dist/tmp/cmake-dev` (the Qt tests are built only then; the AppImage, tarball and Flatpak builds pass `-DBUILD_TESTING=OFF`), `ctest`, `qmllint-qt6` |
-| Data | `xmllint` on the metainfo, `desktop-file-validate` on the app's `.desktop`, a structural check of the Dolphin service menu `kuickshare-send.desktop` (`desktop-file-validate` rejects its `Type=Service`), `msgfmt -c` on every catalog |
-| Flatpak pins | the SDK and runtime pinned in `build/flatpak/build-flatpak.sh` are the runtime version of the manifest, and every pinned commit is a full id; CI's tarball job uses the Rust of `release.yml`; `release.yml` names each of the three build images by `@sha256:` digest, never by tag alone |
+`gates` needs no build and no Rust; `build` is the build and the tests; `all` (the default) runs the gates first, so a mistake in the metainfo or the catalogs fails before the build starts. Any other argument prints the usage and exits 2.
 
-CI ([`ci.yml`](.github/workflows/ci.yml)) runs the same script in the image built from [`build/Containerfile`](build/Containerfile) and published to `ghcr.io` by [`images.yml`](.github/workflows/images.yml) (which also publishes the Flatpak and the AppImage Arch images; the AppImage and tarball jobs run in parallel and cache the Rust build); a pull request that changes a Containerfile is checked with the previous image until it is merged. A separate job runs `cargo deny check` ([`deny.toml`](deny.toml): advisories, licenses, sources), and a `lint` job runs `shellcheck -x` on the `*.sh` and `*.hook` files of `build/`, `scripts/` and `po/` (it follows sourced files, so a `# shellcheck source=` directive gives the path from the repository root), the Python tests (`python3 -m unittest` on `tests/ci/` and on `scripts/test_*.py`), `build/release/simulate.sh` and `build/release/version-bump-test.sh`, and checks the workflows with `actionlint` and `zizmor --offline`, whose policy in [`.github/zizmor.yml`](.github/zizmor.yml) requires every `uses:` to be pinned to a full commit hash (also zizmor's default today). Run them locally from the repository root, where the `source=` paths resolve: `find build scripts po \( -name '*.sh' -o -name '*.hook' \) -print0 | xargs -0 shellcheck -x --severity=warning` and `python3 -m unittest discover -s tests/ci`. Dependabot proposes Cargo and action updates weekly, waits 7 days after a release before proposing it, keeps at most 3 action and 5 Cargo pull requests open, groups all action updates in one pull request and the patch updates of Cargo in another (a minor or major Cargo update is its own pull request).
+| Phase | Step | Command |
+|---|---|---|
+| gates | Data | `xmllint` on the metainfo, `appstreamcli validate --pedantic --no-net` (a pedantic note fails the check, except the capital letters of the app id, which cannot change), `desktop-file-validate` on the app's `.desktop`, a structural check of the Dolphin service menu `kuickshare-send.desktop` (`desktop-file-validate` rejects its `Type=Service`) |
+| gates | Catalogs | template and catalogs in step, no pending or fuzzy entry, `msgfmt -c` on every catalog ([Translations](#translations)) |
+| gates | Flatpak pins | the SDK and runtime pinned in `build/flatpak/build-flatpak.sh` are the runtime version of the manifest, and every pinned commit is a full id; CI's tarball job uses the Rust of `release.yml`; `release.yml` names each of the three build images by `@sha256:` digest, never by tag alone |
+| build | Format | `cargo fmt --check`, also in `third_party/rqs_lib` |
+| build | Lint | `cargo clippy --locked --all-targets --all-features -- -D warnings` |
+| build | Rust tests | `cargo test --locked --all-features` (needs `dbus-daemon`), and `cargo test -p rqs_lib` for the vendored library, which is not a workspace member. Both are compiled first, then run under `timeout` (300 s each; a run that overruns is named in the output) |
+| build | Shell | CMake build with `-DBUILD_TESTING=ON` into `dist/tmp/cmake-dev` (the Qt tests are built only then; the AppImage, tarball and Flatpak builds pass `-DBUILD_TESTING=OFF`), `ctest --timeout 60` |
+| build | qmllint | every `src/shell/qml/*.qml` must be listed in `src/shell/CMakeLists.txt`, then the `kuickshare_qmllint` target; `src/shell/.qmllint.ini` makes any warning fail it |
+
+CI ([`ci.yml`](.github/workflows/ci.yml)) runs the same script as two jobs side by side, `gates` (`build/check.sh gates`, no Rust) and `check` (`build/check.sh build`), in the image built from [`build/Containerfile`](build/Containerfile) and published to `ghcr.io` by [`images.yml`](.github/workflows/images.yml) (which also publishes the Flatpak and the AppImage Arch images; the AppImage and tarball jobs run in parallel and cache the Rust build); a pull request that changes a Containerfile is checked with the previous image until it is merged. A separate job runs `cargo deny check` ([`deny.toml`](deny.toml): advisories, licenses, sources), and a `lint` job runs `shellcheck -x` on the `*.sh` and `*.hook` files of `build/`, `scripts/` and `po/` (it follows sourced files, so a `# shellcheck source=` directive gives the path from the repository root), the Python tests (`python3 -m unittest` on `tests/ci/` and on `scripts/test_*.py`), `build/release/simulate.sh` and `build/release/version-bump-test.sh`, and checks the workflows with `actionlint` and `zizmor --offline`, whose policy in [`.github/zizmor.yml`](.github/zizmor.yml) requires every `uses:` to be pinned to a full commit hash (also zizmor's default today). Run them locally from the repository root, where the `source=` paths resolve: `find build scripts po \( -name '*.sh' -o -name '*.hook' \) -print0 | xargs -0 shellcheck -x --severity=warning` and `python3 -m unittest discover -s tests/ci`. Dependabot proposes Cargo and action updates weekly, waits 7 days after a release before proposing it, keeps at most 3 action and 5 Cargo pull requests open, groups all action updates in one pull request and the patch updates of Cargo in another (a minor or major Cargo update is its own pull request).
 
 CI runs on pull requests, on pushes to `main`, on manual runs and every Monday on `main` (a scheduled run is only `cargo deny`, for new advisories); a tag does not run it again. The `changes` job ([`build/ci/changes.sh`](build/ci/changes.sh)) skips what a pull request cannot affect: nothing but documentation runs only `lint`, and the AppImage, tarball and Flatpak jobs run only when the build scripts, workflows, `Cargo.*`, the shell's `CMakeLists.txt` or QML, `data/` or `po/LINGUAS` change; pushes to `main` and manual runs run everything, and a scheduled run runs only `deny` (`lint` and the rest are skipped on purpose). The final `required` job is green only when every job that had to run succeeded, so it is the one check to require.
 
@@ -140,7 +144,9 @@ Texts in the shell are marked with `i18n()` (in QML `KI18n.i18n()` / `KI18n.i18n
 build/build-env.sh po/extract.sh
 ```
 
-This rebuilds `po/kuickshare.pot` from the files in `po/POTFILES.in` and merges it into `po/<language>.po` for each code in `po/LINGUAS`. A new language is a new `po/<language>.po` plus its code in `po/LINGUAS`.
+This rebuilds `po/kuickshare.pot` from the files in `po/POTFILES.in` and merges it into `po/<language>.po` for each code in `po/LINGUAS`. A new language is a new `po/<language>.po` plus its code in `po/LINGUAS`. The script stops if a file under `src/core` or `src/shell` has translatable strings but is not in `po/POTFILES.in`.
+
+The `gates` phase of `build/check.sh` runs `po/extract.sh --check`, which extracts into a temporary directory, writes nothing under `po/` and fails if the extracted messages and those of `po/kuickshare.pot` or of a catalog differ (a missing or an extra message; the `#:` references are not compared). It also runs `python3 scripts/po.py status --strict`, which fails while any language has a pending or fuzzy entry: a pull request that adds a string stays red until the maintainer has pushed the translations to its branch.
 
 The maintainer's Claude Code setup has a `translator` agent and an `/update-translations` skill that fill the new entries with `scripts/po.py` (see [Claude Code helpers](#claude-code-helpers)).
 

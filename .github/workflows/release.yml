@@ -172,7 +172,7 @@ jobs:
       contents: read
     container:
       # By digest (bump: CONTRIBUTING.md, Pinned tools).
-      image: ghcr.io/the-beper/kuickshare-build:fedora45@sha256:b18b1a7e00cf008eaeef6d58ec6f26e0093c5d28d086a39d6207f4ea9c59666b
+      image: ghcr.io/the-beper/kuickshare-build:fedora45@sha256:e6ddf4953805990cd6d98fff9939f6d7f1aa563b292e9cd88c9f2769f83aec9c
     outputs:
       tarball_sha256: ${{ steps.hash.outputs.tarball }}
     steps:
