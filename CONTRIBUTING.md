@@ -204,7 +204,7 @@ There are no static deltas, because the signed summary would have to list them (
 
 ### Manual run
 
-A manual run builds, prepares and checks on the runners like a tag run and never signs or publishes, so a change to the release scripts or to `release.yml` can be tried on its branch before it is merged. Start it with `gh workflow run release.yml --ref <branch>` *(not verified: never run yet)* or from Actions, Release, Run workflow, on a branch. It takes no input.
+A manual run builds, prepares and checks on the runners like a tag run and never signs or publishes, so a change to the release scripts or to `release.yml` can be tried on its branch before it is merged. Start it with `gh workflow run release.yml --ref <branch>` or from Actions, Release, Run workflow, on a branch. It takes no input.
 
 | Job | On a manual run |
 |---|---|
@@ -217,7 +217,7 @@ The run leaves only artifacts, unsigned and kept 14 days. It writes no release, 
 
 Dispatch a branch only after reading its `.github/` and `build/` diff. A dispatched branch runs its own `release.yml`, so the `if:` of `sign-flatpak` protects nothing. The signing key is protected only by the `release-signing` environment: its deployment rule must be of type Tag and match `v*`, and it has a required reviewer ([Signing key](#signing-key)). The check of the tag on the remote in `publish` stops a release, not the signing: a branch that also changes `publish.sh` gets past it.
 
-GitHub offers the trigger only once a `release.yml` with `workflow_dispatch` is on `main`; after that any branch can be dispatched with its own copy *(not verified)*. A manual run that overlaps a release can fail with `stale base` when the release moves `gh-pages` between `prepare-flatpak` and `check-flatpak` *(not verified)*: run it again.
+GitHub offers the trigger only once a `release.yml` with `workflow_dispatch` is on `main`; after that any branch can be dispatched with its own copy *(not verified on a branch yet)*. A manual run that overlaps a release can fail with `stale base` when the release moves `gh-pages` between `prepare-flatpak` and `check-flatpak` *(not verified)*: run it again.
 
 ### When a run fails
 
