@@ -46,7 +46,7 @@ mkdir -m 700 "$GNUPGHOME"
 
 rel=$repo_root/build/release
 app_id=io.github.the_beper.KuickShare
-total=44
+total=51
 n=0
 passed=0
 failed=0
@@ -169,6 +169,7 @@ make_world() { # <number>: a fresh project, origin and published repository, and
           <li>First change with <code>code</code>.</li>
         </ul>
       </description>
+      <url type="details">https://github.com/example/KuickShare/releases/tag/v1.2.3</url>
     </release>
     <release version="1.2.2" date="2025-12-01">
       <description>
@@ -530,6 +531,149 @@ git -C "$w/checkout" checkout -q -- "data/$app_id.metainfo.xml"
 job_current
 check "the untouched sources pass again" rc_is 0
 end_case "manual run: --current passes with no tag and off main; refuses a tag in the environment, a SHA that is not HEAD, files that disagree"
+
+# ---- 5p. pre-tag gate: check-version.sh --pre-tag, the release commit on main and the tag not pushed yet ----
+release_world() { # <number> [<version>, default 1.3.0]: a world whose main has a commit that releases the version (Cargo.lock too), checked out, its tag not made
+    make_world "$1"
+    rel_version=${2-1.3.0}
+    sed -i "s/^version = \"1.2.3\"/version = \"$rel_version\"/" "$seed/Cargo.toml"
+    sed -i "s/VERSION 1.2.3/VERSION $rel_version/" "$seed/src/shell/CMakeLists.txt"
+    sed -i "s/<release version=\"1.2.3\"/<release version=\"$rel_version\"/" "$seed/data/$app_id.metainfo.xml"
+    printf '[[package]]\nname = "kuickshare-core"\nversion = "%s"\n' "$rel_version" > "$seed/Cargo.lock"
+    git -C "$seed" add -A
+    git -C "$seed" commit -q -m "Release $rel_version"
+    git -C "$seed" push -q "$origin" main
+    git -C "$w/checkout" pull -q --ff-only origin main
+    pre_sha=$(git -C "$w/checkout" rev-parse HEAD)
+}
+job_pretag() { run env RELEASE_TAG="${1-v$rel_version}" GITHUB_SHA="${2-$pre_sha}" "$rel/check-version.sh" --pre-tag; }
+release_world 5p
+job_pretag
+check "a release commit on main with a free tag passes" rc_is 0
+check "(the message says the tag is free)" out_has "v1.3.0 is free"
+run env RELEASE_TAG=v1.3.0 GITHUB_SHA="$pre_sha" "$rel/check-version.sh" --pre-tag --current
+check "two modes are refused as bad input" rc_is 2
+job_pretag v1.3
+check "a malformed tag is refused as bad input" rc_is 2
+job_pretag v1.4.0
+check "a tag that is not the version of the sources fails" rc_is 1
+check "(the message names the file)" out_has "Cargo.toml says"
+echo "unrelated" > "$w/checkout/other.txt"
+job_pretag
+check "a file that is not a version file does not matter" rc_is 0
+rm "$w/checkout/other.txt"
+end_case "pre-tag: passes with a free tag, the sources at the version and HEAD on the given commit; refuses two modes, a malformed tag, another version"
+
+release_world 5q
+git -C "$w/checkout" tag v1.3.0
+job_pretag
+check "a tag that exists in the clone fails" rc_is 1
+check "(the message says so)" out_has "the tag v1.3.0 exists in the clone"
+git -C "$w/checkout" tag -d v1.3.0 > /dev/null
+git -C "$seed" tag -a v1.3.0 -m v1.3.0
+git -C "$seed" push -q "$origin" v1.3.0
+job_pretag
+check "a tag that exists only on origin fails" rc_is 1
+check "(the message says so)" out_has "the tag v1.3.0 exists on origin"
+git -C "$seed" push -q "$origin" :refs/tags/v1.3.0
+job_pretag
+check "it passes again once the tag is gone from origin" rc_is 0
+origin_url=$(git -C "$w/checkout" remote get-url origin)
+git -C "$w/checkout" remote set-url origin "$w/missing.git"
+job_pretag
+check "an origin that cannot be read fails, it does not pass" rc_is 1
+check "(the message says so)" out_has "could not read the refs of origin"
+git -C "$w/checkout" remote set-url origin "$origin_url"
+job_pretag
+check "it passes again with origin back" rc_is 0
+end_case "pre-tag: refuses a tag that exists in the clone and one that exists only on origin; fails closed when origin cannot be read"
+
+release_world 5r
+git -C "$seed" tag -a v1.4.0-rc.1 -m v1.4.0-rc.1
+git -C "$seed" push -q "$origin" v1.4.0-rc.1
+job_pretag
+check "a prerelease tag above the version does not count" rc_is 0
+git -C "$seed" tag -a v1.4.0 -m v1.4.0
+git -C "$seed" push -q "$origin" v1.4.0
+job_pretag
+check "a newer release tag on origin that the clone has not fetched fails" rc_is 1
+check "(the message names it)" out_has "the newest release tag is v1.4.0"
+git -C "$seed" push -q "$origin" :refs/tags/v1.4.0
+git -C "$seed" tag -a v1.10.0 -m v1.10.0
+git -C "$seed" push -q "$origin" v1.10.0
+job_pretag
+check "v1.10.0 is above 1.3.0 (numeric order, not text order)" rc_is 1
+check "(the message names it)" out_has "the newest release tag is v1.10.0"
+end_case "pre-tag: refuses a version below the newest release tag of origin, fetched or not, in numeric order; a prerelease tag above it does not count"
+
+release_world 5s
+git -C "$seed" commit -q --allow-empty -m "Next"
+git -C "$seed" push -q "$origin" main
+git -C "$w/checkout" fetch -q origin
+next_sha=$(git -C "$w/checkout" rev-parse origin/main)
+job_pretag v1.3.0 "$next_sha"
+check "a HEAD that is not the given main commit fails" rc_is 1
+check "(the message names both commits)" out_has "HEAD is $pre_sha, the run is for $next_sha"
+git -C "$w/checkout" merge -q --ff-only origin/main
+job_pretag v1.3.0 "$next_sha"
+check "it passes once HEAD is that commit" rc_is 0
+end_case "pre-tag: refuses a HEAD that is not the given main commit"
+
+release_world 5t
+for f in Cargo.toml Cargo.lock src/shell/CMakeLists.txt "data/$app_id.metainfo.xml"; do
+    echo "# edit" >> "$w/checkout/$f"
+    job_pretag
+    check "an uncommitted change to $f fails" rc_is 1
+    check "(the message says so)" out_has "a version file has uncommitted changes"
+    git -C "$w/checkout" checkout -q -- "$f"
+done
+printf '# staged\n' >> "$w/checkout/Cargo.lock"
+git -C "$w/checkout" add Cargo.lock
+job_pretag
+check "a staged change to Cargo.lock fails" rc_is 1
+git -C "$w/checkout" reset -q --hard
+job_pretag
+check "the clean sources pass again" rc_is 0
+end_case "pre-tag: refuses an uncommitted change to any of the four version files, staged or not"
+
+release_world 5u 1.10.0
+git -C "$seed" tag -a v1.9.0 -m v1.9.0
+git -C "$seed" push -q "$origin" v1.9.0
+job_pretag
+check "1.10.0 is above v1.9.0 (numeric order, not text order)" rc_is 0
+git -C "$seed" tag -a v1.11.0 -m v1.11.0
+git -C "$seed" push -q "$origin" v1.11.0
+job_pretag
+check "1.10.0 is below v1.11.0" rc_is 1
+end_case "pre-tag: compares versions in numeric order"
+
+release_world 5v
+git -C "$seed" checkout -q -b side
+git -C "$seed" commit -q --allow-empty -m "Side"
+git -C "$seed" push -q "$origin" side
+git -C "$w/checkout" fetch -q origin side
+side_sha=$(git -C "$seed" rev-parse side)
+git -C "$w/checkout" checkout -q --detach "$side_sha"
+job_pretag v1.3.0 "$side_sha"
+check "HEAD and GITHUB_SHA on a branch commit that is not the main of origin fail" rc_is 1
+check "(the message says so)" out_has "$side_sha is not the main of origin ($pre_sha)"
+git -C "$w/checkout" checkout -q --detach "$pre_sha"
+git -C "$seed" checkout -q main
+git -C "$seed" commit -q --allow-empty -m "Next"
+git -C "$seed" push -q "$origin" main
+job_pretag v1.3.0 "$pre_sha"
+check "a local origin/main that is behind the main of origin fails" rc_is 1
+check "(the message names the commit of origin)" out_has "is not the main of origin ($(git -C "$seed" rev-parse main))"
+git -C "$origin" branch -m main moved
+job_pretag v1.3.0 "$pre_sha"
+check "an origin without a main fails" rc_is 1
+check "(the message says so)" out_has "origin has no refs/heads/main"
+git -C "$origin" branch -m moved main
+git -C "$w/checkout" fetch -q origin
+git -C "$w/checkout" merge -q --ff-only origin/main
+job_pretag v1.3.0 "$(git -C "$w/checkout" rev-parse origin/main)"
+check "it passes with the main of origin" rc_is 0
+end_case "pre-tag: the commit must be the main of origin: refuses a branch commit, a stale origin/main, an origin without main"
 
 # ---- 6. failed build and failed sign ----
 make_world 7
