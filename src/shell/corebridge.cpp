@@ -784,6 +784,10 @@ QString CoreBridge::refusalText(const QString &reason)
     {
         return i18n("The offer is malformed. Ask the sender to try again");
     }
+    if (reason == QLatin1String("unsupported"))
+    {
+        return i18n("This kind of offer is not supported. Ask the sender to send files, a text, a link or a Wi-Fi network separately");
+    }
     // A code this version does not know.
     return reason.isEmpty() ? QString() : i18n("The offer was refused for an unknown reason. Ask the sender to try again");
 }

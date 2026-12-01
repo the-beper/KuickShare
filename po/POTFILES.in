@@ -1,6 +1,7 @@
 src/core/desktop.rs
 src/core/notify.rs
 src/core/tray.rs
+src/core/wifi_credentials.rs
 src/shell/corebridge.cpp
 src/shell/main.cpp
 src/shell/qml/AboutDialog.qml

@@ -202,28 +202,22 @@ impl Service {
     /// Joins the Wi-Fi network received in a finished transfer, as a saved connection that
     /// reconnects by itself. The password stays in the core (never on the bus). Fails for an
     /// unknown or expired transfer, a WEP or unknown security type, a WPA/WPA3 network whose
-    /// password did not arrive, while a transfer or a Wi-Fi upgrade is running, or when
-    /// NetworkManager cannot connect.
+    /// password did not arrive, while a transfer is running or the Wi-Fi link is busy (a
+    /// transfer's temporary link, another join), or when NetworkManager cannot connect. The
+    /// error text is for people (translated), never the cause NetworkManager gave: that goes to
+    /// the log.
     async fn join_network(&self, transfer_id: &str) -> fdo::Result<()> {
-        let (nm, store) = self.core.lock().await.wifi_join_parts().map_err(failed)?;
-        let wifi = store
-            .lock()
-            .unwrap()
-            .get(transfer_id, Instant::now())
-            .map_err(|e| fdo::Error::Failed(e.to_string()))?;
-        let security = wifi
-            .saved_security()
-            .ok_or_else(|| fdo::Error::Failed(wifi_credentials::Error::Unsupported.to_string()))?;
         // Its own task: if the caller goes away (the call is dropped) the join still runs to the
         // end, so the link is freed and a failed profile removed.
-        let (ssid, psk) = (wifi.ssid.clone(), wifi.psk().map(str::to_owned));
-        tokio::spawn(async move { nm.join_saved(&ssid, security, psk.as_deref()).await })
+        let (core, id) = (self.core.clone(), transfer_id.to_owned());
+        tokio::spawn(async move { wifi_credentials::join_received(&core, &id).await })
             .await
-            .map_err(|_| fdo::Error::Failed("Could not join the network: interrupted".into()))?
-            .map_err(|e| fdo::Error::Failed(format!("Could not join the network: {e}")))?;
-        store.lock().unwrap().remove(transfer_id);
-        tracing::info!("joined a Wi-Fi network received from a phone");
-        Ok(())
+            .map_err(|e| {
+                tracing::warn!("the join of a received Wi-Fi network was interrupted: {e}");
+                fdo::Error::Failed(wifi_credentials::JoinError::Failed.text())
+            })?
+            .map(drop)
+            .map_err(|e| fdo::Error::Failed(e.text()))
     }
 
     /// Starts looking for nearby devices; they are reported via `DeviceFound`/`DeviceLost`.
@@ -658,7 +652,7 @@ impl Service {
         let _ = self.quit.send(());
     }
 
-    /// `info` keys: kind, state, device, pin, preview, payload_kind, files, saved_paths, text, trusted, always_accepted (strings), history_uid, total_bytes, ack_bytes, consent (u64), reason (s). `reason` is a stable code when the library refused an incoming offer (bad_name, too_many_files, bad_size, duplicate_id, not_enough_space, destination; more may come), empty otherwise. `consent` is the token `AnswerTransfer` needs while the state is WaitingForUserConsent; 0 otherwise, or when the transfer was accepted automatically.
+    /// `info` keys: kind, state, device, pin, preview, payload_kind, files, saved_paths, text, trusted, always_accepted (strings), history_uid, total_bytes, ack_bytes, consent (u64), reason (s). `reason` is a stable code when the library refused an incoming offer (bad_name, too_many_files, bad_size, duplicate_id, not_enough_space, destination, unsupported; more may come), empty otherwise. `consent` is the token `AnswerTransfer` needs while the state is WaitingForUserConsent; 0 otherwise, or when the transfer was accepted automatically.
     #[zbus(signal)]
     async fn transfer_updated(
         emitter: &SignalEmitter<'_>,
@@ -833,7 +827,7 @@ impl TransferEvent {
     pub(crate) fn is_textual(&self) -> bool {
         self.payload_kind == "Text"
             || self.payload_kind == "Url"
-            || self.payload_kind == "Wifi"
+            || self.payload_kind == "WiFi"
             || (self.payload_kind.is_empty()
                 && self.files.is_empty()
                 && (!self.preview.is_empty() || !self.text.is_empty()))
@@ -2508,6 +2502,31 @@ mod tests {
             }),
         };
         assert_eq!(TransferEvent::from_client("t5", &wifi).text, "home");
+    }
+
+    /// `payload_kind` is the library's `Debug` name of the kind: a finished Wi-Fi share is
+    /// textual, so it gets no "files received" notice.
+    #[test]
+    fn a_finished_wifi_share_is_textual() {
+        let wifi = MessageClient {
+            kind: TransferKind::Inbound,
+            state: Some(TransferState::Finished),
+            metadata: Some(TransferMetadata {
+                id: "t6".into(),
+                source: None,
+                pin_code: None,
+                payload_kind: TransferPayloadKind::WiFi,
+                payload_preview: None,
+                payload: None,
+                total_bytes: 0,
+                ack_bytes: 0,
+                saved_paths: Vec::new(),
+                refusal: None,
+            }),
+        };
+        let event = TransferEvent::from_client("t6", &wifi);
+        assert_eq!(event.payload_kind, "WiFi");
+        assert!(event.is_textual());
     }
 
     #[test]

@@ -7,14 +7,18 @@
 
 use std::{
     collections::HashMap,
-    fmt,
+    fmt, io,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use rqs_lib::{TransferState, hdl::info::TransferPayload};
 
-use crate::link::{SavedSecurity, Secret};
+use crate::{
+    app::Core,
+    i18n::i18n,
+    link::{SavedSecurity, Secret},
+};
 
 pub const TTL: Duration = Duration::from_secs(600);
 pub const MAX_ENTRIES: usize = 8;
@@ -79,16 +83,109 @@ pub enum Error {
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
+        f.write_str(&match self {
             Self::Unknown => {
-                "These Wi-Fi details are no longer available; ask the phone to send them again"
+                i18n!(
+                    "These Wi-Fi details are no longer available. Ask the sender to send them again"
+                )
             }
             Self::NoPassword => {
-                "These Wi-Fi details arrived without the password; ask the phone to send them again"
+                i18n!(
+                    "These Wi-Fi details arrived without the password. Ask the sender to send them again"
+                )
             }
-            Self::Unsupported => "Only WPA/WPA2/WPA3 and open networks can be joined from here",
+            Self::Unsupported => {
+                i18n!(
+                    "The security type of this network is not supported. Connect to it in the network settings instead"
+                )
+            }
         })
     }
+}
+
+/// Why joining a received network failed, in words for the user (`text`). The cause behind a
+/// `Failed` goes to the log only: NetworkManager's own messages carry reason codes and may name
+/// the network.
+#[derive(Debug, PartialEq, Eq)]
+pub enum JoinError {
+    /// A transfer is running; joining would drop the connection it uses.
+    Busy,
+    /// The shared Wi-Fi link is in use: the temporary link of a transfer, or another join.
+    LinkBusy,
+    Credentials(Error),
+    NoWifiDevice,
+    /// The name or the key cannot be used for a saved connection.
+    NotJoinable,
+    /// NetworkManager could not connect (out of range, wrong key, timeout, not running, ...).
+    Failed,
+}
+
+impl JoinError {
+    pub fn text(&self) -> String {
+        match self {
+            Self::Busy => i18n!("Wait for the current transfer to finish before joining a network"),
+            Self::LinkBusy => {
+                i18n!(
+                    "Another Wi-Fi connection is being set up. Wait for it to finish, then try again"
+                )
+            }
+            Self::Credentials(e) => e.to_string(),
+            Self::NoWifiDevice => {
+                i18n!("No Wi-Fi adapter was found. Plug in a Wi-Fi adapter and try again")
+            }
+            Self::NotJoinable => i18n!(
+                "KuickShare does not accept the name or password of this network. Connect to it in the network settings instead"
+            ),
+            Self::Failed => {
+                i18n!(
+                    "The connection failed. Check that the network is in range and Wi-Fi is on, then try again"
+                )
+            }
+        }
+    }
+
+    /// Maps an error of `NmLink::join_saved` by its kind: `WouldBlock` (the shared link is busy:
+    /// a transfer's temporary link or another join), `InvalidInput` (name or key refused before
+    /// anything was touched), `NotFound` (no Wi-Fi device). Every other error is a failure of
+    /// NetworkManager itself.
+    pub fn from_link(e: &io::Error) -> Self {
+        match e.kind() {
+            io::ErrorKind::WouldBlock => Self::LinkBusy,
+            io::ErrorKind::InvalidInput => Self::NotJoinable,
+            io::ErrorKind::NotFound => Self::NoWifiDevice,
+            _ => Self::Failed,
+        }
+    }
+}
+
+impl From<Error> for JoinError {
+    fn from(e: Error) -> Self {
+        Self::Credentials(e)
+    }
+}
+
+/// Joins the network received in the finished transfer `id` as a saved connection and forgets its
+/// password on success; returns the network name. A failure leaves the credentials stored, so
+/// the transfer's Join network button still works. The `Core` lock is held only to take what the
+/// join needs, never across the NetworkManager call.
+pub async fn join_received(core: &tokio::sync::Mutex<Core>, id: &str) -> Result<String, JoinError> {
+    let parts = core.lock().await.wifi_join_parts();
+    let (nm, store) = parts?;
+    let wifi = store.lock().unwrap().get(id, Instant::now())?;
+    let security = wifi
+        .saved_security()
+        .ok_or(JoinError::Credentials(Error::Unsupported))?;
+    nm.join_saved(&wifi.ssid, security, wifi.psk())
+        .await
+        .map_err(|e| {
+            tracing::info!("could not join a received Wi-Fi network ({:?})", e.kind());
+            // NetworkManager's text may name the network: only at debug level.
+            tracing::debug!("could not join a received Wi-Fi network: {e}");
+            JoinError::from_link(&e)
+        })?;
+    store.lock().unwrap().remove(id);
+    tracing::info!("joined a Wi-Fi network received from a phone");
+    Ok(wifi.ssid)
 }
 
 #[derive(Default)]
@@ -364,5 +461,59 @@ mod tests {
         );
         assert!(!shown.contains("hunter2-secret"));
         assert!(shown.contains("Home") && shown.contains("redacted"));
+    }
+
+    #[test]
+    fn join_errors_come_from_io_kinds() {
+        let kind = |kind| JoinError::from_link(&io::Error::new(kind, "x"));
+        // What `join_saved` returns: the link is busy, a name or key refused before any
+        // change, no Wi-Fi device; the rest is NetworkManager (which `io_err` makes `Other`).
+        assert_eq!(kind(io::ErrorKind::WouldBlock), JoinError::LinkBusy);
+        assert_eq!(kind(io::ErrorKind::InvalidInput), JoinError::NotJoinable);
+        assert_eq!(kind(io::ErrorKind::NotFound), JoinError::NoWifiDevice);
+        for other in [
+            io::ErrorKind::Other,
+            io::ErrorKind::TimedOut,
+            io::ErrorKind::PermissionDenied,
+        ] {
+            assert_eq!(kind(other), JoinError::Failed);
+        }
+        assert_eq!(
+            JoinError::from(Error::NoPassword),
+            JoinError::Credentials(Error::NoPassword)
+        );
+    }
+
+    #[test]
+    fn join_texts_never_quote_the_cause() {
+        let cause = "NetworkManager: connection was deactivated (NetworkManager reason code 7) \
+                     for Home with hunter2-secret: activation timed out";
+        let mut errors = vec![
+            JoinError::Busy,
+            JoinError::Credentials(Error::Unknown),
+            JoinError::Credentials(Error::NoPassword),
+            JoinError::Credentials(Error::Unsupported),
+        ];
+        for kind in [
+            io::ErrorKind::WouldBlock,
+            io::ErrorKind::InvalidInput,
+            io::ErrorKind::NotFound,
+            io::ErrorKind::Other,
+        ] {
+            errors.push(JoinError::from_link(&io::Error::new(kind, cause)));
+        }
+        for e in errors {
+            let text = e.text();
+            assert!(!text.is_empty(), "{e:?}");
+            for quoted in [
+                "reason code",
+                "NetworkManager",
+                "Home",
+                "hunter2",
+                "timed out",
+            ] {
+                assert!(!text.contains(quoted), "{e:?} says {text:?}");
+            }
+        }
     }
 }
