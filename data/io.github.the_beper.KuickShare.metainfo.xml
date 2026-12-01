@@ -75,6 +75,23 @@
     <control>keyboard</control>
   </recommends>
   <releases>
+    <release version="2.0.0-rc.1" date="2026-12-01" type="development">
+      <description>
+        <p>Drops the rpm, deb and Arch packages, with clearer Wi-Fi join errors and a translated Flatpak bundle</p>
+        <ul>
+          <li>The rpm, deb and Arch packages are no longer published: remove the package and install the AppImage or the tarball, which keep settings and history, or the Flatpak</li>
+          <li>The tarball requires Qt 6.11 or newer instead of 6.9</li>
+          <li>The D-Bus methods Accept, Decline and AllowDevice are removed; AnswerTransfer with the consent token answers an incoming transfer</li>
+          <li>The D-Bus property WifiUpgrade is read-only; RequestWifiUpgrade sets it together with the firewall consent</li>
+          <li>Joining a received Wi-Fi network reports failures in short translated sentences that say what to do</li>
+          <li>A received Wi-Fi network no longer also shows a files received notification</li>
+          <li>The Flatpak bundle shows the translated interface</li>
+          <li>The Flatpak bundle is signed with the project key, and the release files carry build attestations</li>
+          <li>Updated dependencies</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/the-beper/KuickShare/releases/tag/v2.0.0-rc.1</url>
+    </release>
     <release version="1.11.1" date="2026-11-27">
       <description>
         <p>Fixes for notification buttons, and a shorter window title</p>
