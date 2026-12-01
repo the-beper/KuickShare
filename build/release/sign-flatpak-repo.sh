@@ -62,7 +62,6 @@
 # Writes checked_sha256= (--check) or signed_sha256= (--sign) to $GITHUB_OUTPUT when it is set.
 # --check needs flatpak, ostree, gpg 2.2+, git, tar; --unpack tar and the shell utilities; --sign flatpak, ostree, gpg 2.2+, tar.
 # Exit codes: 0 ok, 1 a check failed, 2 key or input problem, 3 gh-pages is not where the build left it ("stale base").
-# shellcheck disable=SC2154,SC2034 # $base and $tab come from flatpak-lib.sh
 # The first commands are the secret's: it leaves the environment before any other command can run.
 secret=${FLATPAK_GPG_PRIVATE_KEY:-}
 unset FLATPAK_GPG_PRIVATE_KEY
@@ -87,7 +86,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
-# shellcheck source=/dev/null
+# shellcheck source=build/release/flatpak-lib.sh
 . "$tools/build/release/flatpak-lib.sh"
 
 [ $# -ge 1 ] || bad_input "usage: see the header of $0"

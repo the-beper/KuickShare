@@ -38,6 +38,10 @@ env:
   # The Rust of the tarball build, bumped by hand (CONTRIBUTING.md, Pinned tools). The flatpak uses the SDK extension
   # pinned in build/flatpak/build-flatpak.sh, the AppImage the rust of the AppImage image.
   RUST_VERSION: "1.99.1"
+  # rustup-init that installs it. The hash is the .sha256 that static.rust-lang.org publishes next to the binary
+  # (rustup/archive/<version>/x86_64-unknown-linux-gnu/rustup-init.sha256). ci.yml has its own copy.
+  RUSTUP_VERSION: "1.29.3"
+  RUSTUP_SHA256: b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
 
 jobs:
   validate:
@@ -161,7 +165,11 @@ jobs:
 
       - name: Install Rust ${{ env.RUST_VERSION }}
         run: |
-          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$RUST_VERSION"
+          dir=$(mktemp -d)
+          curl -fsSL --retry 3 -o "$dir/rustup-init" "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init"
+          echo "$RUSTUP_SHA256  $dir/rustup-init" | sha256sum -c -
+          chmod +x "$dir/rustup-init"
+          "$dir/rustup-init" -y --profile minimal --default-toolchain "$RUST_VERSION"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       # The scripts start the build container themselves unless they find /run/.containerenv: this job already runs in it.
