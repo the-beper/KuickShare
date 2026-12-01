@@ -314,7 +314,10 @@ async fn integration_settings_are_applied_and_saved() {
     assert!(!daemon.get::<bool>("TrayIcon").await);
     assert!(!daemon.get::<bool>("DolphinIntegration").await);
     assert!(!daemon.get::<bool>("TrustedDevicesEnabled").await);
-    daemon.set("WifiUpgrade", Variant::from(true)).await;
+    daemon
+        .call("RequestWifiUpgrade", &(true, false))
+        .await
+        .unwrap();
     assert!(daemon.get::<bool>("WifiUpgrade").await);
     daemon.set("WifiAutoJoin", Variant::from(true)).await;
     assert!(daemon.get::<bool>("WifiAutoJoin").await);
@@ -412,16 +415,9 @@ async fn entries_saved_without_an_id_get_one() {
 }
 
 #[tokio::test]
-async fn trusting_needs_a_known_transfer() {
+async fn forgetting_an_unknown_device_changes_nothing() {
     let daemon = Daemon::start("allow", None).await;
 
-    // No such transfer: nothing to learn the device name from.
-    assert!(
-        daemon
-            .call("AllowDevice", &("10.0.0.9:4000",))
-            .await
-            .is_err()
-    );
     daemon
         .call("ForgetAllowed", &("nobody", "aa:bb:cc:dd:ee:ff"))
         .await
@@ -429,24 +425,27 @@ async fn trusting_needs_a_known_transfer() {
     assert_eq!(daemon.json("AllowedDevices").await, serde_json::json!([]));
 }
 
-/// REPRO (defect 7, decision D3): answering a transfer nobody is waiting on is an
-/// error, not a silent success.
 #[tokio::test]
-async fn accept_unknown_id_is_error() {
-    let daemon = Daemon::start("accept-unknown", None).await;
-    assert!(
-        daemon.call("Accept", &("10.0.0.9:4000",)).await.is_err(),
-        "Accept on an id with no pending consent must fail"
-    );
+async fn allow_device_is_gone() {
+    let daemon = Daemon::start("allow-gone", None).await;
+    let err = daemon
+        .call("AllowDevice", &("10.0.0.9:4000",))
+        .await
+        .expect_err("AllowDevice no longer exists");
+    assert_eq!(error_name(&err), UNKNOWN_METHOD);
 }
 
+/// Answering goes through `AnswerTransfer`, which carries the consent token.
 #[tokio::test]
-async fn decline_unknown_id_is_error() {
-    let daemon = Daemon::start("decline-unknown", None).await;
-    assert!(
-        daemon.call("Decline", &("10.0.0.9:4000",)).await.is_err(),
-        "Decline on an id with no pending consent must fail"
-    );
+async fn accept_and_decline_are_gone() {
+    let daemon = Daemon::start("accept-gone", None).await;
+    for method in ["Accept", "Decline"] {
+        let err = daemon
+            .call(method, &("10.0.0.9:4000",))
+            .await
+            .expect_err("the method no longer exists");
+        assert_eq!(error_name(&err), UNKNOWN_METHOD, "{method}");
+    }
 }
 
 /// A token alone does not make an answer valid: no transfer waits, whatever the token and the
@@ -575,24 +574,24 @@ async fn the_firewall_check_answers_even_without_a_system_bus() {
 }
 
 #[tokio::test]
-async fn legacy_wifi_upgrade_write_never_grants_consent() {
-    let daemon = Daemon::start("legacy-wifi", None).await;
-    assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);
-
-    // The legacy property cannot carry the consent: it never turns it on...
-    daemon.set("WifiUpgrade", Variant::from(true)).await;
-    assert!(daemon.get::<bool>("WifiUpgrade").await);
-    assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);
-
-    // ...and any write through it takes a given consent back.
+async fn wifi_upgrade_is_read_only() {
+    let daemon = Daemon::start("wifi-read-only", None).await;
     daemon
         .call("RequestWifiUpgrade", &(true, true))
         .await
         .unwrap();
-    assert!(daemon.get::<bool>("InsecureHotspotAllowed").await);
-    daemon.set("WifiUpgrade", Variant::from(true)).await;
+    let saved = daemon.file("config/kuickshare/settings.json");
+
+    // A Set fails whatever the value, and changes neither the upgrade nor the consent.
+    for value in [false, true] {
+        let err = try_set(&daemon, "WifiUpgrade", Variant::from(value))
+            .await
+            .expect_err("WifiUpgrade must not be writable");
+        assert_eq!(error_name(&err), UNKNOWN_PROPERTY);
+    }
     assert!(daemon.get::<bool>("WifiUpgrade").await);
-    assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);
+    assert!(daemon.get::<bool>("InsecureHotspotAllowed").await);
+    assert_eq!(daemon.file("config/kuickshare/settings.json"), saved);
 }
 
 #[tokio::test]
@@ -679,7 +678,9 @@ async fn request_wifi_upgrade_disable_always_allowed() {
 // ---------------------------------------------------------------------------------------------
 
 const REQUIREMENTS_BLOCKED: &str = "io.github.the_beper.KuickShare1.Error.RequirementsBlocked";
-const ACCESS_DENIED: &str = "org.freedesktop.DBus.Error.AccessDenied";
+const UNKNOWN_METHOD: &str = "org.freedesktop.DBus.Error.UnknownMethod";
+// zbus 6.6 answers a Set on a property without a setter with UnknownProperty, not PropertyReadOnly.
+const UNKNOWN_PROPERTY: &str = "org.freedesktop.DBus.Error.UnknownProperty";
 const STATUSES: [&str; 5] = ["ready", "warning", "blocked", "unknown", "checking"];
 const CAPABILITY_STATUSES: [&str; 4] = ["available", "degraded", "unavailable", "unknown"];
 const CATEGORIES: [&str; 4] = ["critical", "warning", "security", "info"];
@@ -1070,7 +1071,7 @@ async fn disable_always_allowed() {
     assert!(daemon.get::<bool>("WifiUpgrade").await);
     assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);
 
-    // Turning off works through the method and through the setter, and revokes the consent.
+    // Turning off works, and revokes the consent.
     daemon
         .call("RequestWifiUpgrade", &(true, true))
         .await
@@ -1083,31 +1084,11 @@ async fn disable_always_allowed() {
     assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);
     assert!(!saved_wifi_upgrade(&daemon));
     // Off while off.
-    try_set(&daemon, "WifiUpgrade", Variant::from(false))
+    daemon
+        .call("RequestWifiUpgrade", &(false, false))
         .await
         .unwrap();
     assert!(!daemon.get::<bool>("WifiUpgrade").await);
-}
-
-#[tokio::test]
-async fn setter_cannot_bypass() {
-    let (system, daemon) = both_blocked("req-setter").await;
-    let before = system.snapshot();
-
-    // The legacy property goes through the same gate as the method.
-    let err = try_set(&daemon, "WifiUpgrade", Variant::from(true))
-        .await
-        .expect_err("the setter must not bypass the requirements gate");
-    assert_eq!(error_name(&err), ACCESS_DENIED);
-    assert!(!daemon.get::<bool>("WifiUpgrade").await);
-    assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);
-    assert!(!saved_wifi_upgrade(&daemon));
-    assert_eq!(system.snapshot(), before);
-
-    // Writing false is always fine.
-    try_set(&daemon, "WifiUpgrade", Variant::from(false))
-        .await
-        .unwrap();
 }
 
 #[tokio::test]
@@ -1117,18 +1098,14 @@ async fn no_implicit_consent() {
     let before = system.snapshot();
     assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);
 
-    // A check, a refresh and the setter never grant the consent or touch the firewall.
+    // A check, a refresh and the upgrade without the consent never grant it or touch the firewall.
     requirements(&daemon, true).await;
-    assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);
-    try_set(&daemon, "WifiUpgrade", Variant::from(true))
-        .await
-        .unwrap();
-    assert!(daemon.get::<bool>("WifiUpgrade").await);
     assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);
     daemon
         .call("RequestWifiUpgrade", &(true, false))
         .await
         .unwrap();
+    assert!(daemon.get::<bool>("WifiUpgrade").await);
     assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);
     requirements(&daemon, true).await;
     assert!(!daemon.get::<bool>("InsecureHotspotAllowed").await);

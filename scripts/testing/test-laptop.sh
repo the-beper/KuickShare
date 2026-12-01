@@ -105,15 +105,16 @@ cmd_run() {
         tries=$((tries + 1)); [ "$tries" -lt 30 ] || break
         sleep 1
     done
-    gdbus call --session --dest "$SERVICE" --object-path "$OBJECT" \
-        --method org.freedesktop.DBus.Properties.Set "$IFACE" WifiUpgrade "<true>" > "$logs/set-wifiupgrade.txt" 2>&1
+    call RequestWifiUpgrade true false > "$logs/set-wifiupgrade.txt" 2>&1
     bg "$logs/signals.log" gdbus monitor --session --dest "$SERVICE"
     if [ "${AUTO_ACCEPT:-0}" = 1 ]; then
         (
-            tail -n0 -F "$logs/daemon.log" | grep --line-buffered "Asking for user consent" | while read -r line; do
-                id=$(printf '%s' "$line" | sed -E 's/.*TransferMetadata \{ id: "([^"]*)".*/\1/')
+            tail -n0 -F "$logs/signals.log" | grep --line-buffered "TransferUpdated.*'state': <'WaitingForUserConsent'>" | while read -r line; do
+                id=$(printf '%s' "$line" | sed -E "s/.*TransferUpdated \\('([^']*)'.*/\\1/")
+                token=$(printf '%s' "$line" | sed -nE "s/.*'consent': <(uint64 )?([0-9]+)>.*/\\2/p")
+                { [ -n "$token" ] && [ "$token" != 0 ]; } || continue
                 echo "$(date -u +%T) accepting $id"
-                call Accept "$id"
+                call AnswerTransfer "$id" "$token" accept
             done
         ) > "$logs/auto-accept.log" 2>&1 &
         pids+=($!)

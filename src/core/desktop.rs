@@ -29,7 +29,7 @@ use zbus::{Connection, Fd, Variant, fdo};
 
 use crate::{
     app::Core,
-    consent::{Answer, By, ConsentError, Consents},
+    consent::{Answer, ConsentError, Consents},
     dbus::TransferEvent,
     history,
     notify::{
@@ -612,12 +612,12 @@ impl Desktop {
     ) -> bool {
         match button {
             Button::Consent { id, token } => match key {
-                ACCEPT => self.answer_consent(id, Some(*token), Answer::Accept).await,
+                ACCEPT => self.answer_consent(id, *token, Answer::Accept).await,
                 ACCEPT_AND_TRUST => {
-                    self.answer_consent(id, Some(*token), Answer::AcceptAndTrust)
+                    self.answer_consent(id, *token, Answer::AcceptAndTrust)
                         .await
                 }
-                DECLINE => self.answer_consent(id, Some(*token), Answer::Decline).await,
+                DECLINE => self.answer_consent(id, *token, Answer::Decline).await,
                 _ => false,
             },
             Button::Text { id, text } => match key {
@@ -666,11 +666,8 @@ impl Desktop {
     /// cannot be applied shows the prompt again without the choice: the transfer still waits.
     /// Nothing waits any more (a late click, an already answered consent, a stopped service):
     /// the prompt is over with no answer.
-    async fn answer_consent(&mut self, id: &str, token: Option<u64>, answer: Answer) -> bool {
-        match self
-            .consents
-            .resolve(id, token, answer, By::User, Instant::now())
-        {
+    async fn answer_consent(&mut self, id: &str, token: u64, answer: Answer) -> bool {
+        match self.consents.resolve(id, token, answer, Instant::now()) {
             Ok(resolved) => {
                 if answer == Answer::AcceptAndTrust
                     && let Some(mac) = resolved.mac

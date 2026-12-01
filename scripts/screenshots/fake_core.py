@@ -9,8 +9,6 @@ PATH = "/io/github/the_beper/KuickShare"
 IFACE = "io.github.the_beper.KuickShare1"
 
 XML = """<node><interface name="@IFACE@">
-<method name="Accept"><arg type="s" direction="in"/></method>
-<method name="Decline"><arg type="s" direction="in"/></method>
 <method name="Cancel"><arg type="s" direction="in"/></method>
 <method name="StartDiscovery"/><method name="StopDiscovery"/>
 <method name="SendFiles"><arg type="s" direction="in"/><arg type="as" direction="in"/></method>
@@ -24,7 +22,6 @@ XML = """<node><interface name="@IFACE@">
 <method name="ConfirmPairing"><arg type="b" direction="in"/></method>
 <method name="Unpair"><arg type="s" direction="in"/></method>
 <method name="TrustedDevices"><arg type="s" direction="out"/></method>
-<method name="AllowDevice"><arg type="s" direction="in"/></method>
 <method name="ForgetAllowed"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
 <method name="AllowedDevices"><arg type="s" direction="out"/></method>
 <method name="ResetSettings"/>
@@ -52,7 +49,7 @@ XML = """<node><interface name="@IFACE@">
 <property name="WindowOpen" type="b" access="readwrite"/>
 <property name="TransferBusy" type="b" access="read"/>
 <property name="VisibleUntil" type="x" access="read"/>
-<property name="WifiUpgrade" type="b" access="readwrite"/>
+<property name="WifiUpgrade" type="b" access="read"/>
 <property name="WifiAutoJoin" type="b" access="readwrite"/>
 <property name="InsecureHotspotAllowed" type="b" access="read"/>
 <property name="TrustedDevicesReset" type="b" access="read"/>

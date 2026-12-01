@@ -201,8 +201,6 @@ public:
     Q_INVOKABLE void pairWith(const QString &deviceId);
     Q_INVOKABLE void confirmPairing(bool accept);
     Q_INVOKABLE void unpair(const QString &fingerprint) { call(QStringLiteral("Unpair"), {fingerprint}); }
-    /// Always accept the sender of this transfer (matched by name and MAC address).
-    Q_INVOKABLE void allowDevice(const QString &transferId);
     Q_INVOKABLE void forgetAllowed(const QString &name, const QString &mac);
 
     Q_INVOKABLE void clearHistory();

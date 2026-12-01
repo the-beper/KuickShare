@@ -1286,14 +1286,6 @@ void CoreBridge::acknowledgeTrustedDevicesReset()
     callAsync(methodCall(iface, QStringLiteral("AcknowledgeTrustedDevicesReset")));
 }
 
-void CoreBridge::allowDevice(const QString &transferId)
-{
-    auto msg = methodCall(iface, QStringLiteral("AllowDevice"));
-    msg.setArguments({transferId});
-    callAsync(msg, [this]
-              { loadAllowedDevices(); });
-}
-
 void CoreBridge::forgetAllowed(const QString &name, const QString &mac)
 {
     auto msg = methodCall(iface, QStringLiteral("ForgetAllowed"));
