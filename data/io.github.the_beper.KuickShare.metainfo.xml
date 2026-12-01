@@ -9,6 +9,10 @@
   <url type="homepage">https://github.com/the-beper/KuickShare</url>
   <url type="bugtracker">https://github.com/the-beper/KuickShare/issues</url>
   <url type="vcs-browser">https://github.com/the-beper/KuickShare</url>
+  <url type="help">https://github.com/the-beper/KuickShare/blob/main/docs/usage.md</url>
+  <url type="contribute">https://github.com/the-beper/KuickShare/blob/main/CONTRIBUTING.md</url>
+  <url type="translate">https://github.com/the-beper/KuickShare/blob/main/CONTRIBUTING.md#translations</url>
+  <translation type="gettext">kuickshare</translation>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <description>

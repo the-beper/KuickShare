@@ -2,7 +2,17 @@
 
 The core daemon `kuickshared` exposes everything the shell does through one object on the session bus. Any other client can use it the same way. Design and security model: [architecture.md](architecture.md). End-user guide: [usage.md](usage.md).
 
-Contents: [Trying it](#trying-it) · [Methods](#methods) · [Properties](#properties) · [Signals](#signals) ([TransferUpdated](#transferupdated), [DeviceFound](#devicefound)) · [Answer errors](#answer-errors) · [Transfer states](#transfer-states) · [JSON results](#json-results) ([History](#history), [Paired computers](#paired-computers), [Always-accepted devices](#always-accepted-devices), [Wi-Fi requirements report](#wi-fi-requirements-report)) · [Behaviour](#behaviour) ([Pairing and the trust port](#pairing-and-the-trust-port)) · [How the shell uses it](#how-the-shell-uses-it) · [Guaranteed by tests](#guaranteed-by-tests)
+## Contents
+
+- [Trying it](#trying-it)
+- [Methods](#methods)
+- [Properties](#properties)
+- [Signals](#signals)
+- [Transfer states](#transfer-states)
+- [JSON results](#json-results)
+- [Behaviour](#behaviour)
+- [How the shell uses it](#how-the-shell-uses-it)
+- [Guaranteed by tests](#guaranteed-by-tests)
 
 | | |
 |---|---|

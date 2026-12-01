@@ -3,17 +3,20 @@
 > [!WARNING]
 > Experimental and off by default (`WifiUpgrade`, Settings → Wi-Fi Direct). Tested only with a Pixel 7 and a Galaxy A55 (Samsung Quick Share, Android 16) on MT7922 adapters; see [Verified](#verified) and [Limits and unverified](#limits-and-unverified). *(inferred)* marks a cause or claim taken from logs and code, not reproduced. Problems and fixes are welcome as issues and pull requests.
 
-| | |
-|---|---|
-| [What it does](#what-it-does) | The flow and the two directions |
-| [Requirements](#requirements) | Software, privileges, firewall, Flatpak |
-| [Checking the requirements](#checking-the-requirements) | What the app checks before you turn it on, and what it cannot |
-| [Behaviour](#behaviour) | Discovery, sending, trust, cancel |
-| [Timings](#timings-and-timeouts) | Scan windows, dial, watchdogs |
-| [Sending over GATT](#sending-over-gatt) | Phones without an L2CAP channel |
-| [Known behaviours](#known-behaviours) | Causes, handling and status |
-| [Verified](#verified) · [Limits and unverified](#limits-and-unverified) | What ran on hardware and what did not |
-| [Why not a P2P group](#why-not-a-p2p-group) · [Testing](#testing) · [References](#references) | |
+## Contents
+
+- [What it does](#what-it-does)
+- [Requirements](#requirements)
+- [Checking the requirements](#checking-the-requirements)
+- [Behaviour](#behaviour)
+- [Timings and timeouts](#timings-and-timeouts)
+- [Sending over GATT](#sending-over-gatt)
+- [Known behaviours](#known-behaviours)
+- [Verified](#verified)
+- [Limits and unverified](#limits-and-unverified)
+- [Why not a P2P group](#why-not-a-p2p-group)
+- [Testing](#testing)
+- [References](#references)
 
 ## What it does
 

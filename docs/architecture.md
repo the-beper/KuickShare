@@ -2,6 +2,8 @@
 
 How KuickShare is put together and what it does and does not protect against. For the D-Bus members see [dbus-api.md](dbus-api.md); for day-to-day use see [usage.md](usage.md); for reporting a vulnerability see [SECURITY.md](../SECURITY.md).
 
+## Contents
+
 - [Process model](#process-model)
 - [Transfer data flow](#transfer-data-flow)
 - [Transfer lifecycle](#transfer-lifecycle)
