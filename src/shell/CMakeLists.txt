@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(kuickshare VERSION 1.11.1 LANGUAGES CXX)
-# Defines BUILD_TESTING (ON by default): packages pass -DBUILD_TESTING=OFF, build/check.sh -DBUILD_TESTING=ON.
+# Defines BUILD_TESTING (ON by default): the payload and AppImage builds pass -DBUILD_TESTING=OFF, build/check.sh -DBUILD_TESTING=ON.
 include(CTest)
 add_compile_definitions(KUICKSHARE_VERSION="${PROJECT_VERSION}")
 
@@ -16,10 +16,10 @@ include(KDECompilerSettings NO_POLICY_SCOPE)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Path to the kuickshared cargo produced; packages and build-host-payload.sh pass it (absolute or relative to the source root), dev builds leave it empty and keep the target/debug link below.
-set(KUICKSHARED_PATH "" CACHE FILEPATH "Built kuickshared, installed next to the shell (system packages)")
+# Path to the kuickshared cargo produced; build/build-host-payload.sh passes it (absolute or relative to the source root), dev builds leave it empty and keep the target/debug link below.
+set(KUICKSHARED_PATH "" CACHE FILEPATH "Built kuickshared, installed next to the shell (the tarball payload)")
 
-find_package(Qt6 6.9 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Widgets)
+find_package(Qt6 6.11 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Widgets)
 find_package(KF6 REQUIRED COMPONENTS Kirigami I18n CoreAddons Crash DBusAddons)
 include(ECMFindQmlModule)
 ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
@@ -87,7 +87,7 @@ target_link_libraries(kuickshare PRIVATE
 # Qt 6.12+ (Arch) refuses executables that copy-relocate its data symbols.
 target_compile_options(kuickshare PRIVATE -mno-direct-extern-access)
 
-# The following install rules are what a system package gets with one `cmake --install --prefix /usr`: build/build-host-payload.sh stages its tarball payload from the same set (every file the payload needs must be listed here), a relative KUICKSHARED_PATH is resolved against the source root.
+# The following install rules are what the tarball payload gets: build/build-host-payload.sh stages it from the same set with one `cmake --install` into a DESTDIR (every file the payload needs must be listed here), a relative KUICKSHARED_PATH is resolved against the source root.
 install(TARGETS kuickshare ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 if(KUICKSHARED_PATH)
     # The daemon cargo builds, installed next to the shell: corebridge.cpp starts it from applicationDirPath().

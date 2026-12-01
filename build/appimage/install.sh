@@ -159,8 +159,9 @@ echo "KuickShare $(cat "$app/version") installed in $app. The files you installe
 echo "To remove it: $app/uninstall.sh"
 
 if [ "$launch" = 1 ] || [ "$restart" = 1 ]; then
-    # Run by the AppImage, this script inherits its environment: the installed program must not see it (APPIMAGE
-    # makes the shell act as the AppImage and write entries that point at the .AppImage file).
+    # Only the tarball runs this script, but it inherits the environment of whatever started it, an AppImage's
+    # variables included: the installed program must not see them (APPIMAGE makes the shell act as the AppImage and
+    # write entries that point at the .AppImage file).
     unset APPIMAGE APPDIR ARGV0 OWD
     setsid nohup "$bin/kuickshare" "$@" >/dev/null 2>&1 &
 fi

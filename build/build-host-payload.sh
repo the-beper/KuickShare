@@ -20,7 +20,7 @@ cmake -S src/shell -B dist/tmp/cmake-release -G Ninja -DCMAKE_BUILD_TYPE=Release
     -DKUICKSHARED_PATH="$root/target/release/kuickshared"
 cmake --build dist/tmp/cmake-release
 
-# One install: prefix /usr like the packages get, executables stripped, into a DESTDIR.
+# One install: prefix /usr, executables stripped, into a DESTDIR.
 tree=dist/tmp/installtree
 rm -rf "$tree"
 DESTDIR="$root/$tree" cmake --install dist/tmp/cmake-release --prefix /usr --strip
