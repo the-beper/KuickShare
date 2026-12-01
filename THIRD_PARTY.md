@@ -98,7 +98,7 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | serde | 1.0.229 | MIT OR Apache-2.0 |
 | serde_json | 1.0.154 | MIT OR Apache-2.0 |
 | sha2 | 0.11.3 | MIT OR Apache-2.0 |
-| snow | 0.10.0 | Apache-2.0 OR MIT |
+| snow | 0.10.3 | Apache-2.0 OR MIT |
 | tokio | 1.54.1 | MIT |
 | tracing | 0.1.44 | MIT |
 | tracing-subscriber | 0.3.23 | MIT |
@@ -107,14 +107,15 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 ### Transitive dependencies
 
 <details>
-<summary>223 crates</summary>
+<summary>214 crates</summary>
 
 | Crate | Version | License |
 | --- | --- | --- |
-| aead | 0.5.2 | MIT OR Apache-2.0 |
-| aes | 0.8.4 | MIT OR Apache-2.0 |
-| aes-gcm | 0.10.3 | Apache-2.0 OR MIT |
+| aead | 0.6.1 | MIT OR Apache-2.0 |
+| aes | 0.9.4 | MIT OR Apache-2.0 |
+| aes-gcm | 0.11.1 | Apache-2.0 OR MIT |
 | aho-corasick | 1.1.5 | Unlicense OR MIT |
+| arrayvec | 0.7.9 | MIT OR Apache-2.0 |
 | async-broadcast | 0.7.2 | MIT OR Apache-2.0 |
 | async-recursion | 1.2.0 | MIT OR Apache-2.0 |
 | async-trait | 0.1.92 | MIT OR Apache-2.0 |
@@ -122,30 +123,28 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | base64 | 0.23.1 | MIT OR Apache-2.0 |
 | base64ct | 1.8.3 | Apache-2.0 OR MIT |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |
-| blake2 | 0.10.6 | MIT OR Apache-2.0 |
-| block-buffer | 0.10.4 | MIT OR Apache-2.0 |
+| blake2 | 0.11.0 | MIT OR Apache-2.0 |
+| blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception |
 | block-buffer | 0.12.1 | MIT OR Apache-2.0 |
 | bluer | 0.17.4 | BSD-2-Clause |
 | bumpalo | 3.20.4 | MIT OR Apache-2.0 |
 | bytes | 1.12.2 | MIT |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
-| chacha20 | 0.9.1 | Apache-2.0 OR MIT |
 | chacha20 | 0.10.2 | MIT OR Apache-2.0 |
-| chacha20poly1305 | 0.10.1 | Apache-2.0 OR MIT |
-| cipher | 0.4.4 | MIT OR Apache-2.0 |
+| chacha20poly1305 | 0.11.0 | Apache-2.0 OR MIT |
+| cipher | 0.5.2 | MIT OR Apache-2.0 |
 | cmov | 0.5.4 | Apache-2.0 OR MIT |
 | const-oid | 0.10.3 | Apache-2.0 OR MIT |
+| constant_time_eq | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | cpubits | 0.1.1 | MIT OR Apache-2.0 |
-| cpufeatures | 0.2.17 | MIT OR Apache-2.0 |
 | cpufeatures | 0.3.1 | MIT OR Apache-2.0 |
 | crossbeam-queue | 0.3.14 | MIT OR Apache-2.0 |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
 | crypto-bigint | 0.7.11 | Apache-2.0 OR MIT |
-| crypto-common | 0.1.7 | MIT OR Apache-2.0 |
 | crypto-common | 0.2.2 | MIT OR Apache-2.0 |
-| ctr | 0.9.2 | MIT OR Apache-2.0 |
+| ctr | 0.10.1 | MIT OR Apache-2.0 |
 | ctutils | 0.4.8 | Apache-2.0 OR MIT |
-| curve25519-dalek | 4.1.3 | BSD-3-Clause |
+| curve25519-dalek | 5.1.0 | BSD-3-Clause |
 | curve25519-dalek-derive | 0.1.1 | MIT/Apache-2.0 |
 | custom_debug | 0.6.2 | Apache-2.0 OR MIT |
 | custom_debug_derive | 0.6.2 | Apache-2.0 OR MIT |
@@ -156,7 +155,6 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | dbus-crossroads | 0.5.3 | Apache-2.0/MIT |
 | dbus-tokio | 0.7.6 | Apache-2.0/MIT |
 | der | 0.8.3 | Apache-2.0 OR MIT |
-| digest | 0.10.7 | MIT OR Apache-2.0 |
 | digest | 0.11.3 | MIT OR Apache-2.0 |
 | dirs-sys | 0.5.0 | MIT OR Apache-2.0 |
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 |
@@ -172,7 +170,7 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
 | ff | 0.14.0 | MIT/Apache-2.0 |
-| fiat-crypto | 0.2.9 | MIT OR Apache-2.0 OR BSD-1-Clause |
+| fiat-crypto | 0.3.0 | MIT OR Apache-2.0 OR BSD-1-Clause |
 | flume | 0.12.0 | Apache-2.0/MIT |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | futures | 0.3.34 | MIT OR Apache-2.0 |
@@ -184,11 +182,9 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | futures-macro | 0.3.34 | MIT OR Apache-2.0 |
 | futures-sink | 0.3.34 | MIT OR Apache-2.0 |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 |
-| generic-array | 0.14.7 | MIT |
 | getrandom | 0.2.17 | MIT OR Apache-2.0 |
-| getrandom | 0.3.4 | MIT OR Apache-2.0 |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 |
-| ghash | 0.5.1 | Apache-2.0 OR MIT |
+| ghash | 0.6.0 | Apache-2.0 OR MIT |
 | group | 0.14.0 | MIT/Apache-2.0 |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
@@ -198,7 +194,7 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | ident_case | 1.0.1 | MIT/Apache-2.0 |
 | if-addrs | 0.15.0 | MIT OR BSD-3-Clause |
 | indexmap | 2.14.2 | Apache-2.0 OR MIT |
-| inout | 0.1.4 | MIT OR Apache-2.0 |
+| inout | 0.2.6 | MIT OR Apache-2.0 |
 | itertools | 0.15.0 | MIT OR Apache-2.0 |
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | js-sys | 0.3.107 | MIT OR Apache-2.0 |
@@ -225,7 +221,6 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | num-integer | 0.1.47 | MIT OR Apache-2.0 |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
-| opaque-debug | 0.3.1 | MIT OR Apache-2.0 |
 | option-ext | 0.2.0 | MPL-2.0 |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 |
 | p256 | 0.14.0 | Apache-2.0 OR MIT |
@@ -236,8 +231,8 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | pin-project-internal | 1.2.0 | Apache-2.0 OR MIT |
 | pin-project-lite | 0.2.18 | Apache-2.0 OR MIT |
 | pkcs8 | 0.11.0 | Apache-2.0 OR MIT |
-| poly1305 | 0.8.0 | Apache-2.0 OR MIT |
-| polyval | 0.6.2 | Apache-2.0 OR MIT |
+| poly1305 | 0.9.1 | Apache-2.0 OR MIT |
+| polyval | 0.7.3 | Apache-2.0 OR MIT |
 | primefield | 0.14.0 | Apache-2.0 OR MIT |
 | primeorder | 0.14.0 | Apache-2.0 OR MIT |
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 |
@@ -245,7 +240,6 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | prost | 0.14.6 | Apache-2.0 |
 | prost-derive | 0.14.6 | Apache-2.0 |
 | quote | 1.0.47 | MIT OR Apache-2.0 |
-| r-efi | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | r-efi | 6.0.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | rand_core | 0.10.1 | MIT OR Apache-2.0 |
 | redox_users | 0.5.3 | MIT |
@@ -261,7 +255,6 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | serde_derive | 1.0.229 | MIT OR Apache-2.0 |
 | serde_repr | 0.1.21 | MIT OR Apache-2.0 |
 | serdect | 0.4.3 | Apache-2.0 OR MIT |
-| sha2 | 0.10.9 | MIT OR Apache-2.0 |
 | sharded-slab | 0.1.7 | MIT |
 | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 |
 | signature | 3.0.0 | Apache-2.0 OR MIT |
@@ -295,12 +288,11 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | uds_windows | 1.2.1 | MIT |
 | unicase | 2.10.0 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
-| universal-hash | 0.5.1 | MIT OR Apache-2.0 |
+| universal-hash | 0.6.1 | MIT OR Apache-2.0 |
 | untrusted | 0.9.0 | ISC |
 | uuid | 1.29.3 | Apache-2.0 OR MIT |
 | valuable | 0.1.1 | MIT |
 | wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
-| wasip2 | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 |
 | wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 |
 | wasm-bindgen-macro-support | 0.2.130 | MIT OR Apache-2.0 |
@@ -320,7 +312,6 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | winnow | 1.0.5 | MIT |
-| wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | wnaf | 0.14.1 | Apache-2.0 OR MIT |
 | zbus | 5.19.0 | MIT |
 | zbus_macros | 5.19.0 | MIT |
