@@ -13,7 +13,7 @@ KuickShare has two programs. `kuickshared` is the background service: it speaks 
 
 ## Requirements
 
-- KDE Plasma 6. The AppImage and the Flatpak bring their own libraries (the Flatpak needs Flatpak and [Flathub](https://flathub.org/setup)). The tarball uses the system's Qt 6 (6.9 or newer) and KDE Frameworks 6: on Fedora, `kf6-kirigami`, `kf6-kirigami-addons` and `qt6-qtdeclarative`. The installer checks for them and prints the `dnf install` (or `pacman`) line if one is missing.
+- KDE Plasma 6. The AppImage and the Flatpak bring their own libraries (the Flatpak needs Flatpak and [Flathub](https://flathub.org/setup)). The tarball uses the system's Qt 6 (6.11 or newer) and KDE Frameworks 6: on Fedora, `kf6-kirigami`, `kf6-kirigami-addons` and `qt6-qtdeclarative`. The installer checks for them and prints the `dnf install` (or `pacman`) line if one is missing.
 - The computer and the phone on the same Wi-Fi network. Bluetooth finds devices and carries data only with the experimental [Wi-Fi upgrade](wifi-direct.md) on (the start of a transfer, slowly, until the Wi-Fi link takes over). Without a shared network, enable that upgrade.
 - A Google account is not needed and cannot be used.
 
@@ -87,7 +87,7 @@ To install KuickShare into `~/.local` with the system's libraries instead, use t
 
 ### Tarball
 
-For people who want neither the AppImage nor the Flatpak. It holds the program built against the system's Qt 6 and KDE Frameworks 6, and an installer that copies it into `~/.local`; afterwards the extracted folder can be deleted.
+For people who want neither the AppImage nor the Flatpak. It holds the program built against the system's Qt 6 and KDE Frameworks 6, and an installer that copies it into `~/.local`; afterwards the extracted folder can be deleted. It is tested on Fedora 45; other distributions with Qt 6.11 or newer and KF6, such as Arch, are not tested. Updates are manual: download the tarball again and rerun `install.sh`. To hear about new versions, watch the repository's releases on GitHub (Watch, Custom, Releases).
 
 ```sh
 tar xf KuickShare-x86_64.tar.gz
@@ -117,50 +117,9 @@ What the tarball installer writes, under `XDG_DATA_HOME` and `XDG_CONFIG_HOME` w
 
 Uninstalling removes all of these except the data listed under [Where things are stored](#where-things-are-stored), which `--purge` removes as well.
 
-### rpm
+### Moving from the 1.x packages
 
-For Fedora (and rpm distributions it is known to work on): a system package into `/usr`, managed by the rpm database like any other package. The latest release is always at `https://github.com/the-beper/KuickShare/releases/latest/download/KuickShare-x86_64.rpm`.
-
-```sh
-sudo dnf install ./KuickShare-x86_64.rpm
-```
-
-| Command | Effect |
-|---|---|
-| `sudo dnf install ./KuickShare-x86_64.rpm` | Install or update (also in the software center, by opening the file) |
-| `sudo dnf remove kuickshare` | Remove the program; settings, history and paired devices stay |
-
-The runtime dependencies (Qt 6, KDE Frameworks 6 and their QML modules) come from the distribution's repositories. Uninstalling leaves `~/.config/kuickshare/` (settings, history, paired devices); delete it by hand to purge.
-
-### deb
-
-For Ubuntu 26.04 and newer (apt distributions it is known to work on): a system package into `/usr`, managed by the dpkg database. The latest release is always at `https://github.com/the-beper/KuickShare/releases/latest/download/KuickShare-x86_64.deb`.
-
-```sh
-sudo apt install ./KuickShare-x86_64.deb
-```
-
-| Command | Effect |
-|---|---|
-| `sudo apt install ./KuickShare-x86_64.deb` | Install or update (also in the software center, by opening the file) |
-| `sudo apt remove kuickshare` | Remove the program; settings, history and paired devices stay |
-
-Uninstalling leaves `~/.config/kuickshare/` (settings, history, paired devices); delete it by hand to purge.
-
-### Arch package
-
-For Arch Linux: a system package into `/usr`, managed by pacman like any other. The latest release is always at `https://github.com/the-beper/KuickShare/releases/latest/download/KuickShare-x86_64.pkg.tar.zst`.
-
-```sh
-sudo pacman -U ./KuickShare-x86_64.pkg.tar.zst
-```
-
-| Command | Effect |
-|---|---|
-| `sudo pacman -U ./KuickShare-x86_64.pkg.tar.zst` | Install or update; later updates are manual (this package is not in a repository) |
-| `sudo pacman -R kuickshare` | Remove the program; settings, history and paired devices stay |
-
-Uninstalling leaves `~/.config/kuickshare/` (settings, history, paired devices); delete it by hand to purge.
+Version 2.0.0 no longer ships the rpm, deb and Arch packages. Remove the package first: `sudo dnf remove kuickshare`, `sudo apt remove kuickshare` or `sudo pacman -R kuickshare`. The tarball and the AppImage use the same data folders as the packages (`~/.config/kuickshare`, `~/.local/share/kuickshare`), so settings, history and paired devices stay. The Flatpak keeps its data in `~/.var/app/io.github.the_beper.KuickShare` and starts fresh. On Ubuntu 26.04 (Qt 6.10) the tarball does not run: use the AppImage or the Flatpak.
 
 ## First run
 
@@ -406,7 +365,7 @@ Open it with `Ctrl+,`, from the menu, or from the tray. Changes apply at once an
 | History | Delete entries after | Never | Never, 1, 7, 30 or 90 days. Applied at startup, when the history is read and when a transfer is added |
 | Startup | Start at login | Off | Writes the autostart entry; the service starts and the shell exits, so only the tray shows it. An entry added from Plasma's System Settings → Autostart is a copy of the menu entry and opens the window; the app rewrites it the next time it runs, so the following login starts hidden. The entry points at the running binary, so switch it off and on again after moving the installation |
 | Integration | Keep running in the background | On | Shows the tray icon while the service runs. Off, nothing appears while no window is open, and closing the window stops the service with it |
-| Integration | Show in Dolphin’s context menu | On | Adds or removes **Send With KuickShare**. Kept in line with the setting: written in your home if on and no copy exists there or in a system folder, removed if off (not in the AppImage, which adds it only when you say so). A package that does not ship the entry still gets the menu. Uninstalling the package leaves the copy in your home: remove `~/.local/share/kio/servicemenus/kuickshare-send.desktop` |
+| Integration | Show in Dolphin’s context menu | On | Adds or removes **Send With KuickShare**. Kept in line with the setting: written in your home if on and no copy exists there or in a system folder, removed if off (not in the AppImage, which adds it only when you say so) |
 | Wi-Fi Networks | Join shared networks automatically | Off | Connects this computer when a phone shares a Wi-Fi network, without asking; the current Wi-Fi connection may be replaced. A notification reports success or failure; see [Wi-Fi networks](#receiving) |
 | Wi-Fi Direct | Receive and send without a shared network | Off | Experimental; see [Without a shared network](#without-a-shared-network-experimental) |
 | Reset | Reset Preferences… | | Restores every setting to its default, including autostart off and the Dolphin entry on. History, paired and trusted devices are kept |
