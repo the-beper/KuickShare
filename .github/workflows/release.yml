@@ -1,9 +1,12 @@
 name: Release
 
 # Pushing a tag vX.Y.Z builds, verifies, signs and publishes the release in separate jobs of one run, all for the same
-# commit (github.sha). See CONTRIBUTING.md, Releases, for the order and for how to recover from a failed run.
+# commit (github.sha). A tag vX.Y.Z-rc.N (N from 1) is a release candidate: the same jobs, key and approval, on the Flatpak branch
+# beta (see below). See CONTRIBUTING.md, Releases, for the order and for how to recover from a failed run.
 #
-#   validate        the tag names the version of the sources and the commit, which is on main
+#   validate        the tag names the version of the sources and the commit, which is on main; for a release the scripts of the last
+#                   candidate are the ones it runs. Its outputs are the version (X.Y.Z, also for a candidate), the tag and the
+#                   Flatpak branch (stable or beta), which the Flatpak jobs get as KUICKSHARE_FLATPAK_BRANCH
 #   ci-gate         the protection of the environment release-signing and no signing key outside it (a push and a manual run),
 #                   then the CI run for that commit, pushed to main, finished green (a tag push only)
 #   build-*         build and test the AppImage, the tarball and the Flatpak. No
@@ -26,6 +29,16 @@ name: Release
 #   post-publish    after the publication, on a clean runner: the release attestation, the downloads and the Flatpak repository
 #                   as a user gets them. A failure is an alarm, the release is public already
 #
+# A release candidate differs from a release in these places, and in no other job or step:
+#   validate        the tag is vX.Y.Z-rc.N and the first <release> of the metainfo is that candidate; the branch output is beta
+#   build-flatpak   builds the ref .../beta on an empty folder, not on a clone of gh-pages
+#   prepare-flatpak a new repository with the app ref alone: no read of gh-pages or of the published releases, no appstream data
+#   check-flatpak, sign-flatpak, finish-flatpak, check-bundle   every script takes the app ref from KUICKSHARE_FLATPAK_BRANCH and
+#                   refuses the ref of the other branch; the key signs the app ref alone; finish-flatpak writes no site archive
+#   publish         the pre-release step: no site, the draft is created with --prerelease and published with --prerelease
+#                   --latest=false, gh-pages is never touched and Pages is not polled
+#   post-publish    downloads from releases/download/<tag> (releases/latest stays on the latest release) and checks no Flatpak repository
+#
 # A manual run (Actions, Release, Run workflow, no input) builds, prepares and checks on the runners and never signs or
 # publishes: validate takes the version from the sources, and sign-flatpak, which finish-flatpak and everything after it need,
 # runs on a tag push only. A dispatched branch runs its own copy of this file, so the `if:` of sign-flatpak is no protection of
@@ -38,8 +51,8 @@ on:
 permissions: {}
 
 # One run at a time per group, and a running one is never cancelled (it may have written something already). GitHub keeps
-# one pending run per group and a newer one replaces it, so a manual run and a candidate tag (vX.Y.Z-rc.N, refused by
-# validate for now) each have a group of their own: neither can replace a pending release run.
+# one pending run per group and a newer one replaces it, so a manual run and a candidate tag (vX.Y.Z-rc.N) each have a group of
+# their own: neither can replace a pending release run.
 concurrency:
   group: ${{ github.event_name == 'push' && (contains(github.ref, '-rc.') && 'release-candidate' || 'release') || 'release-build-only' }}
   cancel-in-progress: false
@@ -67,6 +80,7 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version || steps.current.outputs.version }}
       tag: ${{ steps.check.outputs.tag || steps.current.outputs.tag }}
+      branch: ${{ steps.check.outputs.branch || steps.current.outputs.branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,6 +95,8 @@ jobs:
         id: check
         env:
           RELEASE_TAG: ${{ github.ref_name }}
+          # The promotion of a candidate asks GitHub whether its release is a published pre-release (contents: read is enough).
+          GH_TOKEN: ${{ github.token }}
         run: build/release/check-version.sh
 
       # No tag in a manual run: the three version files must still agree with each other, and the commit is the one of the run.
@@ -169,7 +185,10 @@ jobs:
           podman pull ghcr.io/the-beper/kuickshare-appimage:arch@sha256:bfb963dcae1a59f254a6e50ee1f7ba1327d7612828d58eec405f151d3b2273e7
           podman tag ghcr.io/the-beper/kuickshare-appimage:arch@sha256:bfb963dcae1a59f254a6e50ee1f7ba1327d7612828d58eec405f151d3b2273e7 localhost/kuickshare-appimage:arch
 
+      # A candidate's AppImage follows its own tag for updates, so no updater offers it the latest stable release as an update.
       - name: Build the AppImage
+        env:
+          KUICKSHARE_UPDATE_CHANNEL: ${{ needs.validate.outputs.branch == 'beta' && needs.validate.outputs.tag || 'latest' }}
         run: build/build-appimage.sh
 
       - name: Test
@@ -251,6 +270,9 @@ jobs:
   # namespace only (build/flatpak/build-flatpak.sh). Pinned runner image, as the jobs that prepare, sign and finish the repository: the same podman, flatpak and ostree.
   build-flatpak:
     needs: validate
+    # An empty value is refused by every script (flatpak-lib.sh), so a lost output cannot turn a candidate into a release.
+    env:
+      KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -264,9 +286,14 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      # Anonymous: the repository is public. No gh-pages yet means the first release; any other failure fails the job.
+      # Anonymous: the repository is public. No gh-pages yet means the first release; any other failure fails the job. A candidate
+      # is built on an empty folder: its repository has no history and gh-pages is not read.
       - name: Fetch the published repository
         run: |
+          if [ "$KUICKSHARE_FLATPAK_BRANCH" = beta ]; then
+            mkdir pages
+            exit 0
+          fi
           url="https://github.com/$GITHUB_REPOSITORY.git"
           heads=$(git ls-remote --heads "$url" gh-pages)
           if [ -n "$heads" ]; then
@@ -327,6 +354,8 @@ jobs:
   # the same flatpak and ostree, and CI's repo-update job proves client updates on that very image.
   prepare-flatpak:
     needs: [validate, build-flatpak]
+    env:
+      KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -379,6 +408,8 @@ jobs:
   # checks it again against what prepare and build reported. The environment approval is asked only when this job is green.
   check-flatpak:
     needs: [validate, build-flatpak, prepare-flatpak]
+    env:
+      KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -443,6 +474,8 @@ jobs:
   # --privileged: signing needs no sandbox.
   sign-flatpak:
     needs: [validate, ci-gate, build-appimage, build-tarball, build-flatpak, prepare-flatpak, check-flatpak]
+    env:
+      KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
     # Not on a manual run: finish-flatpak and everything after it need this job, so they are skipped with it.
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
@@ -522,6 +555,8 @@ jobs:
   # bundle of the release from the signed repository (asset-flatpak).
   finish-flatpak:
     needs: [validate, build-flatpak, prepare-flatpak, sign-flatpak]
+    env:
+      KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -568,7 +603,9 @@ jobs:
           EXPECT_BASE_SHA: ${{ needs.prepare-flatpak.outputs.base_sha }}
         run: build/release/finish-flatpak-repo.sh flatpak-prepared/prepared.tar flatpak-prepared/sign-list.txt flatpak-signed/signed-repo.tar flatpak-refs/refs.txt flatpak-site
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # Only a release has a site; a candidate is published as its bundle alone.
+      - if: needs.validate.outputs.branch != 'beta'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flatpak-site
           path: flatpak-site/site.tar
@@ -622,6 +659,7 @@ jobs:
         env:
           EXPECT_SHA256_FLATPAK: ${{ needs.finish-flatpak.outputs.flatpak_sha256 }}
           EXPECT_REFS_SHA256: ${{ needs.build-flatpak.outputs.refs_sha256 }}
+          KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
         run: build/release/check-flatpak-bundle.sh asset-flatpak/KuickShare-x86_64.flatpak flatpak-refs/refs.txt
 
   # The files the build jobs made and the bundle finish-flatpak made from the signed repository: the exact set, the hashes the
@@ -727,12 +765,16 @@ jobs:
           name: release-assets
           path: release-assets
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      # A release (anything that is not a candidate: publish.sh refuses site inputs for a candidate tag and requires them for a release,
+      # so a lost output cannot publish the wrong kind) publishes the site; a candidate has none.
+      - if: needs.validate.outputs.branch != 'beta'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: flatpak-site
           path: flatpak-site
 
       - name: Publish
+        if: needs.validate.outputs.branch != 'beta'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
@@ -743,11 +785,22 @@ jobs:
           SITE_BASE_SHA: ${{ needs.finish-flatpak.outputs.base_sha }}
         run: build/release/publish.sh
 
+      - name: Publish the candidate (pre-release, no site)
+        if: needs.validate.outputs.branch == 'beta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          ASSETS_DIR: release-assets
+          EXPECT_SUMS_SHA256: ${{ needs.verify.outputs.sums_sha256 }}
+        run: build/release/publish.sh
+
   # After the publication, on a clean runner with no write permission: the release as a user gets it. It runs when the release
   # is public already, so a failure is an alarm (CONTRIBUTING.md, Releases, When a run fails), not a block. Not run by a manual
   # run: it needs publish.
   post-publish:
     needs: [validate, publish]
+    env:
+      KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -769,6 +822,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
-          # The one place that names where the files are downloaded from
-          DOWNLOAD_BASE_URL: https://github.com/${{ github.repository }}/releases/latest/download
+          # The one place that names where the files are downloaded from: releases/latest is the latest release, which a candidate
+          # never is, so a candidate is downloaded from the URL of its own tag.
+          DOWNLOAD_BASE_URL: https://github.com/${{ github.repository }}/releases/${{ needs.validate.outputs.branch == 'beta' && format('download/{0}', needs.validate.outputs.tag) || 'latest/download' }}
         run: build/release/post-publish.sh

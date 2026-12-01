@@ -15,6 +15,8 @@
 #      the installed one. There are no static deltas: the client fetches objects.
 #      (A summary signed by another key alone is not refused by Flatpak 1.14 when the commits carry a trusted signature, so that
 #      case is not asserted: the commit signature is what protects an installed client.)
+#   4. Last, the release candidate path (KUICKSHARE_FLATPAK_BRANCH=beta): a repository of its own with the app ref beta alone goes through
+#      the same scripts, and its bundle installs beside the stable app (which stays at its commit); `flatpak make-current` switches back.
 # The application is the one the build made: pass its repository (default dist/flatpak-repo, as build-flatpak.sh leaves it).
 # Runs where flatpak, ostree, gpg, git, python3 and curl are installed; CI runs it on plain ubuntu-24.04 with the apt packages the release's
 # signing job installs, plus librsvg2-common (the re-export below validates an SVG icon). Needs no D-Bus and no bwrap (verified in a
@@ -212,4 +214,42 @@ update || fail "the update to the repository signed the new way failed"
 [ "$(installed)" = "$c2" ] || fail "the installed commit is $(installed), not $c2"
 if tail -n +"$((before + 1))" "$work/http.log" | grep -q '/repo/deltas/'; then fail "the client asked for a static delta, and the site has none"; fi
 echo "ok: the client updated from $c1 to $c2 (child of $c1), without static deltas"
+
+# ---- a release candidate: the beta bundle installs beside the stable app, and make-current switches back ----
+# The candidate path of the release scripts (KUICKSHARE_FLATPAK_BRANCH=beta): a repository of its own made on an empty folder, the app
+# ref beta alone, no appstream data, no gh-pages. The bundle goes into the client that has the stable app from the remote.
+beta_ref=app/$id/x86_64/beta
+flatpak build-export --disable-sandbox "$work/changed-beta" "$work/tree" beta
+mkdir -p "$work/beta-pages"
+ostree --repo="$work/beta-pages/repo" init --mode=archive-z2
+ostree --repo="$work/beta-pages/repo" pull-local "$work/changed-beta" "$beta_ref"
+(
+    export KUICKSHARE_FLATPAK_BRANCH=beta
+    "$root/build/release/export-flatpak-commits.sh" "$work/beta-pages" "$work/beta-commits"
+    beta_refs=$(sha256sum "$work/beta-commits/refs.txt" | cut -d' ' -f1)
+    EXPECT_COMMITS_SHA256=$(sha256sum "$work/beta-commits/flatpak-commits.tar" | cut -d' ' -f1) EXPECT_REFS_SHA256=$beta_refs \
+        GITHUB_OUTPUT=$work/ci/beta-prepare.out "$root/build/release/prepare-flatpak-repo.sh" "$work/beta-commits/flatpak-commits.tar" "$work/beta-prepared"
+    EXPECT_PREPARED_SHA256=$(sed -n 's/^prepared_sha256=//p' "$work/ci/beta-prepare.out") EXPECT_SIGNLIST_SHA256=$(sed -n 's/^signlist_sha256=//p' "$work/ci/beta-prepare.out") \
+        EXPECT_BASE_SHA=- EXPECT_REFS_SHA256=$beta_refs GITHUB_OUTPUT=$work/ci/beta-check.out EXPECT_HEADS_SHA256=$(sed -n 's/^heads_sha256=//p' "$work/ci/beta-prepare.out") \
+        "$root/build/release/sign-flatpak-repo.sh" --check "$work/beta-prepared/prepared.tar" "$work/beta-prepared/sign-list.txt" "$work/beta-commits/refs.txt" "$work/beta-checked"
+    EXPECT_CHECKED_SHA256=$(sed -n 's/^checked_sha256=//p' "$work/ci/beta-check.out") EXPECT_SIGNLIST_SHA256=$(sed -n 's/^signlist_sha256=//p' "$work/ci/beta-prepare.out") \
+        EXPECT_REFS_SHA256=$beta_refs EXPECT_HEADS_SHA256=$(sed -n 's/^heads_sha256=//p' "$work/ci/beta-prepare.out") \
+        "$root/build/release/sign-flatpak-repo.sh" --unpack "$work/beta-checked/checked-repo.tar" "$work/beta-checked/sign-list.txt" "$work/beta-commits/refs.txt" "$work/beta-signwork"
+    FLATPAK_GPG_PRIVATE_KEY=$(GNUPGHOME=$work/key-a gpg --batch --pinentry-mode loopback --passphrase '' --armor --export-secret-keys "$fpr_a") \
+        GITHUB_OUTPUT=$work/ci/beta-sign.out "$root/build/release/sign-flatpak-repo.sh" --sign "$work/beta-signwork" "$work/beta-signed-repo"
+    EXPECT_PREPARED_SHA256=$(sed -n 's/^prepared_sha256=//p' "$work/ci/beta-prepare.out") EXPECT_SIGNLIST_SHA256=$(sed -n 's/^signlist_sha256=//p' "$work/ci/beta-prepare.out") \
+        EXPECT_BASE_SHA=- EXPECT_SIGNED_SHA256=$(sed -n 's/^signed_sha256=//p' "$work/ci/beta-sign.out") EXPECT_REFS_SHA256=$beta_refs \
+        "$root/build/release/finish-flatpak-repo.sh" "$work/beta-prepared/prepared.tar" "$work/beta-prepared/sign-list.txt" "$work/beta-signed-repo/signed-repo.tar" "$work/beta-commits/refs.txt" "$work/beta-signed"
+    EXPECT_SHA256_FLATPAK=$(sha256sum "$work/beta-signed/KuickShare-x86_64.flatpak" | cut -d' ' -f1) EXPECT_REFS_SHA256=$beta_refs \
+        "$root/build/release/check-flatpak-bundle.sh" "$work/beta-signed/KuickShare-x86_64.flatpak" "$work/beta-commits/refs.txt"
+)
+[ ! -e "$work/beta-signed/site.tar" ] || fail "a candidate has a site archive"
+flatpak install --user --noninteractive -y --no-deps --no-related --bundle "$work/beta-signed/KuickShare-x86_64.flatpak"
+[ -n "$(flatpak info --user --show-commit "$id" beta)" ] || fail "the beta bundle did not install"
+[ "$(readlink "$FLATPAK_USER_DIR/app/$id/current")" = x86_64/beta ] || fail "current is $(readlink "$FLATPAK_USER_DIR/app/$id/current") after the beta install, not x86_64/beta"
+[ "$(flatpak info --user --show-commit "$id" stable)" = "$c2" ] || fail "the stable app is not at $c2 after installing the beta bundle (it should install beside it)"
+echo "ok: the beta bundle installed beside the stable app, which is still at $c2"
+flatpak make-current --user "$id" stable
+[ "$(readlink "$FLATPAK_USER_DIR/app/$id/current")" = x86_64/stable ] || fail "make-current did not make the stable branch the current one"
+echo "ok: flatpak make-current --user $id stable switched back to the stable app"
 echo "done"

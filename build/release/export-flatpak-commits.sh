@@ -2,8 +2,9 @@
 # Takes the commits a Flatpak build added to the published repository out of it, without any signature, so that a job
 # that holds no key can hand them to the one that does.
 #   export-flatpak-commits.sh <pages-dir> <out-dir>
-# <pages-dir> is a clone of the gh-pages branch (or an empty directory for the first release) that
-# build-flatpak.sh exported its build into (KUICKSHARE_FLATPAK_REPO=<pages-dir>/repo). If the commit of the app ref
+# <pages-dir> is a clone of the gh-pages branch (or an empty directory for the first release, and always for a release candidate) that
+# build-flatpak.sh exported its build into (KUICKSHARE_FLATPAK_REPO=<pages-dir>/repo). KUICKSHARE_FLATPAK_BRANCH (optional, stable by
+# default, or beta) names the branch of the ref to export (flatpak-lib.sh); a candidate is built on no clone of gh-pages. If the commit of the app ref
 # ($app_ref, flatpak-lib.sh) is not the published one, it is copied (ostree pull-local, so its checksum does not change) into a
 # fresh repository <out-dir>/repo, and <out-dir>/refs.txt records what was done; the other refs of the build (the Debug and
 # Locale extensions) are left out:
@@ -28,7 +29,10 @@ repo=$pages/repo
 mkdir -p "$repo/refs/heads" "$repo/refs/mirrors" "$repo/refs/remotes" "$repo/tmp"
 
 base=-
-if [ -d "$pages/.git" ]; then base=$(git -C "$pages" rev-parse HEAD); fi
+if [ -d "$pages/.git" ]; then
+    [ "$branch" = stable ] || bad_input "$pages is a clone of gh-pages: a release candidate is built on an empty directory"
+    base=$(git -C "$pages" rev-parse HEAD)
+fi
 rm -rf "$out/repo" "$out/refs.txt" "$out/flatpak-commits.tar"
 ostree --repo="$out/repo" init --mode=archive-z2
 printf 'base\t%s\n' "$base" > "$out/refs.txt"

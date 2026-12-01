@@ -14,16 +14,21 @@
 #   4. appimagetool writes the AppImage with update information and the .zsync file.
 # The Podman volume "kuickshare-appimage" caches the cargo registry; "podman volume rm kuickshare-appimage" clears it.
 # Nothing is installed on the host.
+# KUICKSHARE_UPDATE_CHANNEL (optional) is the release the embedded update information follows: latest (the default, for CI and the stable
+# releases) or the tag vX.Y.Z-rc.N of a release candidate, whose AppImage then is never offered an update (an updater looks at its own
+# tag, and the stable release is not a newer version of it). The release workflow passes the tag for a candidate.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
+channel=${KUICKSHARE_UPDATE_CHANNEL-latest}
+printf '%s\n' "$channel" | grep -Eq '^(latest|v[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]*)$' || { echo "KUICKSHARE_UPDATE_CHANNEL must be latest or a tag vX.Y.Z-rc.N, not '$channel'" >&2; exit 2; }
 
 if [ ! -e /run/.containerenv ]; then
     image=localhost/kuickshare-appimage:arch
     podman image exists "$image" || podman build -t "$image" -f "$root/build/appimage/Containerfile.arch" "$root/build/appimage"
     podman volume exists kuickshare-appimage || podman volume create kuickshare-appimage >/dev/null
     exec podman run --rm -i --userns=keep-id --network=host --security-opt label=disable \
-        -e HOME=/cache/home -e CARGO_HOME=/cache/cargo \
+        -e HOME=/cache/home -e CARGO_HOME=/cache/cargo -e KUICKSHARE_UPDATE_CHANNEL \
         -v kuickshare-appimage:/cache -v "$root:$root" -w "$root" \
         "$image" "$root/build/build-appimage.sh"
 fi
@@ -111,8 +116,8 @@ mkdir -p dist
 out=KuickShare-$arch.AppImage
 rm -f "dist/$out" "dist/$out.zsync"
 OUTPATH=$root/dist OUTNAME=$out \
-    UPINFO="gh-releases-zsync|the-beper|KuickShare|latest|$out.zsync" \
+    UPINFO="gh-releases-zsync|the-beper|KuickShare|$channel|$out.zsync" \
     quick-sharun --make-appimage
 [ -f "dist/$out.zsync" ] || { echo "no .zsync file was written" >&2; exit 1; }
-"dist/$out" --appimage-updateinfo | grep -q "^gh-releases-zsync|the-beper|KuickShare|latest|$out.zsync$" || { echo "wrong update information" >&2; exit 1; }
+"dist/$out" --appimage-updateinfo | grep -qx "gh-releases-zsync|the-beper|KuickShare|$channel|$out.zsync" || { echo "wrong update information" >&2; exit 1; }
 echo "Built dist/$out ($(du -h "dist/$out" | cut -f1))"

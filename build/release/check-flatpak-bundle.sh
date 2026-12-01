@@ -13,6 +13,7 @@
 #   RUNNER_TEMP                                 (optional) where scratch files go, default $TMPDIR, then /tmp
 #   SIGNING_PUBKEY                              (optional) the public key, default build/flatpak/signing-key.asc
 #   KUICKSHARE_ROOT                             (optional) the checkout whose HEAD is compared
+#   KUICKSHARE_FLATPAK_BRANCH                   (optional) stable (default) or beta, as in flatpak-lib.sh: the app ref whose commit refs.txt must list and the bundle must install
 # Refuses to run when FLATPAK_GPG_PRIVATE_KEY is set. Needs flatpak, ostree, gpg 2.2+, git. Exit codes: 0 ok, 1 a check failed,
 # 2 bad input or the secret is set.
 # shellcheck disable=SC2154 # $app_id and $app_ref come from flatpak-lib.sh

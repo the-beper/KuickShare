@@ -17,6 +17,9 @@
 #   RUNNER_TEMP              where the scratch directory goes (default $TMPDIR, then /tmp)
 #   SIGNING_PUBKEY           (optional) the public key of the repository, default build/flatpak/signing-key.asc
 #   KUICKSHARE_ROOT          (optional) the checkout whose HEAD is compared
+#   KUICKSHARE_FLATPAK_BRANCH  (optional) stable (default) or beta, as in flatpak-lib.sh: the ref of the build must be of that branch.
+#                            A candidate (beta) is made on an empty repository, with no read of gh-pages or of the published
+#                            releases (so no gh call), has no appstream data, signs its app ref alone, and refuses a refs.txt that has a base.
 # Refuses a gh-pages whose signed app head is older than the newest published release, and no gh-pages while one is published
 # (see the comments where they are checked). GH_TOKEN is read at the start and given to gh only.
 # Refuses to run when FLATPAK_GPG_PRIVATE_KEY is set. The GPGKey of the .flatpakrepo is SIGNING_PUBKEY, dearmored; a published
@@ -76,7 +79,12 @@ printf '%s\n' "$want_fpr" | grep -Eq '^[0-9A-F]{40}$' || bad_input "cannot read 
 
 # Releases that are published: the anchor outside gh-pages for the check against a rolled-back gh-pages below. The newest
 # non-draft vX.Y.Z release that has the Flatpak bundle (a release made by hand has no files and was never on Pages).
-GH_TOKEN=$gh_token gh api --paginate "repos/${GITHUB_REPOSITORY:?}/releases?per_page=100" > "$tmp/releases.json" || bad_input "cannot list the releases of $GITHUB_REPOSITORY (gh needs GH_TOKEN)"
+# A candidate is on no site, so it has no anchor and lists none.
+if [ "$branch" = stable ]; then
+    GH_TOKEN=$gh_token gh api --paginate "repos/${GITHUB_REPOSITORY:?}/releases?per_page=100" > "$tmp/releases.json" || bad_input "cannot list the releases of $GITHUB_REPOSITORY (gh needs GH_TOKEN)"
+else
+    echo '[]' > "$tmp/releases.json"
+fi
 published=$(python3 -I - "$tmp/releases.json" << 'PY'
 import json
 import re
@@ -102,16 +110,21 @@ PY
 ) || bad_input "cannot read the list of releases"
 
 # ---- the published repository ----
-heads=$(git ls-remote --heads "$remote" gh-pages | cut -f1)
 site=$tmp/site
-if [ "$base" = - ]; then
-    [ -z "$heads" ] || stale "the build saw no gh-pages, but it exists now ($heads)"
-    [ -z "$published" ] || fail "there is no gh-pages, but $published is published: gh-pages was deleted. Restore it first (CONTRIBUTING.md, Releases, When a run fails)"
+if [ "$branch" = beta ]; then
+    # A candidate has a repository of its own: gh-pages, which exists, is not read (read_refs made sure the build had no base).
     mkdir "$site"
 else
-    [ "$heads" = "$base" ] || stale "gh-pages is $heads, the build started from $base"
-    git clone --quiet --depth 1 --branch gh-pages "$remote" "$site"
-    [ "$(git -C "$site" rev-parse HEAD)" = "$base" ] || stale "the clone of gh-pages is not at $base"
+    heads=$(git ls-remote --heads "$remote" gh-pages | cut -f1)
+    if [ "$base" = - ]; then
+        [ -z "$heads" ] || stale "the build saw no gh-pages, but it exists now ($heads)"
+        [ -z "$published" ] || fail "there is no gh-pages, but $published is published: gh-pages was deleted. Restore it first (CONTRIBUTING.md, Releases, When a run fails)"
+        mkdir "$site"
+    else
+        [ "$heads" = "$base" ] || stale "gh-pages is $heads, the build started from $base"
+        git clone --quiet --depth 1 --branch gh-pages "$remote" "$site"
+        [ "$(git -C "$site" rev-parse HEAD)" = "$base" ] || stale "the clone of gh-pages is not at $base"
+    fi
 fi
 repo=$site/repo
 if [ ! -d "$repo" ]; then ostree --repo="$repo" init --mode=archive-z2; fi
@@ -185,8 +198,12 @@ for ref in "$@"; do
     [ "$(ostree --repo="$repo" rev-parse "$ref")" = "$want" ] || fail "$ref is not at the exported commit after the pull"
 done
 
-# ---- finish it, unsigned: summary, appstream data (new commits, unsigned), the files users add the repository with ----
-"$tools/build/flatpak/publish-repo.sh" "$site" "$SITE_URL"
+# ---- finish it, unsigned: summary, appstream data (new commits, unsigned) for a release only, the files users add the repository with ----
+if [ "$branch" = beta ]; then
+    "$tools/build/flatpak/publish-repo.sh" --no-appstream "$site" "$SITE_URL"
+else
+    "$tools/build/flatpak/publish-repo.sh" "$site" "$SITE_URL"
+fi
 
 # ---- what the signing job signs: the refs that are not what gh-pages has, and nothing unexpected ----
 : > "$tmp/sign-list.txt"

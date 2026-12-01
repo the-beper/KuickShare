@@ -46,7 +46,7 @@ mkdir -m 700 "$GNUPGHOME"
 
 rel=$repo_root/build/release
 app_id=io.github.the_beper.KuickShare
-total=60
+total=70
 n=0
 passed=0
 failed=0
@@ -210,6 +210,7 @@ XML
     ATTEST_BY_HAND=
     DOWNLOAD_BASE_URL=https://github.example/$GITHUB_REPOSITORY/releases/latest/download
     FAKE_DOWNLOAD_URL=$DOWNLOAD_BASE_URL
+    FAKE_DOWNLOAD_TAG=
     FAKE_PAGES_ORIGIN=$origin
     FAKE_PAGES_URL=$SITE_URL
     FAKE_PAGES_STALE=
@@ -223,8 +224,8 @@ XML
     export RELEASE_TAG GITHUB_SHA GITHUB_REPOSITORY KUICKSHARE_ROOT SITE_URL PAGES_REMOTE REPO_REMOTE RUNNER_TEMP SIGNING_PUBKEY GH_TOKEN
     export PAGES_WAIT_SECS PAGES_POLL_INTERVAL LIST_WAIT_SECS LIST_POLL_INTERVAL FAKE_GH_LIST_LAG FAKE_GH_STATE FAKE_GH_LOG FAKE_GH_ORIGIN FAKE_GH_FAIL FAKE_GH_PARTIAL FAKE_GH_NO_DIGEST
     export FAKE_PAGES_ORIGIN FAKE_PAGES_URL FAKE_PAGES_STALE FAKE_OSTREE_LOG FAKE_OSTREE_ORPHAN FAKE_FLATPAK_LOG
-    export FAKE_GH_ON_UPLOAD DOWNLOAD_BASE_URL FAKE_DOWNLOAD_URL FAKE_PAGES_ON_POLL FAKE_FLATPAK_FAIL FAKE_FLATPAK_TAMPER FAKE_FLATPAK_VERSION
-    unset FAKE_GH_ATTESTED FAKE_GH_ATTEST_COMMIT FAKE_GH_ATTEST_REF
+    export FAKE_GH_ON_UPLOAD DOWNLOAD_BASE_URL FAKE_DOWNLOAD_URL FAKE_DOWNLOAD_TAG FAKE_PAGES_ON_POLL FAKE_FLATPAK_FAIL FAKE_FLATPAK_TAMPER FAKE_FLATPAK_VERSION
+    unset FAKE_GH_ATTESTED FAKE_GH_ATTEST_COMMIT FAKE_GH_ATTEST_REF KUICKSHARE_FLATPAK_BRANCH
     : > "$FAKE_GH_LOG"
     echo '{"next_id": 1, "releases": [], "latest": null}' > "$FAKE_GH_STATE"
     unset EXPECT_SHA256_APPIMAGE EXPECT_SHA256_ZSYNC EXPECT_SHA256_TARBALL EXPECT_SHA256_FLATPAK
@@ -487,7 +488,7 @@ git -C "$w/checkout" fetch -q --tags origin
 with_tag v1.2.4 job_validate
 check "a tag that is not the version of the sources fails" rc_is 1
 check "(the message names the file)" out_has "Cargo.toml says"
-for bad in v1.2 1.2.3 'v1.2.3;id' v1.2.3-rc1 'v1.2.3 '; do
+for bad in v1.2 1.2.3 'v1.2.3;id' v1.2.3-rc1 'v1.2.3 ' v1.2.3-rc.0 v1.2.3-rc.01 v1.2.3-beta.1 v1.2.3-rc. v1.2.3-rc.1-x; do
     with_tag "$bad" job_validate
     check "the tag '$bad' is refused as malformed" rc_is 2
 done
@@ -531,8 +532,9 @@ end_case "tag and version mismatch: wrong version, malformed tags, wrong commit,
 # ---- 5b. manual run: check-version.sh --current, no tag ----
 make_world 5b
 run env GITHUB_OUTPUT="$w/tag.gho" "$rel/check-version.sh"
-check "a tag run writes the version and the tag" same "$(cat "$w/tag.gho")" "version=1.2.3
-tag=v1.2.3"
+check "a tag run writes the version, the tag and the branch" same "$(cat "$w/tag.gho")" "version=1.2.3
+tag=v1.2.3
+branch=stable"
 git -C "$w/checkout" tag -d v1.2.3 > /dev/null
 git -C "$seed" checkout -q -b side
 echo side > "$seed/side.txt"
@@ -548,6 +550,7 @@ job_current
 check "with no tag, off main, it passes" rc_is 0
 check "it writes the version of the sources" file_has "$w/current.gho" "^version=1.2.3$"
 check "and the tag v<version>" file_has "$w/current.gho" "^tag=v1.2.3$"
+check "and the branch stable" file_has "$w/current.gho" "^branch=stable$"
 rm -f "$w/current.gho"
 run env GITHUB_SHA="$side_sha" GITHUB_OUTPUT="$w/current.gho" "$rel/check-version.sh" --current
 check "a RELEASE_TAG in the environment is refused as bad input" rc_is 2
@@ -2130,7 +2133,7 @@ end_case "a published release with a file of other content: refused, it cannot b
 make_world 14
 tag_seed() { git -C "$seed" tag -a "$1" -m "$1" "v1.2.3^{commit}"; git -C "$seed" push -q "$origin" "$1"; git -C "$w/checkout" fetch -q --tags origin; }
 tag_seed v1.2.2
-tag_seed v1.2.3-rc.1
+tag_seed v1.2.4-rc.1
 tag_seed v9.9.9-rc.1
 tag_seed not-a-release
 job_validate
@@ -2429,6 +2432,413 @@ job_post_publish
 check "post-publish fails on a download that is not the published file" rc_is 1
 check "(it says the downloaded files are not the release files)" out_has "downloaded files are not the release files"
 end_case "post-publish: a good release passes; no release attestation or a changed download fails"
+
+# ---- release candidates: tag vX.Y.Z-rc.N, Flatpak branch beta ----
+candidate_world() { # <number> [<X.Y.Z>, default 1.3.0] [<N>, default 1] [notag]: a world whose main has a commit at the candidate (tagged and pushed unless "notag"), the branch beta and the download base of the tag
+    make_world "$1"
+    rc_core=${2-1.3.0}
+    rc_n=${3-1}
+    sed -i "s/^version = \"1.2.3\"/version = \"$rc_core\"/" "$seed/Cargo.toml"
+    sed -i "s/VERSION 1.2.3/VERSION $rc_core/" "$seed/src/shell/CMakeLists.txt"
+    sed -i "s|<release version=\"1.2.3\" date=\"2026-01-01\">|<release version=\"$rc_core-rc.$rc_n\" date=\"2026-01-01\" type=\"development\">|" "$seed/data/$app_id.metainfo.xml"
+    printf '[[package]]\nname = "kuickshare-core"\nversion = "%s"\n' "$rc_core" > "$seed/Cargo.lock"
+    git -C "$seed" add -A
+    git -C "$seed" commit -q -m "Release candidate $rc_core-rc.$rc_n"
+    git -C "$seed" push -q "$origin" main
+    if [ "${4-}" != notag ]; then
+        git -C "$seed" tag -a "v$rc_core-rc.$rc_n" -m "v$rc_core-rc.$rc_n"
+        git -C "$seed" push -q "$origin" "v$rc_core-rc.$rc_n"
+    fi
+    git -C "$w/checkout" pull -q --ff-only origin main
+    git -C "$w/checkout" fetch -q --tags origin
+    rel_version=$rc_core-rc.$rc_n
+    RELEASE_TAG=v$rel_version
+    GITHUB_SHA=$(git -C "$w/checkout" rev-parse HEAD)
+    pre_sha=$GITHUB_SHA
+    KUICKSHARE_FLATPAK_BRANCH=beta
+    DOWNLOAD_BASE_URL=https://github.example/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG
+    FAKE_DOWNLOAD_URL=$DOWNLOAD_BASE_URL
+    FAKE_DOWNLOAD_TAG=$RELEASE_TAG
+    export RELEASE_TAG GITHUB_SHA KUICKSHARE_FLATPAK_BRANCH DOWNLOAD_BASE_URL FAKE_DOWNLOAD_URL FAKE_DOWNLOAD_TAG
+}
+drop_tag() { # <tag>: gone from the seed, origin and the checkout
+    git -C "$seed" tag -d "$1" > /dev/null
+    git -C "$seed" push -q "$origin" ":refs/tags/$1"
+    git -C "$w/checkout" tag -d "$1" > /dev/null 2>&1 || true
+}
+with_branch() { # <value or "unset"> <job>: the same job with another KUICKSHARE_FLATPAK_BRANCH (the caller's own is restored)
+    b_saved=${KUICKSHARE_FLATPAK_BRANCH-unset}
+    if [ "$1" = unset ]; then unset KUICKSHARE_FLATPAK_BRANCH; else KUICKSHARE_FLATPAK_BRANCH=$1; export KUICKSHARE_FLATPAK_BRANCH; fi
+    "$2"
+    if [ "$b_saved" = unset ]; then unset KUICKSHARE_FLATPAK_BRANCH; else KUICKSHARE_FLATPAK_BRANCH=$b_saved; export KUICKSHARE_FLATPAK_BRANCH; fi
+}
+build_jobs_beta() { # the build jobs of a candidate: an empty folder instead of a clone of gh-pages, the app ref beta
+    rm -rf "$w/pages" "$w/commits" "$w/dist"
+    mkdir "$w/pages"
+    ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/beta" "built $rc_core-rc.$rc_n" > /dev/null
+    run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits"
+    make_assets "$w/dist" "$rc_core"
+    job_prepare
+}
+job_publish_rc() { # [NAME=value...]: the publish job of a candidate, which has no site inputs
+    ASSETS_DIR=$w/assets
+    EXPECT_SUMS_SHA256=$(sha256_of "$w/assets/SHA256SUMS")
+    export ASSETS_DIR EXPECT_SUMS_SHA256
+    [ -n "$ATTEST_BY_HAND" ] || attest_assets
+    run env -u SITE_TAR -u EXPECT_SITE_SHA256 -u SITE_BASE_SHA "$@" "$rel/publish.sh"
+}
+
+candidate_world 5c
+run env GITHUB_OUTPUT="$w/cand.gho" "$rel/check-version.sh"
+check "a candidate tag on candidate sources passes" rc_is 0
+check "it writes the core as the version, the tag and the branch beta" same "$(cat "$w/cand.gho")" "version=1.3.0
+tag=v1.3.0-rc.1
+branch=beta"
+rm -f "$w/cand.gho"
+run env -u RELEASE_TAG GITHUB_OUTPUT="$w/cand.gho" "$rel/check-version.sh" --current
+check "a manual run on candidate sources passes" rc_is 0
+check "it names the candidate, with the core as the version" same "$(cat "$w/cand.gho")" "version=1.3.0
+tag=v1.3.0-rc.1
+branch=beta"
+with_tag v1.4.0-rc.1 job_validate
+check "a candidate of another version than the sources fails" rc_is 1
+check "(the message names Cargo.toml)" out_has "Cargo.toml says '1.3.0', the tag says '1.4.0'"
+with_tag v1.3.0 job_validate
+check "the release tag on candidate sources fails" rc_is 1
+check "(the message names the metainfo entry)" out_has "the first <release> of the metainfo is '1.3.0-rc.1', the tag says '1.3.0'"
+meta_xml=$w/checkout/data/$app_id.metainfo.xml
+sed -i 's|<release version="1.3.0-rc.1" date="2026-01-01" type="development">|<release version="1.3.0" date="2026-01-01">|' "$meta_xml"
+job_validate
+check "a candidate tag on a release entry fails" rc_is 1
+check "(the message names the entry)" out_has "the first <release> of the metainfo is '1.3.0', the tag says '1.3.0-rc.1'"
+git -C "$w/checkout" checkout -q -- "data/$app_id.metainfo.xml"
+sed -i 's| type="development"||' "$meta_xml"
+job_validate
+check "a candidate entry without type=development fails" rc_is 1
+check "(the message says so)" out_has "is a candidate without type=\"development\""
+git -C "$w/checkout" checkout -q -- "data/$app_id.metainfo.xml"
+tag_seed v1.3.0
+job_validate
+check "a candidate tag below a release tag of its version fails" rc_is 1
+check "(the message names the release tag)" out_has "the newest release tag is v1.3.0, not below v1.3.0-rc.1"
+drop_tag v1.3.0
+tag_seed v1.3.0-rc.2
+job_validate
+check "rc.1 after rc.2 fails" rc_is 1
+check "(the message names rc.2)" out_has "the newest candidate of 1.3.0 is v1.3.0-rc.2, not below v1.3.0-rc.1"
+drop_tag v1.3.0-rc.2
+job_validate
+check "it passes again once the other tags are gone" rc_is 0
+make_world 5d
+sed -i 's|<release version="1.2.2" date="2025-12-01">|<release version="1.2.2-rc.1" date="2025-12-01" type="development">|' "$w/checkout/data/$app_id.metainfo.xml"
+job_validate
+check "a development entry left under a release tag fails" rc_is 1
+check "(the message says that a release replaces its candidates)" out_has "a release replaces its candidates"
+end_case "candidate tag: outputs and --current; refuses a release tag or a stable entry on candidate sources, a missing type, a candidate below a release tag or below a later candidate, a development entry left under a release"
+
+candidate_world 5x 1.3.0 1 notag
+job_pretag
+check "pre-tag: a candidate commit on main with a free tag passes" rc_is 0
+check "(the message says the tag is free)" out_has "v1.3.0-rc.1 is free"
+git -C "$seed" tag -a v1.4.0-rc.1 -m x
+git -C "$seed" tag -a v1.2.9 -m x
+git -C "$seed" push -q "$origin" v1.4.0-rc.1 v1.2.9
+job_pretag
+check "a candidate of another version and a release below the version do not count" rc_is 0
+git -C "$seed" tag -a v1.3.0 -m x
+git -C "$seed" push -q "$origin" v1.3.0
+job_pretag
+check "a release tag of the version on origin, not fetched, fails" rc_is 1
+check "(the message names it)" out_has "the newest release tag is v1.3.0, not below v1.3.0-rc.1"
+git -C "$seed" push -q "$origin" :refs/tags/v1.3.0
+git -C "$seed" tag -a v1.3.0-rc.2 -m x
+git -C "$seed" push -q "$origin" v1.3.0-rc.2
+job_pretag
+check "a later candidate on origin, not fetched, fails" rc_is 1
+check "(the message names it)" out_has "the newest candidate of 1.3.0 is v1.3.0-rc.2, not below v1.3.0-rc.1"
+job_pretag v1.3.0-rc.3
+check "rc.3 is above rc.2 but is not the version of the sources" rc_is 1
+check "(the message names the metainfo)" out_has "the first <release> of the metainfo is '1.3.0-rc.1', the tag says '1.3.0-rc.3'"
+job_pretag v1.3.0-rc.01
+check "a candidate number with a leading zero is refused as bad input" rc_is 2
+end_case "pre-tag of a candidate: free tag passes; a release of its version or a later candidate on origin fails, other versions do not count"
+
+# The promotion gate: a release X.Y.Z with candidates of X.Y.Z needs the release scripts of the newest candidate.
+release_world 5w
+git -C "$seed" tag -a v1.3.0-rc.1 -m x "v1.2.3^{commit}"
+git -C "$seed" push -q "$origin" v1.3.0-rc.1
+job_pretag
+check "promotion: a candidate tag that is not in the clone fails" rc_is 1
+check "(the message says to fetch the tags)" out_has "the candidate v1.3.0-rc.1 is not in the clone"
+git -C "$w/checkout" fetch -q --tags origin
+fake_release v1.3.0-rc.1 false KuickShare-x86_64.flatpak prerelease
+job_pretag
+check "promotion: release.yml and build/ as in the candidate pass" rc_is 0
+check "(the message names the candidate)" out_has "v1.3.0 promotes v1.3.0-rc.1"
+mkdir -p "$seed/build/release"
+echo "changed after the candidate" > "$seed/build/release/publish.sh"
+git -C "$seed" add -A
+git -C "$seed" commit -q -m "Change a release script"
+git -C "$seed" push -q "$origin" main
+git -C "$w/checkout" pull -q --ff-only origin main
+pre_sha=$(git -C "$w/checkout" rev-parse HEAD)
+job_pretag
+check "promotion: a changed file of build/ since the candidate fails" rc_is 1
+check "(the message says to cut another candidate)" out_has "Cut another candidate"
+git -C "$seed" tag -a v1.3.0-rc.2 -m x
+git -C "$seed" push -q "$origin" v1.3.0-rc.2
+git -C "$w/checkout" fetch -q --tags origin
+fake_release v1.3.0-rc.2 false KuickShare-x86_64.flatpak prerelease
+job_pretag
+check "promotion: it passes again against the newer candidate" rc_is 0
+check "(the message names rc.2)" out_has "v1.3.0 promotes v1.3.0-rc.2"
+mkdir -p "$seed/.github/workflows"
+echo "name: Release" > "$seed/.github/workflows/release.yml"
+git -C "$seed" add -A
+git -C "$seed" commit -q -m "Change the release workflow"
+git -C "$seed" push -q "$origin" main
+git -C "$w/checkout" pull -q --ff-only origin main
+pre_sha=$(git -C "$w/checkout" rev-parse HEAD)
+job_pretag
+check "promotion: a changed release.yml since the candidate fails" rc_is 1
+echo "unrelated" > "$seed/README.txt"
+git -C "$seed" add -A
+git -C "$seed" commit -q -m "Another file"
+git -C "$seed" push -q "$origin" main
+git -C "$w/checkout" pull -q --ff-only origin main
+git -C "$seed" tag -a v1.3.0-rc.3 -m x
+git -C "$seed" push -q "$origin" v1.3.0-rc.3
+git -C "$w/checkout" fetch -q --tags origin
+pre_sha=$(git -C "$w/checkout" rev-parse HEAD)
+job_pretag
+check "promotion: a candidate with no release on GitHub fails" rc_is 1
+check "(the message says it cannot be read)" out_has "cannot read the release v1.3.0-rc.3 on GitHub"
+fake_release v1.3.0-rc.3 true - prerelease
+job_pretag
+check "promotion: a candidate whose release is still a draft fails" rc_is 1
+check "(the message says it is not published)" out_has "the release v1.3.0-rc.3 is not a published pre-release"
+fake_release v1.3.0-rc.3 false -
+job_pretag
+check "promotion: a candidate whose release is not a pre-release fails" rc_is 1
+fake_release v1.3.0-rc.3 false - prerelease
+run env -u GH_TOKEN RELEASE_TAG="v$rel_version" GITHUB_SHA="$pre_sha" "$rel/check-version.sh" --pre-tag
+check "promotion: an answer of GitHub that cannot be had fails, it does not pass" rc_is 1
+run env -u GITHUB_REPOSITORY RELEASE_TAG="v$rel_version" GITHUB_SHA="$pre_sha" "$rel/check-version.sh" --pre-tag
+check "promotion: without GITHUB_REPOSITORY it fails" rc_is 1
+job_pretag
+check "promotion: a candidate cut after the changes and published passes, and a file outside release.yml and build/ does not matter" rc_is 0
+end_case "promotion gate of --pre-tag: needs the candidate in the clone, release.yml and build/ unchanged since the newest one, and its release a published pre-release"
+
+# the same gate in tag mode, which is what the validate job of the release runs
+job_tag() { run env RELEASE_TAG="$1" GITHUB_SHA="$2" "$rel/check-version.sh"; }
+release_world 5y
+git -C "$seed" tag -a v1.3.0-rc.1 -m x "v1.2.3^{commit}"
+git -C "$seed" tag -a v1.3.0 -m x "$pre_sha"
+git -C "$seed" push -q "$origin" v1.3.0-rc.1 v1.3.0
+git -C "$w/checkout" fetch -q --tags origin
+job_tag v1.3.0 "$pre_sha"
+check "tag mode: a candidate with no release on GitHub fails" rc_is 1
+check "(the message says it cannot be read)" out_has "cannot read the release v1.3.0-rc.1 on GitHub"
+fake_release v1.3.0-rc.1 true - prerelease
+job_tag v1.3.0 "$pre_sha"
+check "tag mode: a candidate whose release is a draft fails" rc_is 1
+fake_release v1.3.0-rc.1 false -
+job_tag v1.3.0 "$pre_sha"
+check "tag mode: a candidate whose release is not a pre-release fails" rc_is 1
+check "(the message says it is not published)" out_has "is not a published pre-release"
+fake_release v1.3.0-rc.1 false - prerelease
+job_tag v1.3.0 "$pre_sha"
+check "tag mode: build/ and release.yml unchanged and the candidate published: the release passes" rc_is 0
+check "(the message names the candidate)" out_has "v1.3.0 promotes v1.3.0-rc.1"
+drop_tag v1.3.0
+mkdir -p "$seed/build/release"
+echo "changed after the candidate" > "$seed/build/release/publish.sh"
+git -C "$seed" add -A
+git -C "$seed" commit -q -m "Change a release script"
+git -C "$seed" push -q "$origin" main
+git -C "$w/checkout" pull -q --ff-only origin main
+changed_sha=$(git -C "$w/checkout" rev-parse HEAD)
+git -C "$seed" tag -a v1.3.0 -m x "$changed_sha"
+git -C "$seed" push -q "$origin" v1.3.0
+git -C "$w/checkout" fetch -q --tags origin
+git -C "$w/checkout" checkout -q --detach "$changed_sha"
+job_tag v1.3.0 "$changed_sha"
+check "tag mode: a changed build/ since the candidate fails" rc_is 1
+check "(the message says to cut another candidate)" out_has "Cut another candidate"
+end_case "promotion gate in tag mode (the validate job): release scripts unchanged since the candidate and the candidate a published pre-release"
+
+# ---- a candidate end to end on beta: no gh-pages, no Pages, a pre-release that is not the latest ----
+candidate_world 80
+build_jobs_beta
+check "the build exported the beta app ref and no base" same "$(cut -f1 "$w/commits/refs.txt" | paste -sd' ')" "base app/$app_id/x86_64/beta"
+check "prepare passes, made on an empty repository" rc_is 0
+check "(prepare read no gh-pages and listed no release: no call to GitHub)" gh_calls
+check "the key is asked to sign the app ref alone" same "$(cut -f1 "$w/prepared/sign-list.txt")" "app/$app_id/x86_64/beta"
+check "prepare reports no base" file_has "$w/prepare.gho" "^base_sha=-\$"
+job_verify
+check "verify passes with the tag v1.3.0-rc.1 and the tarball VERSION 1.3.0" rc_is 0
+FAKE_PAGES_STALE=1
+export FAKE_PAGES_STALE
+job_sign
+check "check, sign, finish and check-bundle pass" rc_is 0
+check "finish wrote the bundle and no site archive" not test -e "$w/signed/site.tar"
+check "finish reported no site hash" not file_has "$w/finish.gho" "^site_sha256="
+check "finish built the bundle of the branch beta" file_has "$w/flatpak.log" " $app_id beta\$"
+check "check-bundle installed it" file_has "$w/flatpak.log" "^install --user --noninteractive -y --no-deps --no-related --bundle "
+job_publish_rc
+check "publish exits 0 with no site and a Pages that never updates (it does not poll)" rc_is 0
+check "the release is a pre-release with five assets and is not the latest" state_is "prerelease 5 -"
+check "the draft was created as a pre-release" file_has "$FAKE_GH_LOG" "^create-prerelease True\$"
+check "it was published as a pre-release that is not the latest" file_has "$FAKE_GH_LOG" "^edit-flags prerelease=True latest=false\$"
+check "gh-pages is untouched" same "$(pages_head)" "$base_sha"
+check "(and gh-pages-previous was not made)" not git -C "$origin" rev-parse -q --verify refs/heads/gh-pages-previous
+check "the release notes link the changelog to the previous release" file_has "$FAKE_GH_STATE" "compare/v1.2.2\\.\\.\\.v1.3.0-rc.1"
+check "each of the five files was attested for the candidate tag" same "$(grep -c "^attestation verify [^ ]* --repo example/KuickShare --cert-identity https://github.com/example/KuickShare/.github/workflows/release.yml@refs/tags/v1.3.0-rc.1 --source-digest $GITHUB_SHA --source-ref refs/tags/v1.3.0-rc.1 --deny-self-hosted-runners\$" "$FAKE_GH_LOG")" 5
+end_case "candidate on beta: build, prepare, sign, finish, check-bundle, verify and publish; a pre-release that is not the latest, gh-pages untouched, no Pages wait"
+
+: > "$FAKE_FLATPAK_LOG"
+job_post_publish
+check "post-publish of a candidate passes, downloading from the URL of its tag" rc_is 0
+check "(it says there is no Flatpak repository to check)" out_has "is a release candidate: it is on no site"
+check "it did not add the Flatpak repository or install from it" not file_has "$FAKE_FLATPAK_LOG" "^remote-add "
+saved_url=$DOWNLOAD_BASE_URL
+DOWNLOAD_BASE_URL=https://github.example/$GITHUB_REPOSITORY/releases/latest/download
+export DOWNLOAD_BASE_URL
+job_post_publish
+check "post-publish refuses the releases/latest/download URL for a candidate" rc_is 2
+check "(the message names the URL it wants)" out_has "must end with /releases/download/v1.3.0-rc.1"
+DOWNLOAD_BASE_URL=$saved_url
+export DOWNLOAD_BASE_URL
+with_branch unset job_post_publish
+check "post-publish refuses a candidate tag with the branch stable" rc_is 2
+check "(the message says so)" out_has "is on the Flatpak branch beta, but KUICKSHARE_FLATPAK_BRANCH makes it stable"
+with_branch unset job_check_bundle
+check "a stable check of the beta bundle refuses the beta ref" rc_is 2
+check "(the message names the refs)" out_has "is not app/$app_id/x86_64/stable"
+end_case "post-publish of a candidate: downloads from its tag, checks no site; refuses the latest URL and the wrong branch"
+
+# ---- the branch is never guessed: the other branch, an empty value, a base ----
+candidate_world 81
+build_jobs_beta
+with_branch unset job_prepare
+check "a beta ref in a stable run is refused as bad input" rc_is 2
+check "(the message names the refs it wants)" out_has "is not app/$app_id/x86_64/stable, the only ref a release exports"
+with_branch "" job_prepare
+check "an empty branch is refused as bad input" rc_is 2
+check "(the message says what it accepts)" out_has "KUICKSHARE_FLATPAK_BRANCH must be stable or beta, not ''"
+with_branch alpha job_prepare
+check "another branch is refused as bad input" rc_is 2
+git clone -q --depth 1 --branch gh-pages "file://$origin" "$w/pages-clone"
+ostree --repo="$w/pages-clone/repo" fake-commit "app/$app_id/x86_64/beta" "built on gh-pages" > /dev/null
+run "$rel/export-flatpak-commits.sh" "$w/pages-clone" "$w/commits-clone"
+check "a candidate built on a clone of gh-pages is refused at the export" rc_is 2
+check "(the message says it is a clone)" out_has "is a clone of gh-pages: a release candidate is built on an empty directory"
+rm -rf "$w/x"
+mkdir "$w/x"
+tar -xf "$w/commits/flatpak-commits.tar" -C "$w/x"
+printf 'base\t%s\n' "$base_sha" > "$w/x/refs.txt.new"
+sed 1d "$w/x/refs.txt" >> "$w/x/refs.txt.new"
+mv "$w/x/refs.txt.new" "$w/x/refs.txt"
+tar --sort=name --owner=0 --group=0 --numeric-owner -C "$w/x" -cf "$w/commits/flatpak-commits.tar" repo refs.txt
+cp "$w/x/refs.txt" "$w/commits/refs.txt"
+job_prepare
+check "a refs.txt with a base is refused for a candidate" rc_is 2
+check "(the message says so)" out_has "refs.txt has a base: a release candidate is built on no published repository"
+make_world 82
+build_jobs
+with_branch beta job_prepare
+check "a stable ref in a candidate run is refused as bad input" rc_is 2
+check "(the message says it has a base: the stable build was made on gh-pages)" out_has "refs.txt has a base"
+end_case "branch: a beta ref in a stable run, a stable ref in a beta run, an empty or other value, a clone of gh-pages and a base in refs.txt are refused"
+
+# ---- publish: the kind of the release must match the tag ----
+candidate_world 83
+build_jobs_beta
+job_verify
+job_sign
+check "the candidate is signed and checked" rc_is 0
+job_publish_rc SITE_TAR="$w/signed/KuickShare-x86_64.flatpak" EXPECT_SITE_SHA256=0 SITE_BASE_SHA=-
+check "publish refuses the site inputs for a candidate as bad input" rc_is 2
+check "(the message says a candidate has no site)" out_has "is a release candidate and has no site"
+check "and made no call to GitHub" gh_calls
+fake_release v1.3.0-rc.1 true -
+job_publish_rc
+check "a release of a candidate tag that is not a pre-release is refused" rc_is 1
+check "(the message says what the tag needs)" out_has "needs prerelease=true"
+check "and uploaded nothing" not file_has "$FAKE_GH_LOG" "^upload "
+check "and the release stays as it was" state_is "draft 0 -"
+fake_release v1.3.0-rc.1 true - prerelease
+job_publish_rc
+check "a draft that is a pre-release is completed" rc_is 0
+check "it is a published pre-release, not the latest" state_is "prerelease 5 -"
+job_publish_rc
+check "a rerun after the publication passes" rc_is 0
+check "(the flags were set again: pre-release, not the latest)" same "$(gh_count 'edit-flags prerelease=True latest=false')" 2
+check "(nothing was uploaded twice)" same "$(gh_count 'upload KuickShare-x86_64.AppImage')" 1
+for bad in v1.3.0-rc.0 v1.3.0-rc.01; do
+    run env RELEASE_TAG="$bad" "$rel/verify-assets.sh" "$w/assets"
+    check "verify-assets refuses $bad as bad input" rc_is 2
+    job_publish_rc RELEASE_TAG="$bad"
+    check "publish refuses $bad as bad input" rc_is 2
+    with_tag "$bad" job_post_publish
+    check "post-publish refuses $bad as bad input" rc_is 2
+done
+with_tag v1.3.0 job_post_publish
+check "post-publish refuses a release tag when the branch says beta" rc_is 2
+check "(the message says so)" out_has "is on the Flatpak branch stable, but KUICKSHARE_FLATPAK_BRANCH makes it beta"
+make_world 84
+build_jobs
+job_verify
+job_sign
+fake_release v1.2.3 true - prerelease
+job_publish
+check "a release whose draft is a pre-release is refused" rc_is 1
+check "(the message says what the tag needs)" out_has "needs prerelease=false"
+check "and the gh-pages push did not happen" same "$(pages_head)" "$base_sha"
+end_case "publish: the site inputs of a candidate, and a pre-release flag that is not the one of the tag, are refused; a candidate completes and reruns"
+
+# ---- the key signs the app ref of a candidate alone ----
+candidate_world 85
+build_jobs_beta
+sl=$w/prepared/sign-list.txt
+printf 'appstream2/x86_64\t%064d\n' 0 >> "$sl"
+sed -i '/^signlist_sha256=/d' "$w/prepare.gho"
+echo "signlist_sha256=$(sha256_of "$sl")" >> "$w/prepare.gho"
+job_check
+check "--check refuses an appstream ref on the sign list of a candidate, with the list re-pinned" rc_is 2
+check "(the message names the ref)" out_has "sign list: bad ref 'appstream2/x86_64'"
+job_prepare
+job_check
+check "the sign list of the candidate as prepare made it passes --check" rc_is 0
+printf 'appstream2/x86_64\t%064d\n' 0 >> "$w/checked/sign-list.txt"
+unpack_pinned "$(out_of "$w/check.gho" checked_sha256)" "$(sha256_of "$w/checked/sign-list.txt")"
+check "--unpack refuses it too, with the list re-pinned" rc_is 2
+check "(the message names the ref)" out_has "sign list: bad ref 'appstream2/x86_64'"
+job_prepare
+job_sign
+check "a candidate is signed, checked and finished as prepare made it" rc_is 0
+printf 'appstream2/x86_64\t%064d\n' 0 >> "$w/prepared/sign-list.txt"
+sed -i '/^signlist_sha256=/d' "$w/prepare.gho"
+echo "signlist_sha256=$(sha256_of "$w/prepared/sign-list.txt")" >> "$w/prepare.gho"
+job_finish
+check "finish refuses it too, with the list re-pinned" rc_is 2
+check "(the message names the ref)" out_has "sign list: bad ref 'appstream2/x86_64'"
+end_case "candidate sign list: an appstream ref is refused by --check, --unpack and finish even when its hash is pinned"
+
+# ---- a candidate that is the latest release ----
+candidate_world 86
+build_jobs_beta
+job_verify
+job_sign
+fake_release v1.3.0-rc.1 true - prerelease
+python3 -I -c 'import json, sys; s = json.load(open(sys.argv[1])); s["latest"] = s["releases"][-1]["id"]; json.dump(s, open(sys.argv[1], "w"))' "$FAKE_GH_STATE"
+job_publish_rc
+check "publish fails when the candidate is the latest release, as a GitHub that made it so would" rc_is 1
+check "(the message says it must stay a pre-release)" out_has "is the latest release: it must stay a pre-release"
+job_post_publish
+check "post-publish fails on it too" rc_is 1
+check "(the message says so)" out_has "is the latest release: it must stay a pre-release"
+end_case "a candidate that GitHub made the latest release is refused by publish and post-publish"
 
 # ---- 18. no secret anywhere ----
 leaks=$keys/leaks

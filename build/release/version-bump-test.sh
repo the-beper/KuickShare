@@ -89,7 +89,7 @@ fixture 1.5.0
 refused "usage" 2 1.6.0
 refused "same version" 1 1.5.0 "$t/notes"
 refused "lower version" 1 1.4.9 "$t/notes"
-for v in 1.6 v1.6.0 01.6.0 1.6.0-rc.1 "1.6.0 "; do refused "version '$v'" 2 "$v" "$t/notes"; done
+for v in 1.6 v1.6.0 01.6.0 1.6.0-rc.0 1.6.0-rc.01 1.6.0-beta.1 1.6.0-rc1 1.6.0-rc. "1.6.0 "; do refused "version '$v'" 2 "$v" "$t/notes"; done
 refused "missing notes file" 2 1.6.0 "$t/none"
 printf -- '- An item first.\n' > "$t/n1"
 refused "notes start with an item" 2 1.6.0 "$t/n1"
@@ -127,5 +127,71 @@ printf 'cmake_minimum_required(VERSION 3.24)\nproject(kuickshare VERSION 1.5.0)\
 git -C "$r" -c user.name=t -c user.email=t@t commit -qam short
 bump 1.6.0 "$t/notes" || nok "a project() line without LANGUAGES failed: $(cat "$t/out")"
 same "a project() line without LANGUAGES" 'project(kuickshare VERSION 1.6.0)' "$(grep '^project' "$r/src/shell/CMakeLists.txt")"
+
+commit_bump() { git -C "$r" -c user.name=t -c user.email=t@t commit -qam "$1"; }
+accepts() { # accepts TAG: check-version.sh takes the sources as the release of TAG
+    git -C "$r" update-ref refs/remotes/origin/main HEAD
+    git -C "$r" tag "$1"
+    rc=0
+    (RELEASE_TAG=$1 GITHUB_SHA=$(git -C "$r" rev-parse HEAD) KUICKSHARE_ROOT=$r sh "$here/check-version.sh" > "$t/out" 2>&1) || rc=$?
+    same "check-version.sh accepts $1: $(cat "$t/out")" 0 "$rc"
+}
+first_release_line() { awk '/<release / { print; exit }' "$r/$meta" | sed 's/^ *//'; }
+
+# A release candidate: the first one moves the three files to X.Y.Z and writes a development entry that links its own tag.
+fixture 1.5.0
+bump 1.6.0-rc.1 "$t/notes" || nok "1.5.0 -> 1.6.0-rc.1 failed: $(cat "$t/out")"
+same "candidate: Cargo.toml has the core" 'version = "1.6.0"' "$(grep '^version' "$r/Cargo.toml")"
+same "candidate: Cargo.lock has the core" 1.6.0 "$(lockv kuickshare-core)"
+same "candidate: CMakeLists.txt has the core" 'project(kuickshare VERSION 1.6.0 LANGUAGES CXX)' "$(grep '^project' "$r/src/shell/CMakeLists.txt")"
+same "candidate: the first <release> is a development entry" "<release version=\"1.6.0-rc.1\" date=\"$today\" type=\"development\">" "$(first_release_line)"
+same "candidate: its link is the candidate's own tag" '<url type="details">https://github.com/the-beper/KuickShare/releases/tag/v1.6.0-rc.1</url>' "$(awk '/<\/release>/ { print p; exit } { p = $0 }' "$r/$meta" | sed 's/^ *//')"
+commit_bump "candidate 1"
+accepts v1.6.0-rc.1
+# the next candidate keeps Cargo and CMake and adds a second development entry
+bump 1.6.0-rc.2 "$t/notes" || nok "1.6.0-rc.1 -> 1.6.0-rc.2 failed: $(cat "$t/out")"
+same "next candidate: Cargo.toml stays" 'version = "1.6.0"' "$(grep '^version' "$r/Cargo.toml")"
+same "next candidate: the first <release>" "<release version=\"1.6.0-rc.2\" date=\"$today\" type=\"development\">" "$(first_release_line)"
+same "next candidate: two development entries" 2 "$(grep -c 'type="development"' "$r/$meta")"
+commit_bump "candidate 2"
+accepts v1.6.0-rc.2
+refused "the candidate on top again" 1 1.6.0-rc.2 "$t/notes"
+refused "a candidate below the one on top" 1 1.6.0-rc.1 "$t/notes"
+refused "a candidate of another version while the sources are at a candidate" 1 1.7.0-rc.1 "$t/notes"
+refused "a release of another version while the sources are at a candidate" 1 1.7.0 "$t/notes"
+# the promotion drops the candidate entries and keeps Cargo and CMake
+bump 1.6.0 "$t/notes" || nok "the promotion 1.6.0-rc.2 -> 1.6.0 failed: $(cat "$t/out")"
+same "promotion: Cargo.toml stays" 'version = "1.6.0"' "$(grep '^version' "$r/Cargo.toml")"
+same "promotion: CMakeLists.txt stays" 'project(kuickshare VERSION 1.6.0 LANGUAGES CXX)' "$(grep '^project' "$r/src/shell/CMakeLists.txt")"
+same "promotion: the first <release> is the release, without a type" "<release version=\"1.6.0\" date=\"$today\">" "$(first_release_line)"
+same "promotion: no development entry is left" 0 "$(grep -c 'development' "$r/$meta")"
+same "promotion: the entries are the release and the one before" '1.6.0|1.5.0' "$(sed -n 's/^ *<release version="\([^"]*\)".*/\1/p' "$r/$meta" | paste -sd'|')"
+commit_bump "release"
+# The promotion gate of check-version.sh (a diff against the candidate tag and the release on GitHub) is in simulate.sh: without
+# candidate tags there is none, and this only reads the sources.
+git -C "$r" tag -d v1.6.0-rc.1 v1.6.0-rc.2 > /dev/null
+accepts v1.6.0
+# a candidate of a version that is released, or below a release tag, is refused
+fixture 1.5.0
+git -C "$r" tag v1.5.0
+refused "a candidate of the released version" 1 1.5.0-rc.1 "$t/notes"
+git -C "$r" tag v1.7.0
+refused "a candidate below the newest release tag" 1 1.6.0-rc.1 "$t/notes"
+fixture 1.5.0
+git -C "$r" tag v1.6.0-rc.5
+refused "a candidate below a candidate tag of its version" 1 1.6.0-rc.3 "$t/notes"
+git -C "$r" tag -d v1.6.0-rc.5 > /dev/null
+bump 1.6.0-rc.1 "$t/notes" || nok "a candidate with only candidates of other versions around failed: $(cat "$t/out")"
+# the number of a candidate is compared as a number: rc.10 is above rc.9
+fixture 1.5.0
+git -C "$r" tag v1.6.0-rc.9
+bump 1.6.0-rc.10 "$t/notes" || nok "rc.10 after the candidate tag rc.9 failed: $(cat "$t/out")"
+fixture 1.5.0
+git -C "$r" tag v1.6.0-rc.10
+refused "rc.9 after the candidate tag rc.10" 1 1.6.0-rc.9 "$t/notes"
+fixture 1.5.0
+sed -i 's/^    <release version="1.5.0" date="2026-01-02">/    <release version="1.5.0" date="2026-01-02" type="development">/' "$r/$meta"
+git -C "$r" -c user.name=t -c user.email=t@t commit -qam badtype
+refused "a metainfo that check-version.sh would refuse" 1 1.6.0 "$t/notes"
 
 [ "$failed" = 0 ] && echo "version-bump-test: all passed" || { echo "version-bump-test: FAILED"; exit 1; }

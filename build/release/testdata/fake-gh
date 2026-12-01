@@ -132,6 +132,13 @@ def api(args):
             print(json.dumps(state["releases"][:-1]))
         else:
             print(json.dumps(state["releases"]))
+    elif method == "GET" and path.startswith("releases/tags/"):
+        # a draft is served too (the real endpoint may not list it): the caller must look at the flag
+        for release in state["releases"]:
+            if release["tag_name"] == path[len("releases/tags/"):]:
+                print(json.dumps(release))
+                return
+        die("HTTP 404: Not Found")
     elif method == "GET" and path == "releases/latest":
         for release in state["releases"]:
             if release["id"] == state["latest"] and not release["draft"]:
@@ -182,6 +189,7 @@ def release(args):
         state["lag"] = int(os.environ.get("FAKE_GH_LIST_LAG") or 0)
         log("create %s draft=%s" % (tag, bool(draft)))
         log("create-target " + target)
+        log("create-prerelease %s" % bool(prerelease))
     elif sub == "upload":
         if option(args, "--clobber", False):
             die("--clobber is never allowed", 99)
@@ -228,9 +236,10 @@ def release(args):
                 state["latest"] = None
         if prerelease:
             rel["prerelease"] = True
-        if latest:
+        if latest and latest != "false":
             state["latest"] = rel["id"]
         log("edit %s draft=%s" % (args[0], rel["draft"]))
+        log("edit-flags prerelease=%s latest=%s" % (bool(prerelease), latest))
     elif sub == "verify":
         # A published release has its attestation; a draft has none
         rel = find(state, args[0])

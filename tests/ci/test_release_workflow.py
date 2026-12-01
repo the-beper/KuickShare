@@ -18,7 +18,7 @@ JOBS = [
 SIGN_JOB = "sign-flatpak"
 SIGN_STEP = "Sign the Flatpak repository"
 SECRET = "FLATPAK_GPG_PRIVATE_KEY"
-GH_TOKEN_JOBS = ("ci-gate", "prepare-flatpak", "sign-flatpak", "publish", "post-publish")
+GH_TOKEN_JOBS = ("validate", "ci-gate", "prepare-flatpak", "sign-flatpak", "publish", "post-publish")
 WRITE_JOB = "publish"
 ATTEST_JOB = "attest"
 BUNDLE_JOB = "check-bundle"
@@ -331,6 +331,7 @@ class ReleaseWorkflow(unittest.TestCase):
             {
                 "version": "${{ steps.check.outputs.version || steps.current.outputs.version }}",
                 "tag": "${{ steps.check.outputs.tag || steps.current.outputs.tag }}",
+                "branch": "${{ steps.check.outputs.branch || steps.current.outputs.branch }}",
             },
         )
         for name in ("verify", "publish", POST_JOB):
@@ -341,7 +342,7 @@ class ReleaseWorkflow(unittest.TestCase):
     def test_validate_reads_the_tag_on_a_push_and_the_sources_on_a_manual_run(self) -> None:
         by_if = {step_if(step): step for step in steps_of(self.jobs["validate"]) if step_if(step)}
         self.assertEqual(set(by_if), {PUSH_ONLY, MANUAL_ONLY})
-        self.assertEqual(step_env(by_if[PUSH_ONLY]), {"RELEASE_TAG": "${{ github.ref_name }}"})
+        self.assertEqual(step_env(by_if[PUSH_ONLY]), {"RELEASE_TAG": "${{ github.ref_name }}", "GH_TOKEN": "${{ github.token }}"})
         self.assertEqual(step_run(by_if[PUSH_ONLY]).strip(), "build/release/check-version.sh")
         self.assertEqual(step_env(by_if[MANUAL_ONLY]), {})
         self.assertEqual(step_run(by_if[MANUAL_ONLY]).strip(), "build/release/check-version.sh --current")
@@ -449,15 +450,48 @@ class ReleaseWorkflow(unittest.TestCase):
                     wait = next(i for i, step in enumerate(steps) if "actions/workflows/ci.yml/runs" in step)
                     self.assertLess(index, wait)
 
+    def test_a_candidate_has_no_site_and_every_flatpak_job_gets_the_branch(self) -> None:
+        branch = "${{ needs.validate.outputs.branch }}"
+        for name in ("build-flatpak", "prepare-flatpak", "check-flatpak", SIGN_JOB, "finish-flatpak", POST_JOB):
+            self.assertEqual(block(header_of(self.jobs[name]), "env", 4).get("KUICKSHARE_FLATPAK_BRANCH"), branch, name)
+        # check-bundle has no job-level env (it hands nothing on and keeps to its step), so the branch is on its step
+        self.assertIn(branch, [step_env(step).get("KUICKSHARE_FLATPAK_BRANCH") for step in steps_of(self.jobs[BUNDLE_JOB])])
+        not_candidate = "needs.validate.outputs.branch != 'beta'"
+        candidate = "needs.validate.outputs.branch == 'beta'"
+        for name in ("finish-flatpak", "publish"):
+            site_steps = [step for step in steps_of(self.jobs[name]) if re.search(r"^\s+name: flatpak-site$", step, flags=re.M)]
+            self.assertEqual(len(site_steps), 1, name)
+            self.assertEqual(step_if(site_steps[0]), not_candidate, f"the site artifact of {name} is for a release only")
+        publishes = [step for step in steps_of(self.jobs["publish"]) if "build/release/publish.sh" in step_run(step)]
+        self.assertEqual(sorted(step_if(step) for step in publishes), sorted([candidate, not_candidate]))
+        for step in publishes:
+            has_site = any(var.startswith("SITE_") or var == "EXPECT_SITE_SHA256" for var in step_env(step))
+            self.assertEqual(has_site, step_if(step) == not_candidate, "site inputs for a release only")
+
+    def test_a_candidate_appimage_follows_its_own_tag_for_updates(self) -> None:
+        builds = [step for step in steps_of(self.jobs["build-appimage"]) if "build/build-appimage.sh" in step_run(step)]
+        self.assertEqual(len(builds), 1)
+        self.assertEqual(
+            step_env(builds[0]),
+            {"KUICKSHARE_UPDATE_CHANNEL": "${{ needs.validate.outputs.branch == 'beta' && needs.validate.outputs.tag || 'latest' }}"},
+        )
+
     def test_post_publish_writes_nothing_and_reads_its_download_url_from_one_variable(self) -> None:
         job = self.jobs[POST_JOB]
         self.assertEqual(needs_closure(self.jobs, POST_JOB) >= {"publish", SIGN_JOB}, True)
         runs = [step for step in steps_of(job) if "post-publish.sh" in step_run(step)]
         self.assertEqual(len(runs), 1)
         env = step_env(runs[0])
-        self.assertEqual(env["DOWNLOAD_BASE_URL"], "https://github.com/${{ github.repository }}/releases/latest/download")
+        # A release downloads from releases/latest/download (the README link); a candidate is never the latest release, so it
+        # downloads from the URL of its own tag.
+        self.assertEqual(
+            env["DOWNLOAD_BASE_URL"],
+            "https://github.com/${{ github.repository }}/releases/${{ needs.validate.outputs.branch == 'beta' && "
+            "format('download/{0}', needs.validate.outputs.tag) || 'latest/download' }}",
+        )
+        self.assertEqual(block(header_of(job), "env", 4).get("KUICKSHARE_FLATPAK_BRANCH"), "${{ needs.validate.outputs.branch }}")
         self.assertEqual(env["GH_TOKEN"], "${{ github.token }}")
-        self.assertEqual(len(re.findall(r"releases/(?:latest/)?download", job)), 1, "the download base URL is written once")
+        self.assertEqual(len(re.findall(r"DOWNLOAD_BASE_URL:", job)), 1, "the download base URL is written once")
         self.assertNotIn("upload-artifact", job)
         self.assertNotIn("GITHUB_OUTPUT", job)
         self.assertNotIn("outputs:", header_of(job))
@@ -510,10 +544,11 @@ class ReleaseWorkflow(unittest.TestCase):
     def test_every_pin_comes_from_the_job_that_made_it(self) -> None:
         used: set[str] = set()
         for name, job in self.jobs.items():
-            consumer_pins = {var: value for step in steps_of(job) for var, value in step_env(step).items() if "EXPECT_" in var}
+            pin_list = [(var, value) for step in steps_of(job) for var, value in step_env(step).items() if "EXPECT_" in var]
+            consumer_pins = dict(pin_list)
             with self.subTest(job=name):
                 declared = re.findall(r"(?<!\$)(?<!\$\{)EXPECT_\w+", job)
-                self.assertEqual(len(declared), len(consumer_pins), "an EXPECT_ name that is not the variable of a step's env")
+                self.assertEqual(len(declared), len(pin_list), "an EXPECT_ name that is not the variable of a step's env")
                 for used_var in re.findall(r"\$\{?(EXPECT_\w+)", job):
                     self.assertIn(used_var, consumer_pins, "a run script reads an EXPECT_ variable its step does not set")
                 for var, value in consumer_pins.items():
