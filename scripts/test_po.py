@@ -1,6 +1,8 @@
 """Run with: python3 scripts/test_po.py"""
 
+import contextlib
 import importlib.util
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -126,6 +128,51 @@ class PoTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 po.apply(translations)
         self.assertEqual((po.PO_DIR / "it.po").read_text(encoding="utf-8"), before)
+
+    def template(self, *messages: str) -> Path:
+        path = Path(self.dir.name) / "kuickshare.pot"
+        path.write_text('# header\n#, fuzzy\nmsgid ""\nmsgstr ""\n"Language: \\n"\n\n' + "".join(f"{m}\nmsgstr \"\"\n\n" for m in messages))
+        return path
+
+    def test_verify_template_accepts_matching_messages_and_ignores_header_and_obsolete(self) -> None:
+        keys = po.message_keys(po.PO_DIR / "it.po")
+        self.assertIn(("Done", None), keys)
+        self.assertIn(("Clear", "@action:button"), keys)
+        self.assertNotIn(("Gone", None), keys)
+        self.assertNotIn(("", None), keys)
+        pot = self.template(*(f'msgctxt "{c}"\nmsgid "{i}"' if c else f'msgid "{i}"' for i, c in sorted(keys, key=str)))
+        self.assertEqual(po.verify_template(pot), [])
+
+    def test_verify_template_reports_a_missing_and_an_extra_message(self) -> None:
+        keys = po.message_keys(po.PO_DIR / "it.po") - {("Done", None)}
+        lines = [f'msgctxt "{c}"\nmsgid "{i}"' if c else f'msgid "{i}"' for i, c in sorted(keys, key=str)]
+        problems = po.verify_template(self.template(*lines, 'msgid "New"'))
+        self.assertEqual(
+            problems,
+            ["'New' is missing from po/it.po", "'Done' is in po/it.po but not in the template"],
+        )
+
+    def test_verify_template_compares_the_tracked_template_too(self) -> None:
+        keys = po.message_keys(po.PO_DIR / "it.po")
+        lines = [f'msgctxt "{c}"\nmsgid "{i}"' if c else f'msgid "{i}"' for i, c in sorted(keys, key=str)]
+        fresh = Path(self.dir.name) / "fresh.pot"
+        self.template(*lines).rename(fresh)
+        self.template(*lines, 'msgid "Stale"')  # the tracked po/kuickshare.pot, not extracted again
+        self.assertEqual(po.verify_template(fresh), ["'Stale' is in po/kuickshare.pot but not in the template"])
+        (po.PO_DIR / "kuickshare.pot").unlink()
+        self.assertEqual(po.verify_template(fresh), ["po/kuickshare.pot is missing"])
+
+    def test_verify_template_refuses_an_empty_template(self) -> None:
+        self.assertEqual(po.verify_template(self.template()), ["the template has no messages"])
+
+    def test_status_strict_fails_while_something_is_pending_and_passes_after_apply(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(po.main(["po.py", "status"]), 0)
+            self.assertEqual(po.main(["po.py", "status", "--strict"]), 1)
+            self.assertEqual(po.main(["po.py", "status", "--other"]), 2)
+            items = po.pending("it")
+            po.apply({"it": [item | {"msgstr": ["x", "x"] if "forms" in item else "x"} for item in items]})
+            self.assertEqual(po.main(["po.py", "status", "--strict"]), 0)
 
 
 if __name__ == "__main__":

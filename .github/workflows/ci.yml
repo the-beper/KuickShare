@@ -151,8 +151,28 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Checks
-        run: build/check.sh
+      - name: Build and tests
+        run: build/check.sh build
+
+  # What needs no build and no Rust (metainfo, desktop files, catalogs, Flatpak pins) runs beside `check`, so a mistake
+  # there fails within a minute instead of after the build.
+  gates:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    container:
+      # By tag on purpose: CI is the canary of the weekly image rebuild (images.yml), and the release pins the digest.
+      image: ghcr.io/the-beper/kuickshare-build:fedora45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Gates
+        run: build/check.sh gates
 
   appimage:
     needs: changes
@@ -338,7 +358,7 @@ jobs:
   # cancellation fails it.
   required:
     if: always()
-    needs: [changes, lint, check, appimage, tarball, flatpak, repo-update, deny]
+    needs: [changes, lint, gates, check, appimage, tarball, flatpak, repo-update, deny]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -359,6 +379,7 @@ jobs:
           # job -> the `changes` output that makes it mandatory (None: always, except on a schedule)
           flag_of = {
               "lint": None,
+              "gates": "code",
               "check": "code",
               "deny": "code",
               "tarball": "packaging",
