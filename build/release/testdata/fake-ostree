@@ -3,7 +3,7 @@
 refs/heads/<ref> (a file holding a commit id) and objects/<first two digits>/<rest>.commit ("parent=<id or ->" and a
 body). It implements the calls the release scripts make, plus `fake-commit`, which plays what flatpak-builder does when it
 exports a build. `gpg-sign` writes <rest>.commitmeta, a detached GnuPG signature of the commit, and refuses a commit that
-has one, as ostree does; `remote add` and `pull` check commit signatures with the key imported into the remote;
+has one, as ostree does; `remote add` and `pull` (and `pull-local --remote=R --gpg-verify`) check commit signatures with the key imported into the remote;
 `show --print-detached-metadata-key=ostree.gpgsigs` prints something only for a signed commit; `fsck` only checks that
 every ref names a commit that exists. The id of a commit is the SHA-256 of its file. A commit file has the lines
 `parent=<id or ->`, the body and `binding=<ref>`, what
@@ -132,12 +132,21 @@ def main():
         else:
             print(read_ref(repo, spec))
     elif command == "pull-local":
+        # --remote=NAME --gpg-verify: the commit must carry a signature the keyring of that remote accepts (see `remote add`)
+        remote = ([o.split("=", 1)[1] for o in rest if o.startswith("--remote=")] or [None])[0]
+        verify = "--gpg-verify" in rest
         rest = [r for r in rest if not r.startswith("--")]
         src, refs = rest[0], rest[1:]
         for ref in refs:
             # Like ostree: a ref name is copied with its ref, a bare checksum only as objects.
             named = os.path.isfile(os.path.join(src, "refs", "heads", ref))
             commit = read_ref(src, ref)
+            if verify:
+                sig = commit_path(src, commit, ".commitmeta")
+                done = subprocess.run(["gpg", "--homedir", os.path.join(repo, "gnupg-" + remote), "--batch", "--status-fd", "1", "--verify", sig,
+                                       commit_path(src, commit)], capture_output=True, text=True) if os.path.isfile(sig) else None
+                if done is None or done.returncode != 0 or "[GNUPG:] VALIDSIG" not in done.stdout:
+                    die("pull-local: the commit %s is not signed by a key of the remote %s" % (commit, remote))
             for suffix in (".commit", ".commitmeta"):
                 path = commit_path(src, commit, suffix)
                 if os.path.exists(path):

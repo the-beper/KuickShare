@@ -12,14 +12,61 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
 
 JOBS = [
-    "validate", "ci-gate", "build-appimage", "build-tarball", "build-flatpak", "verify", "prepare-flatpak",
-    "check-flatpak", "sign-flatpak", "finish-flatpak", "publish",
+    "validate", "ci-gate", "build-appimage", "build-tarball", "build-flatpak", "prepare-flatpak", "check-flatpak",
+    "sign-flatpak", "finish-flatpak", "check-bundle", "verify", "attest", "publish", "post-publish",
 ]
 SIGN_JOB = "sign-flatpak"
 SIGN_STEP = "Sign the Flatpak repository"
 SECRET = "FLATPAK_GPG_PRIVATE_KEY"
-GH_TOKEN_JOBS = ("ci-gate", "prepare-flatpak", "publish")
+GH_TOKEN_JOBS = ("ci-gate", "prepare-flatpak", "sign-flatpak", "publish", "post-publish")
 WRITE_JOB = "publish"
+ATTEST_JOB = "attest"
+BUNDLE_JOB = "check-bundle"
+POST_JOB = "post-publish"
+# The one place besides the sign step that names the secret: ci-gate asks whether a secret of that name exists outside the
+# environment (a boolean, never the value) and fails if it does.
+KEY_CHECK_STEP = "Refuse a signing key outside the environment"
+KEY_CHECK_ENV = {"KEY_OUTSIDE_ENVIRONMENT": "${{ secrets.FLATPAK_GPG_PRIVATE_KEY != '' }}"}
+ENV_CHECK_STEP = "Check the protection of release-signing"
+ENV_CHECK_RUN = "python3 -I build/release/check_signing_env.py"
+
+# The graph: the jobs each job needs directly. The approval of release-signing comes when the jobs that can fail for an ordinary
+# reason are green (the sign job needs all of them); what runs after it fails only on tampering or a bug.
+NEEDS = {
+    "validate": set(),
+    "ci-gate": {"validate"},
+    "build-appimage": {"validate"},
+    "build-tarball": {"validate"},
+    "build-flatpak": {"validate"},
+    "prepare-flatpak": {"validate", "build-flatpak"},
+    "check-flatpak": {"validate", "build-flatpak", "prepare-flatpak"},
+    "sign-flatpak": {"validate", "ci-gate", "build-appimage", "build-tarball", "build-flatpak", "prepare-flatpak", "check-flatpak"},
+    "finish-flatpak": {"validate", "build-flatpak", "prepare-flatpak", "sign-flatpak"},
+    "check-bundle": {"validate", "build-flatpak", "finish-flatpak"},
+    "verify": {"validate", "build-appimage", "build-tarball", "finish-flatpak", "check-bundle"},
+    "attest": {"validate", "verify"},
+    "publish": {"validate", "ci-gate", "verify", "attest", "finish-flatpak"},
+    "post-publish": {"validate", "publish"},
+}
+
+# The permissions of every job. Only publish writes to the repository, only attest has an OIDC token and writes attestations, and
+# only publish and post-publish read them.
+PERMISSIONS = {
+    "validate": {"contents": "read"},
+    "ci-gate": {"contents": "read", "actions": "read"},
+    "build-appimage": {"contents": "read"},
+    "build-tarball": {"contents": "read"},
+    "build-flatpak": {"contents": "read"},
+    "prepare-flatpak": {"contents": "read"},
+    "check-flatpak": {"contents": "read"},
+    "sign-flatpak": {"contents": "read", "actions": "read"},
+    "finish-flatpak": {"contents": "read"},
+    "check-bundle": {"contents": "read"},
+    "verify": {"contents": "read"},
+    "attest": {"contents": "read", "id-token": "write", "attestations": "write", "artifact-metadata": "write"},
+    "publish": {"contents": "write", "attestations": "read"},
+    "post-publish": {"contents": "read", "attestations": "read"},
+}
 PUSH_ONLY = "github.event_name == 'push'"
 MANUAL_ONLY = "github.event_name == 'workflow_dispatch'"
 CONCURRENCY_GROUPS = {"release", "release-candidate", "release-build-only"}
@@ -30,7 +77,7 @@ EXPECT_SOURCES = {
     "EXPECT_SHA256_APPIMAGE": "needs.build-appimage.outputs.appimage_sha256",
     "EXPECT_SHA256_ZSYNC": "needs.build-appimage.outputs.zsync_sha256",
     "EXPECT_SHA256_TARBALL": "needs.build-tarball.outputs.tarball_sha256",
-    "EXPECT_SHA256_FLATPAK": "needs.build-flatpak.outputs.flatpak_sha256",
+    "EXPECT_SHA256_FLATPAK": "needs.finish-flatpak.outputs.flatpak_sha256",
     "EXPECT_COMMITS_SHA256": "needs.build-flatpak.outputs.commits_sha256",
     "EXPECT_REFS_SHA256": "needs.build-flatpak.outputs.refs_sha256",
     "EXPECT_PREPARED_SHA256": "needs.prepare-flatpak.outputs.prepared_sha256",
@@ -139,6 +186,11 @@ def needs_of(job: str) -> list[str]:
     if found is None:
         raise WorkflowParseError(f"needs in a form this test does not read: {value!r}")
     return [name.strip() for name in found.group(1).split(",")]
+
+
+def without_key_check(job: str) -> str:
+    """The job without the step of ci-gate that asks whether the signing key exists outside the environment."""
+    return header_of(job) + "".join(step for step in steps_of(job) if step_name(step) != KEY_CHECK_STEP)
 
 
 def outputs_of(job: str) -> set[str]:
@@ -281,7 +333,7 @@ class ReleaseWorkflow(unittest.TestCase):
                 "tag": "${{ steps.check.outputs.tag || steps.current.outputs.tag }}",
             },
         )
-        for name in ("verify", "publish"):
+        for name in ("verify", "publish", POST_JOB):
             with self.subTest(reads_the_tag=name):
                 tags = [step_env(step).get("RELEASE_TAG") for step in steps_of(self.jobs[name])]
                 self.assertIn("${{ needs.validate.outputs.tag }}", tags)
@@ -312,9 +364,9 @@ class ReleaseWorkflow(unittest.TestCase):
         holders = {SIGN_JOB}
         for name, job in self.jobs.items():
             writes = "write" in permissions_of(job).values() or "id-token" in permissions_of(job)
-            if writes or key_of(job, "environment") is not None or SECRETS.search(job):
+            if writes or key_of(job, "environment") is not None or SECRETS.search(without_key_check(job)):
                 holders.add(name)
-        self.assertLessEqual(holders, {SIGN_JOB, WRITE_JOB})
+        self.assertEqual(holders, {SIGN_JOB, ATTEST_JOB, WRITE_JOB})
         for name in holders - {SIGN_JOB}:
             with self.subTest(holder=name):
                 self.assertIn(SIGN_JOB, needs_closure(self.jobs, name), "a job with write access, an environment or a secret that a manual run can reach")
@@ -327,15 +379,88 @@ class ReleaseWorkflow(unittest.TestCase):
     def test_nothing_is_granted_by_default(self) -> None:
         self.assertEqual(re.findall(r"^permissions:.*$", self.text, flags=re.M), ["permissions: {}"])
 
-    def test_only_publish_writes(self) -> None:
+    def test_the_graph_is_the_one_of_the_release(self) -> None:
+        self.assertEqual({name: set(needs_of(job)) for name, job in self.jobs.items()}, NEEDS)
+
+    def test_every_job_has_the_permissions_of_the_table(self) -> None:
+        for name, job in self.jobs.items():
+            with self.subTest(job=name):
+                self.assertEqual(permissions_of(job), PERMISSIONS[name])
+
+    def test_only_publish_writes_the_repository_and_only_attest_attests(self) -> None:
         for name, job in self.jobs.items():
             with self.subTest(job=name):
                 permissions = permissions_of(job)
-                if name == WRITE_JOB:
-                    self.assertEqual(permissions, {"contents": "write"})
+                self.assertEqual(permissions.get("contents") == "write", name == WRITE_JOB)
+                self.assertEqual(permissions.get("id-token") == "write", name == ATTEST_JOB)
+                self.assertEqual(permissions.get("attestations") == "write", name == ATTEST_JOB)
+                self.assertEqual(permissions.get("artifact-metadata") == "write", name == ATTEST_JOB)
+                self.assertEqual(permissions.get("attestations") == "read", name in (WRITE_JOB, POST_JOB))
+                self.assertLessEqual(set(permissions.values()), {"read", "write"})
+
+    def test_attest_has_no_checkout_and_attests_the_five_files_with_a_pinned_action(self) -> None:
+        job = self.jobs[ATTEST_JOB]
+        self.assertNotIn("actions/checkout", job)
+        self.assertEqual(job.count("actions/attest@"), 1)
+        self.assertRegex(job, r"uses: actions/attest@[0-9a-f]{40} # v\d+\.\d+\.\d+\n")
+        subjects = block(normalised([step for step in steps_of(job) if "actions/attest@" in step][0]), "with", 8)
+        self.assertEqual(subjects, {"subject-path": "|"})
+        for name in ("KuickShare-x86_64.AppImage", "KuickShare-x86_64.AppImage.zsync", "KuickShare-x86_64.flatpak",
+                     "KuickShare-x86_64.tar.gz", "SHA256SUMS"):
+            self.assertIn(f"release-assets/{name}\n", job)
+
+    def test_check_bundle_installs_the_bundle_and_hands_nothing_on(self) -> None:
+        job = self.jobs[BUNDLE_JOB]
+        self.assertEqual(outputs_of(job), set())
+        self.assertNotIn("upload-artifact", job)
+        self.assertIsNone(TOKENS.search(job))
+        self.assertIsNone(SECRETS.search(job))
+        self.assertNotIn("GITHUB_OUTPUT", job)
+        self.assertIsNone(key_of(job, "environment"))
+        self.assertIsNone(re.search(r"^    env:", header_of(job), flags=re.M))
+        runs = [step_run(step).strip() for step in steps_of(job) if "check-flatpak-bundle.sh" in step_run(step)]
+        self.assertEqual(runs, ["build/release/check-flatpak-bundle.sh asset-flatpak/KuickShare-x86_64.flatpak flatpak-refs/refs.txt"])
+
+    def test_the_release_bundle_is_made_by_finish_flatpak_from_the_signed_repository(self) -> None:
+        uploads = {step_with(step).get("name"): step_with(step).get("path") for name, job in self.jobs.items()
+                   for step in steps_of(job) if "upload-artifact" in step}
+        self.assertEqual(uploads["asset-flatpak"], "flatpak-site/KuickShare-x86_64.flatpak")
+        self.assertEqual(sum("name: asset-flatpak" in step for step in steps_of(self.jobs["finish-flatpak"]) if "upload-artifact" in step), 1)
+        self.assertEqual("flatpak_sha256" in outputs_of(self.jobs["build-flatpak"]), False)
+        self.assertEqual(outputs_of(self.jobs["finish-flatpak"]), {"site_sha256", "flatpak_sha256", "base_sha"})
+
+    def test_the_protection_of_the_signing_environment_is_checked_before_the_ci_wait_and_before_the_key(self) -> None:
+        for name, only_push_after in (("ci-gate", True), (SIGN_JOB, False)):
+            with self.subTest(job=name):
+                steps = steps_of(self.jobs[name])
+                checks = [step for step in steps if step_name(step) == ENV_CHECK_STEP]
+                self.assertEqual(len(checks), 1)
+                self.assertIsNone(step_if(checks[0]), "the check runs on a push and on a manual run")
+                self.assertEqual(step_run(checks[0]).strip(), ENV_CHECK_RUN)
+                self.assertEqual(step_env(checks[0]), {"GH_TOKEN": "${{ github.token }}"})
+                index = steps.index(checks[0])
+                self.assertTrue(CHECKOUT.search(steps[index - 1]), "the script comes from the checkout of the commit of the run")
+                if name == SIGN_JOB:
+                    self.assertEqual(index, 1, "the first step after the checkout, before anything is installed or downloaded")
+                    secret_step = next(i for i, step in enumerate(steps) if SECRETS.search(step))
+                    self.assertLess(index, secret_step)
+                    self.assertNotIn("GH_TOKEN", step_env(steps[secret_step]))
                 else:
-                    self.assertNotIn("write", permissions.values())
-                    self.assertEqual(permissions.get("contents"), "read")
+                    wait = next(i for i, step in enumerate(steps) if "actions/workflows/ci.yml/runs" in step)
+                    self.assertLess(index, wait)
+
+    def test_post_publish_writes_nothing_and_reads_its_download_url_from_one_variable(self) -> None:
+        job = self.jobs[POST_JOB]
+        self.assertEqual(needs_closure(self.jobs, POST_JOB) >= {"publish", SIGN_JOB}, True)
+        runs = [step for step in steps_of(job) if "post-publish.sh" in step_run(step)]
+        self.assertEqual(len(runs), 1)
+        env = step_env(runs[0])
+        self.assertEqual(env["DOWNLOAD_BASE_URL"], "https://github.com/${{ github.repository }}/releases/latest/download")
+        self.assertEqual(env["GH_TOKEN"], "${{ github.token }}")
+        self.assertEqual(len(re.findall(r"releases/(?:latest/)?download", job)), 1, "the download base URL is written once")
+        self.assertNotIn("upload-artifact", job)
+        self.assertNotIn("GITHUB_OUTPUT", job)
+        self.assertNotIn("outputs:", header_of(job))
 
     def test_only_the_signing_job_has_an_environment(self) -> None:
         self.assertEqual(re.findall(r"^ *environment:.*$", self.text, flags=re.M), ["    environment: release-signing"])
@@ -343,21 +468,29 @@ class ReleaseWorkflow(unittest.TestCase):
             with self.subTest(job=name):
                 self.assertEqual(key_of(job, "environment"), "release-signing" if name == SIGN_JOB else None)
 
-    def test_the_signing_secret_appears_only_in_the_sign_step(self) -> None:
-        self.assertEqual(len(SECRETS.findall(self.text)), 1)
-        self.assertEqual(self.text.count(SECRET), 2, "the name of the secret is the variable and the secret, nowhere else")
+    def test_the_signing_secret_appears_only_in_the_sign_step_and_as_a_boolean_in_ci_gate(self) -> None:
+        self.assertEqual(len(SECRETS.findall(self.text)), 2)
         for name, job in self.jobs.items():
             with self.subTest(job=name):
-                if name != SIGN_JOB:
+                if name == "ci-gate":
+                    holders = [step for step in steps_of(job) if SECRETS.search(step) or SECRET in step]
+                    self.assertEqual([step_name(step) for step in holders], [KEY_CHECK_STEP])
+                    self.assertEqual(step_env(holders[0]), KEY_CHECK_ENV)
+                    self.assertEqual(len(SECRETS.findall(job)), 1)
+                    self.assertNotIn("secrets.", step_run(holders[0]))
+                    self.assertNotIn(SECRET, header_of(job))
+                    self.assertIn("exit 1", step_run(holders[0]))
+                elif name != SIGN_JOB:
                     self.assertNotIn(SECRET, job)
                     self.assertIsNone(SECRETS.search(job))
-                    continue
-                holders = [step for step in steps_of(job) if SECRETS.search(step)]
-                self.assertEqual([step_name(step) for step in holders], [SIGN_STEP])
-                self.assertEqual(step_env(holders[0]), {SECRET: "${{ secrets.%s }}" % SECRET})
-                self.assertIn("build/release/sign-flatpak-repo.sh --sign ", step_run(holders[0]))
-                self.assertNotIn("--unpack", holders[0])
-                self.assertNotIn(SECRET, header_of(job))
+                else:
+                    holders = [step for step in steps_of(job) if SECRETS.search(step)]
+                    self.assertEqual([step_name(step) for step in holders], [SIGN_STEP])
+                    self.assertEqual(step_env(holders[0]), {SECRET: "${{ secrets.%s }}" % SECRET})
+                    self.assertIn("build/release/sign-flatpak-repo.sh --sign ", step_run(holders[0]))
+                    self.assertNotIn("--unpack", holders[0])
+                    self.assertNotIn(SECRET, header_of(job))
+                    self.assertEqual(self.text.count(SECRET), job.count(SECRET) + self.jobs["ci-gate"].count(SECRET))
 
     def test_the_token_goes_only_where_it_is_needed(self) -> None:
         before_jobs = without_comments(WORKFLOW.split("\njobs:\n", 1)[0])
@@ -379,7 +512,10 @@ class ReleaseWorkflow(unittest.TestCase):
         for name, job in self.jobs.items():
             consumer_pins = {var: value for step in steps_of(job) for var, value in step_env(step).items() if "EXPECT_" in var}
             with self.subTest(job=name):
-                self.assertEqual(job.count("EXPECT_"), len(consumer_pins), "an EXPECT_ name that is not the variable of a step's env")
+                declared = re.findall(r"(?<!\$)(?<!\$\{)EXPECT_\w+", job)
+                self.assertEqual(len(declared), len(consumer_pins), "an EXPECT_ name that is not the variable of a step's env")
+                for used_var in re.findall(r"\$\{?(EXPECT_\w+)", job):
+                    self.assertIn(used_var, consumer_pins, "a run script reads an EXPECT_ variable its step does not set")
                 for var, value in consumer_pins.items():
                     self.assertIn(var, EXPECT_SOURCES)
                     self.assertEqual(value, "${{ %s }}" % EXPECT_SOURCES[var], var)

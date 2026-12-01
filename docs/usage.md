@@ -6,7 +6,7 @@ KuickShare has two programs. `kuickshared` is the background service: it speaks 
 
 ## In this guide
 
-- Setup: [Requirements](#requirements), [Installing, updating and uninstalling](#installing-updating-and-uninstalling), [First run](#first-run)
+- Setup: [Requirements](#requirements), [Installing, updating and uninstalling](#installing-updating-and-uninstalling), [Verify a download](#verify-a-download), [First run](#first-run)
 - Daily use: [Sending](#sending), [Receiving](#receiving), [Without a shared network](#without-a-shared-network-experimental), [Transfers page and history](#transfers-page-and-history)
 - Devices: [Paired devices](#paired-devices), [Trusted devices](#trusted-devices)
 - Reference: [Preferences](#preferences), [Do Not Disturb](#do-not-disturb), [Keyboard shortcuts](#keyboard-shortcuts), [Troubleshooting](#troubleshooting), [Where things are stored](#where-things-are-stored)
@@ -128,6 +128,19 @@ Uninstalling removes all of these except the data listed under [Where things are
 ### Moving from the 1.x packages
 
 Version 2.0.0 no longer ships the rpm, deb and Arch packages. Remove the package first: `sudo dnf remove kuickshare`, `sudo apt remove kuickshare` or `sudo pacman -R kuickshare`. The tarball and the AppImage use the same data folders as the packages (`~/.config/kuickshare`, `~/.local/share/kuickshare`), so settings, history and paired devices stay. The Flatpak keeps its data in `~/.var/app/io.github.the_beper.KuickShare` and starts fresh. On Ubuntu 26.04 (Qt 6.10) the tarball does not run: use the AppImage or the Flatpak.
+
+## Verify a download
+
+Each release has five files: the AppImage, its `.zsync`, the tarball, the Flatpak bundle and `SHA256SUMS`. The workflow attests all five (a Sigstore build attestation tied to the commit and tag), and the commit inside the bundle is signed with the Flatpak repository key, fingerprint `716F76876E67220B72383C99D141D5EC71EE9E68` (the public key is [`build/flatpak/signing-key.asc`](../build/flatpak/signing-key.asc)).
+
+| Check | Command |
+|---|---|
+| Build attestation of a file | `gh attestation verify <file> --repo the-beper/KuickShare` |
+| Hashes of the files in the current folder | `sha256sum -c --ignore-missing SHA256SUMS` |
+| Release attestation and immutability | `gh release verify <tag>` |
+| One downloaded file against the release | `gh release verify-asset <tag> <file>` |
+
+The last two work because the releases of the repository are immutable. A Flatpak installed from the repository checks the signature of every commit by itself.
 
 ## First run
 
