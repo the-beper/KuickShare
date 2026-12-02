@@ -2,7 +2,8 @@
 # Sets the version of the sources for a release or a release candidate, in the three places check-version.sh compares with the
 # tag (CONTRIBUTING.md, Making a release): the [package] version of Cargo.toml (and kuickshare-core in Cargo.lock),
 # project(kuickshare VERSION) of src/shell/CMakeLists.txt, and a new first <release> of the metainfo dated today (UTC),
-# whose notes come from NOTES and which links the GitHub release page of the tag in a <url type="details">. Never commits, tags or pushes.
+# whose notes come from NOTES and which links the GitHub release page of the tag in a <url type="details">. The screenshot URLs of the
+# metainfo move to the tag too (Flathub wants a tag or a commit, never a branch). Never commits, tags or pushes.
 #   build/release/version-bump.sh X.Y.Z[-rc.N] NOTES
 # The version is X.Y.Z (a release) or X.Y.Z-rc.N (a release candidate, N from 1), numbers without leading zeros. Cargo and CMake
 # take X.Y.Z for both, because CMake takes no suffix and the shell replaces a core whose version differs from its own. What a bump
@@ -106,8 +107,15 @@ awk -v new="$new" -v date="$date" -v desc="$t/desc" -v dev="$candidate" -v drop=
         print "      <url type=\"details\">https://github.com/the-beper/KuickShare/releases/tag/v" new "</url>"; print "    </release>"; done = 1; top = 1; next }
     top && drop == 1 && /^ *<release / && /type="development"/ { if ($0 !~ /\/> *$/) skip = 1; next }
     /^ *<release / { top = 0 }
+    /<image/ { sub(/raw\.githubusercontent\.com\/the-beper\/KuickShare\/[^\/]+\/docs\/screenshots\//, "raw.githubusercontent.com/the-beper/KuickShare/v" new "/docs/screenshots/") }
     { print }' "$meta" > "$t/meta"
 grep -q "<release version=\"$new\"" "$t/meta" || fail "no <releases> block found in $meta"
+shots=https://raw.githubusercontent.com/the-beper/KuickShare/v$new/docs/screenshots/
+for url in $(sed -n 's/.*<image[^>]*>\(.*\)<\/image>.*/\1/p' "$t/meta"); do
+    case $url in "$shots"*) ;; *) fail "the screenshot $url of $meta is not under raw.githubusercontent.com/the-beper/KuickShare/<ref>/docs/screenshots/, so it cannot move to the tag v$new" ;; esac
+    [ -f "docs/screenshots/${url#"$shots"}" ] || fail "the screenshot $url of $meta is not a file of docs/screenshots/, so it would not exist at the tag v$new"
+done
+grep '<image' "$t/meta" | grep -vq '<image[^>]*>[^<]*</image>' && fail "an <image> of $meta does not fit on one line, so its URL cannot move to the tag v$new"
 
 # Read the new files back as check-version.sh does, before any is written.
 for pair in "Cargo.toml:$(cargo_v "$t/toml")" "$cml:$(cmake_v "$t/cml")" "kuickshare-core in Cargo.lock:$(lock_v "$t/lock")"; do
