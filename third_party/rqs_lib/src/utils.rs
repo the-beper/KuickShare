@@ -308,16 +308,12 @@ pub fn gen_random(size: usize) -> Vec<u8> {
 }
 
 pub fn get_download_dir() -> PathBuf {
-    let cdown = CUSTOM_DOWNLOAD.read();
-    match cdown {
-        Ok(mg) => {
-            if mg.is_some() {
-                return mg.as_ref().unwrap().to_path_buf();
-            }
-        }
-        Err(_) => {
-            // TODO
-        }
+    if let Some(custom) = CUSTOM_DOWNLOAD
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+    {
+        return custom.clone();
     }
 
     if let Some(dd) = dirs::download_dir() {

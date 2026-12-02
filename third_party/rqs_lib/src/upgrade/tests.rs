@@ -644,6 +644,33 @@ fn client(port: u16, endpoint: &'static str) -> JoinHandle<anyhow::Result<TcpStr
     ))
 }
 
+/// Both ends of an upgrade, the host's accepted stream and the joiner's, notice a vanished
+/// peer (`net::watch_peer`).
+#[tokio::test]
+async fn upgraded_streams_watch_the_peer() {
+    use std::os::fd::AsFd;
+
+    use crate::net::PEER_USER_TIMEOUT;
+    use crate::net::tests::int_option;
+
+    let (listener, port) = bound().await;
+    let server = tokio::spawn(accept_introduced(listener, "WXYZ".into(), LO, false));
+    let client = client(port, "WXYZ");
+    let mut accepted = server.await.unwrap().unwrap();
+    write_plain_frame(&mut accepted, &client_introduction_ack_frame())
+        .await
+        .unwrap();
+    let joined = client.await.unwrap().unwrap();
+    for stream in [&accepted, &joined] {
+        let fd = stream.as_fd();
+        assert_eq!(int_option(fd, libc::SOL_SOCKET, libc::SO_KEEPALIVE), 1);
+        assert_eq!(
+            int_option(fd, libc::IPPROTO_TCP, libc::TCP_USER_TIMEOUT),
+            PEER_USER_TIMEOUT.as_millis() as libc::c_int
+        );
+    }
+}
+
 #[tokio::test]
 async fn introduction_over_loopback_ignores_strangers() {
     let (listener, port) = bound().await;
