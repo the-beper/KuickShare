@@ -3,6 +3,7 @@
 # Bare distros (no Qt, no KF6, only dbus and fonts): debian:stable-slim, alpine (musl), nixos/nix (no FHS):
 #   - ubuntu (22.04, Xvfb, no Wayland): the main window appears within 10 s, so the xcb platform plugin and the
 #     libraries Qt dlopens for it (libxkbcommon-x11, libxcb-xkb) are in the bundle
+#   - the license files of build/license-files.txt are inside the AppImage
 #   - direct launch: the core answers on D-Bus (DeviceName), no QML errors, no files outside the app's own
 #     settings/data under HOME, a second launch hands its file to the running instance
 # Usage: [KUICKSHARE_EXPECT_VERSION=1.2.3] build/appimage/test-appimage.sh dist/KuickShare-x86_64.AppImage [debian alpine nix ubuntu]
@@ -31,7 +32,7 @@ if [ ! -e /run/.containerenv ]; then
         esac
         echo "=== $target ($image)"
         podman run --rm --security-opt label=disable -e KUICKSHARE_EXPECT_VERSION \
-            -v "$appimage:/app.AppImage:ro" -v "$root/build/appimage/test-appimage.sh:/test.sh:ro" \
+            -v "$appimage:/app.AppImage:ro" -v "$root/build/appimage/test-appimage.sh:/test.sh:ro" -v "$root/build/license-files.txt:/license-files.txt:ro" \
             "$image" sh -c "$setup && exec sh /test.sh /app.AppImage" || failed="$failed $target"
     done
     [ -z "$failed" ] || { echo "FAILED:$failed" >&2; exit 1; }
@@ -67,6 +68,14 @@ owner() {
 files() { (cd "$HOME" && find . -type f ! -path './.cache/*' | sort); }
 
 newhome
+# The license files inside the AppImage, looked up by name: the name of the folder the runtime extracts into is not checked here.
+unpacked=$(mktemp -d)
+(cd "$unpacked" && env -u APPIMAGE_EXTRACT_AND_RUN "$app" --appimage-extract >/dev/null) || fail "the AppImage does not extract"
+for f in $(grep -v '^#' /license-files.txt); do
+    find "$unpacked" -path "*/share/licenses/$id/${f##*/}" -size +0 | grep -q . || fail "license file ${f##*/} missing inside the AppImage"
+done
+rm -rf "$unpacked"
+ok "license files"
 if [ -n "${KUICKSHARE_EXPECT_VERSION:-}" ]; then
     out=$("$app" --version 2>&1) || fail "--version failed: $out"
     printf '%s\n' "$out" | grep -qxF -e "kuickshare $KUICKSHARE_EXPECT_VERSION" -e "kuickshare: $KUICKSHARE_EXPECT_VERSION" \

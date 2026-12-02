@@ -1,13 +1,13 @@
 # Third-party software
 
-KuickShare is GPL-3.0-or-later (see [LICENSE](LICENSE)). It builds on the projects below. [`REUSE.toml`](REUSE.toml) lists the `src/` files of the crQuickShare rows below.
+KuickShare is GPL-3.0-or-later (see [LICENSE](LICENSE)). It builds on the projects below. [`REUSE.toml`](REUSE.toml) lists the `src/` files of the crQuickShare rows below. Every package carries the files named in [`build/license-files.txt`](build/license-files.txt), this one among them, in `share/licenses/io.github.the_beper.KuickShare/` (the tarball installs them into `~/.local/share/kuickshare/licenses/`).
 
 ## Origin
 
 | Project | License | Role |
 | --- | --- | --- |
 | [Packet](https://github.com/nozwock/packet) | GPL-3.0-or-later | KuickShare is derived from it |
-| [rquickshare / `rqs_lib`](https://github.com/nozwock/rquickshare) | GPL-3.0 | Quick Share protocol implementation, vendored as a path dependency in [`third_party/rqs_lib`](third_party/rqs_lib) (see below) |
+| [rquickshare / `rqs_lib`](https://github.com/nozwock/rquickshare), Copyright (C) 2024 Martin Andre | GPL-3.0 | Quick Share protocol implementation, vendored as a path dependency in [`third_party/rqs_lib`](third_party/rqs_lib) (see below) |
 | [crQuickShare](https://github.com/wuruxu/crQuickShare) at `3aafd1f5` | BSD-3-Clause ([notice](third_party/rqs_lib/LICENSE-crQuickShare)) | Source of the interface-bound LAN connect, the fast and DCT advertisement parsers, the payload acks, the staged receive (`ReceiveBatch`) and the payload checks (`ValidatePayload`) ported into `rqs_lib` (rows marked crQuickShare below) |
 
 ### Changes to `rqs_lib`

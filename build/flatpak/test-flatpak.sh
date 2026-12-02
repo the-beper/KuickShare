@@ -1,7 +1,7 @@
 #!/bin/sh
 # Smoke test of the Flatpak bundle in a throw-away container (no desktop: offscreen Qt, a private session bus,
 # a fake tray watcher, the document portal but no desktop portal): install with non-default XDG folders, check the
-# catalogs and the sandbox grants (build/flatpak/sandbox-permissions.txt), start,
+# catalogs, the license files (build/license-files.txt) and the sandbox grants (build/flatpak/sandbox-permissions.txt), start,
 # check the core answers on D-Bus, a `--background` start records "Start at login" in the app's settings without writing an
 # autostart entry, the tray item registers, the Dolphin entry lands in the host folder, and file
 # forwarding hands a file to the sandbox. Notifications, job progress, the file chooser and Dolphin itself need a
@@ -18,7 +18,7 @@ if [ ! -e /run/.containerenv ]; then
     [ "$(podman info --format '{{.Host.Security.Rootless}}')" = true ] || { echo "test-flatpak.sh needs rootless podman" >&2; exit 1; }
     exec podman run --rm --security-opt unmask=ALL --cap-add SYS_ADMIN --cap-add NET_ADMIN --security-opt label=disable -e KUICKSHARE_EXPECT_VERSION \
         --device /dev/fuse -v kuickshare-flatpak:/var/lib/flatpak -v "$bundle:/bundle.flatpak:ro" -v "$root/build/flatpak/test-flatpak.sh:/test.sh:ro" \
-        -v "$root/po/LINGUAS:/LINGUAS:ro" -v "$root/build/flatpak/sandbox-permissions.txt:/permissions.txt:ro" \
+        -v "$root/po/LINGUAS:/LINGUAS:ro" -v "$root/build/license-files.txt:/license-files.txt:ro" -v "$root/build/flatpak/sandbox-permissions.txt:/permissions.txt:ro" \
         -e XDG_RUNTIME_DIR=/run/user/0 \
         "$image" sh -c 'mkdir -p -m 700 /run/user/0 && exec dbus-run-session -- /test.sh /bundle.flatpak'
 fi
@@ -41,6 +41,10 @@ for l in $langs; do
     flatpak run --command=test "$id" -s "/app/share/locale/$l/LC_MESSAGES/kuickshare.mo" || fail "no catalog for $l inside the app"
 done
 echo "ok: catalogs"
+for f in $(grep -v '^#' /license-files.txt); do
+    flatpak run --command=test "$id" -s "/app/share/licenses/$id/${f##*/}" || fail "license file ${f##*/} missing inside the app"
+done
+echo "ok: license files"
 # What the sandbox grants (the manifest's finish-args plus what the runtime adds): every section of the metadata but
 # Application, Build and Extension *, keys and Context lists sorted, against build/flatpak/sandbox-permissions.txt; a grant
 # changes only together with that file.
