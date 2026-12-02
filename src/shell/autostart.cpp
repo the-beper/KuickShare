@@ -37,41 +37,32 @@ namespace
     {
         Entry entry;
         QFile file(entryPath());
-        if (!file.exists())
-        {
+        if (!file.exists()) {
             return entry;
         }
         entry.found = true;
-        if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-        {
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
             return entry;
         }
         bool desktopEntry = false;
-        while (!file.atEnd())
-        {
+        while (!file.atEnd()) {
             const QString line = QString::fromUtf8(file.readLine()).trimmed();
-            if (line.startsWith(QLatin1Char('[')))
-            {
+            if (line.startsWith(QLatin1Char('['))) {
                 desktopEntry = line == QLatin1String("[Desktop Entry]");
                 continue;
             }
-            if (!desktopEntry || line.startsWith(QLatin1Char('#')))
-            {
+            if (!desktopEntry || line.startsWith(QLatin1Char('#'))) {
                 continue;
             }
             const qsizetype equals = line.indexOf(QLatin1Char('='));
-            if (equals < 0)
-            {
+            if (equals < 0) {
                 continue;
             }
             const QString key = line.left(equals).trimmed();
             const QString value = line.mid(equals + 1).trimmed().toLower();
-            if (key == QLatin1String("Exec"))
-            {
+            if (key == QLatin1String("Exec")) {
                 entry.exec = line.mid(equals + 1).trimmed();
-            }
-            else if (key == QLatin1String("Hidden") && isTrue(value))
-            {
+            } else if (key == QLatin1String("Hidden") && isTrue(value)) {
                 entry.enabled = false;
             }
         }
@@ -93,18 +84,15 @@ bool Autostart::isEnabled()
 bool Autostart::setEnabled(bool enabled)
 {
     const QString path = entryPath();
-    if (!enabled)
-    {
+    if (!enabled) {
         return !QFile::exists(path) || QFile::remove(path);
     }
 
-    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
-    {
+    if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
         return false;
     }
     QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
-    {
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         return false;
     }
     const QString exec = Launcher::hostExec(Launcher::inFlatpak(), quoteForExec(QCoreApplication::applicationFilePath()), QStringLiteral("--background"));
@@ -125,14 +113,12 @@ bool Autostart::setEnabled(bool enabled)
 void Autostart::repair()
 {
     const Entry entry = readEntry();
-    if (!entry.found || !entry.enabled || startsInBackground(entry))
-    {
+    if (!entry.found || !entry.enabled || startsInBackground(entry)) {
         return;
     }
     // A copy of the menu entry, e.g. from Plasma's Autostart page. "Start at login" means a
     // hidden start, and the rewrite also points the entry at this installation.
-    if (!setEnabled(true))
-    {
+    if (!setEnabled(true)) {
         qWarning() << "could not rewrite the autostart entry" << entryPath();
     }
 }

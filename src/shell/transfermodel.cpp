@@ -22,13 +22,11 @@ int TransferModel::rowCount(const QModelIndex &parent) const
 
 QVariant TransferModel::data(const QModelIndex &index, int role) const
 {
-    if (!checkIndex(index, CheckIndexOption::IndexIsValid))
-    {
+    if (!checkIndex(index, CheckIndexOption::IndexIsValid)) {
         return {};
     }
     const Entry &entry = m_entries.at(index.row());
-    switch (role)
-    {
+    switch (role) {
     case IdRole:
         return entry.id;
     case KindRole:
@@ -140,20 +138,17 @@ void TransferModel::updateBusy()
 {
     bool busy = false;
     bool waiting = false;
-    for (const Entry &entry : m_entries)
-    {
+    for (const Entry &entry : m_entries) {
         const QString state = entry.info.value(QStringLiteral("state")).toString();
         const bool waitsForUs = entry.info.value(QStringLiteral("kind")).toString() == QLatin1String("inbound") && state == QLatin1String("WaitingForUserConsent");
         waiting = waiting || waitsForUs;
         busy = busy || (!isFinal(state) && !waitsForUs);
     }
-    if (busy != m_busy)
-    {
+    if (busy != m_busy) {
         m_busy = busy;
         emit busyChanged();
     }
-    if (waiting != m_waiting)
-    {
+    if (waiting != m_waiting) {
         m_waiting = waiting;
         emit waitingChanged();
     }
@@ -161,10 +156,8 @@ void TransferModel::updateBusy()
 
 QVariantMap TransferModel::info(const QString &id) const
 {
-    for (const Entry &entry : m_entries)
-    {
-        if (entry.id == id)
-        {
+    for (const Entry &entry : m_entries) {
+        if (entry.id == id) {
             return entry.info;
         }
     }
@@ -216,19 +209,15 @@ void TransferModel::refreshSpeedTimer()
 void TransferModel::update(const QString &id, const QVariantMap &info)
 {
     const qint64 nowMs = m_now();
-    for (int row = 0; row < m_entries.size(); ++row)
-    {
-        if (m_entries[row].id != id)
-        {
+    for (int row = 0; row < m_entries.size(); ++row) {
+        if (m_entries[row].id != id) {
             continue;
         }
         // Outgoing transfers are keyed by the device address, which repeats: an event that restarts
         // a finished transfer is a new one, and a second final state doesn't replace the first.
         const bool wasFinal = isFinal(m_entries[row].info.value(QStringLiteral("state")).toString());
-        if (wasFinal)
-        {
-            if (isFinal(info.value(QStringLiteral("state")).toString()))
-            {
+        if (wasFinal) {
+            if (isFinal(info.value(QStringLiteral("state")).toString())) {
                 return;
             }
             break;
@@ -240,8 +229,7 @@ void TransferModel::update(const QString &id, const QVariantMap &info)
         const quint64 newConsent = info.value(QStringLiteral("consent")).toULongLong();
         const bool newOffer = info.value(QStringLiteral("state")).toString() == QLatin1String("WaitingForUserConsent") && newConsent != 0
                               && info.value(QStringLiteral("kind")).toString() == QLatin1String("inbound");
-        if (newOffer && ((oldConsent != 0 && oldConsent != newConsent) || oldState != QLatin1String("WaitingForUserConsent")))
-        {
+        if (newOffer && ((oldConsent != 0 && oldConsent != newConsent) || oldState != QLatin1String("WaitingForUserConsent"))) {
             m_entries[row].info.insert(QStringLiteral("state"), QStringLiteral("Disconnected"));
             emit dataChanged(index(row), index(row));
             updateBusy();
@@ -249,11 +237,9 @@ void TransferModel::update(const QString &id, const QVariantMap &info)
             break;
         }
         // Later events may omit fields (e.g. no metadata yet): keep the last known values.
-        for (auto it = info.cbegin(); it != info.cend(); ++it)
-        {
+        for (auto it = info.cbegin(); it != info.cend(); ++it) {
             const bool emptyString = it.value().typeId() == QMetaType::QString && it.value().toString().isEmpty();
-            if (!emptyString)
-            {
+            if (!emptyString) {
                 m_entries[row].info.insert(it.key(), it.value());
             }
         }
@@ -264,8 +250,7 @@ void TransferModel::update(const QString &id, const QVariantMap &info)
         refreshSpeedTimer();
         emit dataChanged(index(row), index(row));
         updateBusy();
-        if (isFinal(info.value(QStringLiteral("state")).toString()))
-        {
+        if (isFinal(info.value(QStringLiteral("state")).toString())) {
             emit transferEnded(id, info.value(QStringLiteral("state")).toString());
         }
         return;
@@ -279,8 +264,7 @@ void TransferModel::update(const QString &id, const QVariantMap &info)
     refreshSpeedTimer();
     endInsertRows();
     updateBusy();
-    if (isFinal(first.value(QStringLiteral("state")).toString()))
-    {
+    if (isFinal(first.value(QStringLiteral("state")).toString())) {
         emit transferEnded(id, first.value(QStringLiteral("state")).toString());
     }
 }
@@ -295,8 +279,7 @@ quint64 TransferModel::beginPending(const QString &id, QVariantMap row)
 
 bool TransferModel::failPending(const QString &id, quint64 number)
 {
-    if (m_pendingNumber.value(id) == number && info(id).value(QStringLiteral("state")).toString() == QLatin1String("Starting"))
-    {
+    if (m_pendingNumber.value(id) == number && info(id).value(QStringLiteral("state")).toString() == QLatin1String("Starting")) {
         update(id, {{QStringLiteral("state"), QStringLiteral("Disconnected")}});
         return true;
     }
@@ -320,8 +303,7 @@ QStringList TransferModel::disconnectLive()
 
 bool TransferModel::cancelPending(const QString &id)
 {
-    if (info(id).value(QStringLiteral("state")).toString() != QLatin1String("Starting"))
-    {
+    if (info(id).value(QStringLiteral("state")).toString() != QLatin1String("Starting")) {
         return false;
     }
     update(id, {{QStringLiteral("state"), QStringLiteral("Cancelled")}});
@@ -338,8 +320,7 @@ void TransferModel::addHistory(const QVariantMap &info)
 
 void TransferModel::remove(int row)
 {
-    if (row < 0 || row >= m_entries.size())
-    {
+    if (row < 0 || row >= m_entries.size()) {
         return;
     }
     beginRemoveRows({}, row, row);
@@ -350,10 +331,8 @@ void TransferModel::remove(int row)
 
 void TransferModel::removeHistory(qulonglong uid)
 {
-    for (int row = 0; row < m_entries.size(); ++row)
-    {
-        if (m_entries[row].info.value(QStringLiteral("history_uid")).toULongLong() == uid)
-        {
+    for (int row = 0; row < m_entries.size(); ++row) {
+        if (m_entries[row].info.value(QStringLiteral("history_uid")).toULongLong() == uid) {
             remove(row);
             return;
         }
@@ -362,10 +341,8 @@ void TransferModel::removeHistory(qulonglong uid)
 
 void TransferModel::clearFinished()
 {
-    for (int row = m_entries.size() - 1; row >= 0; --row)
-    {
-        if (isFinal(m_entries[row].info.value(QStringLiteral("state")).toString()))
-        {
+    for (int row = m_entries.size() - 1; row >= 0; --row) {
+        if (isFinal(m_entries[row].info.value(QStringLiteral("state")).toString())) {
             beginRemoveRows({}, row, row);
             m_entries.removeAt(row);
             endRemoveRows();

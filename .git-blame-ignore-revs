@@ -1,0 +1,2 @@
+# The one-time clang-format reformat. GitHub blame skips these commits; locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+2575fcbd9853134250c0d62eb0c11f7a84d2424a

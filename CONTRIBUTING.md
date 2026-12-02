@@ -11,7 +11,7 @@ KuickShare targets KDE Plasma 6: the AppImage and the Flatpak any distribution, 
 | `src/shell/` | C++ and QML app `kuickshare` (Qt 6, KF6, Kirigami), with its CMake project |
 | `tests/core/` | Rust integration tests; they start the daemon on a private D-Bus |
 | `tests/shell/` | Qt tests: transfer model, Dolphin menu entry, `Exec` quoting, Flatpak and AppImage launcher paths, first-launch integration |
-| `tests/ci/` | Python tests of the CI tooling (`unittest`, no dependencies), run by the `lint` job: the job selection of `build/ci/changes.sh`, the links of the Markdown files, the rules of `release.yml`, the signing-environment check |
+| `tests/ci/` | Python tests of the CI tooling (`unittest`, no dependencies), run by the `lint` job: the job selection of `build/ci/changes.sh`, the links of the Markdown files, the rules of `release.yml`, the signing-environment check, and that the cppcheck ids switched off in `build/check.sh` match the table of [Code style](#code-style) |
 | `data/` | Files installed on the host: `.desktop`, metainfo, icons, notification definitions, Dolphin service menu |
 | `build/` | Build container (`build-env.sh`, `Containerfile`), all checks (`check.sh`), documentation screenshots (`screenshots.sh`, `screenshots/`: image and nested-KWin run), AppImage (`build-appimage.sh`, `appimage/`: Arch image, hook, test), tarball with its installer (`build-host-payload.sh`, `build-tarball.sh`, `appimage/install.sh`, `test-tarball.sh`) and Flatpak (`flatpak/`: manifest, build, test and repository scripts) |
 | `scripts/` | Developer tools: hand tests with a RAM sandbox (`testing/`) and documentation screenshots (`screenshots/`) |
@@ -63,6 +63,8 @@ build/build-env.sh build/check.sh [all|gates|build]
 
 | Phase | Step | Command |
 |---|---|---|
+| gates | C++ format | `clang-format --dry-run -Werror` on the `.cpp` and `.h` files of `src/shell` and `tests/shell` ([Code style](#code-style)) |
+| gates | cppcheck | one `cppcheck --enable=style` run on `src/shell` and `tests/shell`, where any finding fails ([Code style](#code-style)) |
 | gates | Data | `xmllint` on the metainfo, `appstreamcli validate --pedantic --no-net` (a pedantic note fails the check, except the capital letters of the app id, which cannot change), `desktop-file-validate` on the app's `.desktop`, a structural check of the Dolphin service menu `kuickshare-send.desktop` (`desktop-file-validate` rejects its `Type=Service`) |
 | gates | Catalogs | template and catalogs in step, no pending or fuzzy entry, `msgfmt -c` on every catalog ([Translations](#translations)) |
 | gates | Flatpak pins | the SDK and runtime pinned in `build/flatpak/build-flatpak.sh` are the runtime version of the manifest, and every pinned commit is a full id; CI's tarball job uses the Rust of `release.yml`; `release.yml` names each of the three build images by `@sha256:` digest, never by tag alone |
@@ -114,10 +116,20 @@ Quit any installed KuickShare first: the scripts need the session bus name.
 ## Code style
 
 - Rust: `rustfmt` defaults, Clippy clean, `Result` with context instead of `unwrap()` outside tests.
-- C++ and QML: match the surrounding code.
+- C++: [`.clang-format`](.clang-format); format what you changed with `build/build-env.sh clang-format -i <files>` before committing. `.git-blame-ignore-revs` lists the one-time reformat commit; GitHub's blame skips it, and `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes a local `git blame` skip it too.
+- QML: match the surrounding code.
 - Comments, docs and commit messages in English.
 - Keep changes small and focused. Add a test for non-trivial logic.
 - Update the docs in the same change as the code.
+
+cppcheck runs with `--enable=style`, which also covers the warning, performance and portability findings. A false positive gets an inline `// cppcheck-suppress <id> ; <reason>` on the line before it. Only these ids are switched off, for the whole tree or for `tests/`; a new one goes in this table and in `build/check.sh`, and [`test_cppcheck_gate.py`](tests/ci/test_cppcheck_gate.py) checks that the two match:
+
+| Id | Where | Why it is off |
+|---|---|---|
+| `returnByReference` | everywhere | Qt's value getters return by value on purpose (implicit sharing) |
+| `useStlAlgorithm` | everywhere | a plain loop reads as well as `std::find_if` or `std::any_of` |
+| `shadowFunction` | everywhere | an argument or a local named like a member function (`direction` and `direction()`), as Qt names a setter's argument |
+| `redundantAssignment` | `tests/` | a test sets a fake clock that the model reads through a captured reference; cppcheck does not see that read |
 
 ## Screenshots
 

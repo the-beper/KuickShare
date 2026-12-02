@@ -29,8 +29,7 @@ namespace PortalSpawn
         // QByteArrayList is not registered for D-Bus marshalling, so the array is built by hand.
         QDBusArgument argument;
         argument.beginArray(QMetaType::fromType<QByteArray>());
-        for (const QString &item : items)
-        {
+        for (const QString &item : items) {
             argument << item.toUtf8() + '\0';
         }
         argument.endArray();

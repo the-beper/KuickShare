@@ -27,14 +27,11 @@ inline DeviceMatch matchDevice(const QList<DeviceRef> &devices, const QString &n
 {
     const QString wanted = name.trimmed();
     DeviceMatch result;
-    for (const DeviceRef &device : devices)
-    {
-        if (device.name.trimmed().compare(wanted, Qt::CaseInsensitive) != 0)
-        {
+    for (const DeviceRef &device : devices) {
+        if (device.name.trimmed().compare(wanted, Qt::CaseInsensitive) != 0) {
             continue;
         }
-        if (result.kind == DeviceMatch::Kind::Unique)
-        {
+        if (result.kind == DeviceMatch::Kind::Unique) {
             return {DeviceMatch::Kind::Ambiguous, {}};
         }
         result = {DeviceMatch::Kind::Unique, device.id};

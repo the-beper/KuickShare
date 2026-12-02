@@ -63,15 +63,13 @@ namespace
     {
         auto bus = QDBusConnection::sessionBus();
         const QDBusReply<bool> registered = bus.interface()->isServiceRegistered(service);
-        if (!registered.isValid() || !registered.value())
-        {
+        if (!registered.isValid() || !registered.value()) {
             return modelSays;
         }
         QDBusMessage get = methodCall(propsIface, QStringLiteral("Get"));
         get << iface << QStringLiteral("TransferBusy");
         const QDBusMessage reply = bus.call(get, QDBus::Block, 2000);
-        if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
-        {
+        if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
             return modelSays;
         }
         return reply.arguments().constFirst().value<QDBusVariant>().variant().toBool();
@@ -151,8 +149,7 @@ CoreBridge::CoreBridge(QObject *parent)
     // The core shows up on the bus a few seconds after being started detached; when it never
     // does, the "service not running" offer comes back.
     m_serviceStartTimer.setSingleShot(true);
-    connect(&m_serviceStartTimer, &QTimer::timeout, this, [this]
-            {
+    connect(&m_serviceStartTimer, &QTimer::timeout, this, [this] {
         if (m_serviceStarting && !m_connected)
         {
             m_serviceStarting = false;
@@ -161,8 +158,7 @@ CoreBridge::CoreBridge(QObject *parent)
 
     // A report goes stale when its time to live is over (see `adoptRequirements`).
     m_requirementsStaleTimer.setSingleShot(true);
-    connect(&m_requirementsStaleTimer, &QTimer::timeout, this, [this]
-            {
+    connect(&m_requirementsStaleTimer, &QTimer::timeout, this, [this] {
         if (m_requirementsHasReport && !m_requirementsStale) {
             markRequirementsStale(m_requirementsError);
         } });
@@ -174,12 +170,9 @@ CoreBridge::CoreBridge(QObject *parent)
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &CoreBridge::updateClipboard);
     updateClipboard();
 
-    if (bus.interface()->isServiceRegistered(service))
-    {
+    if (bus.interface()->isServiceRegistered(service)) {
         onServiceRegistered();
-    }
-    else
-    {
+    } else {
         startCore();
     }
 }
@@ -198,20 +191,17 @@ void CoreBridge::startService()
 void CoreBridge::killStaleCore()
 {
     QFile pidFile(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/kuickshared.pid"));
-    if (!pidFile.open(QIODevice::ReadOnly | QIODevice::Text))
-    {
+    if (!pidFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
         return;
     }
     bool ok = false;
     const qint64 pid = pidFile.readAll().trimmed().toLongLong(&ok);
     pidFile.close();
-    if (!ok || pid <= 0)
-    {
+    if (!ok || pid <= 0) {
         return;
     }
     const QDBusReply<bool> registered = QDBusConnection::sessionBus().interface()->isServiceRegistered(service);
-    if (registered.isValid() && registered.value())
-    {
+    if (registered.isValid() && registered.value()) {
         // It serves: there is nothing stuck to kill.
         return;
     }
@@ -219,8 +209,7 @@ void CoreBridge::killStaleCore()
     // another sandbox (Flatpak), whose /proc entry is not readable from here; then nothing is
     // killed at all.
     QFile processInfo(QStringLiteral("/proc/%1/comm").arg(pid));
-    if (!processInfo.open(QIODevice::ReadOnly | QIODevice::Text) || processInfo.readAll().trimmed() != "kuickshared")
-    {
+    if (!processInfo.open(QIODevice::ReadOnly | QIODevice::Text) || processInfo.readAll().trimmed() != "kuickshared") {
         return;
     }
     // `kill` is not a call the core could take: terminate it the way a SIGTERM would. The core
@@ -228,12 +217,10 @@ void CoreBridge::killStaleCore()
     QProcess::startDetached(QStringLiteral("kill"), {QStringLiteral("-TERM"), QString::number(pid)});
     QElapsedTimer wait;
     wait.start();
-    while (wait.elapsed() < 3000)
-    {
+    while (wait.elapsed() < 3000) {
         QThread::msleep(100);
         const QDBusReply<bool> running = QDBusConnection::sessionBus().interface()->isServiceRegistered(service);
-        if (!running.isValid() || !running.value())
-        {
+        if (!running.isValid() || !running.value()) {
             return;
         }
     }
@@ -243,25 +230,21 @@ void CoreBridge::killStaleCore()
 // when the window is gone.
 bool CoreBridge::stopService()
 {
-    if (!m_connected)
-    {
+    if (!m_connected) {
         return true;
     }
     const QDBusReply<void> reply = QDBusConnection::sessionBus().call(methodCall(iface, QStringLiteral("Quit")), QDBus::Block, 5000);
-    if (!reply.isValid())
-    {
+    if (!reply.isValid()) {
         qWarning() << "the core did not take Quit:" << reply.error().message();
         return false;
     }
     // The graceful stop takes a few seconds (the engine first, then the Wi-Fi cleanup).
     QElapsedTimer wait;
     wait.start();
-    while (wait.elapsed() < 8000)
-    {
+    while (wait.elapsed() < 8000) {
         QThread::msleep(100);
         const QDBusReply<bool> running = QDBusConnection::sessionBus().interface()->isServiceRegistered(service);
-        if (!running.isValid() || !running.value())
-        {
+        if (!running.isValid() || !running.value()) {
             return true;
         }
     }
@@ -281,16 +264,14 @@ void CoreBridge::startCore()
     m_serviceStartTimer.stop();
     m_serviceStartTimer.start(10000);
     const QString corePath = QCoreApplication::applicationDirPath() + QStringLiteral("/kuickshared");
-    if (Launcher::inFlatpak())
-    {
+    if (Launcher::inFlatpak()) {
         // The portal reads argv as NUL-terminated byte strings (`aay`), and spawns the app of
         // this one inside its own sandbox.
         const QVariant argv = PortalSpawn::byteArgv({corePath});
         auto spawn = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Flatpak"), QStringLiteral("/org/freedesktop/portal/Flatpak"), QStringLiteral("org.freedesktop.portal.Flatpak"), QStringLiteral("Spawn"));
         spawn << QByteArray("/\0", 2) << argv << PortalSpawn::emptyMap(QMetaType::fromType<uint>(), QMetaType::fromType<QDBusUnixFileDescriptor>()) << PortalSpawn::emptyMap(QMetaType::fromType<QString>(), QMetaType::fromType<QString>()) << 2u << QVariantMap();
         const QDBusMessage reply = QDBusConnection::sessionBus().call(spawn, QDBus::Block, 5000);
-        if (reply.type() == QDBusMessage::ReplyMessage)
-        {
+        if (reply.type() == QDBusMessage::ReplyMessage) {
             return;
         }
         qWarning() << "Flatpak portal Spawn of the core failed:" << reply.errorName() << reply.errorMessage();
@@ -299,8 +280,7 @@ void CoreBridge::startCore()
         // way. The direct starts below do that.
     }
     QProcess process;
-    if (Launcher::inAppImage())
-    {
+    if (Launcher::inAppImage()) {
         // The core runs through its sharun link in $APPDIR/bin, which loads it with the bundled
         // libc. applicationDirPath() is not reliable here: builds of the same code have given
         // $APPDIR/shared/bin (the bare ELF files, which need the host's ld.so) and $APPDIR/bin.
@@ -312,14 +292,12 @@ void CoreBridge::startCore()
         environment.remove(QStringLiteral("APPDIR"));
         process.setProgram(bundledCore);
         process.setProcessEnvironment(environment);
-        if (!process.startDetached())
-        {
+        if (!process.startDetached()) {
             qWarning() << "cannot start detached KuickShare core" << bundledCore;
         }
         return;
     }
-    if (!QProcess::startDetached(corePath, {}))
-    {
+    if (!QProcess::startDetached(corePath, {})) {
         qWarning() << "cannot start detached KuickShare core" << corePath;
     }
 }
@@ -434,8 +412,7 @@ QStringList CoreBridge::clipboardFiles() const
 void CoreBridge::onServiceRegistered()
 {
     m_connected = true;
-    if (m_serviceStarting)
-    {
+    if (m_serviceStarting) {
         m_serviceStarting = false;
         m_serviceStartTimer.stop();
         emit serviceStartingChanged();
@@ -458,8 +435,7 @@ void CoreBridge::onServiceRegistered()
     loadHistorySize();
     loadTrustedDevices();
     loadAllowedDevices();
-    if (m_discoveryResume)
-    {
+    if (m_discoveryResume) {
         m_discoveryResume = false;
         startDiscovery();
     }
@@ -479,8 +455,7 @@ void CoreBridge::onServiceUnregistered()
     setRequirementsBusy(false);
     markRequirementsStale(QStringLiteral("unavailable"));
     // The core will not report these any more.
-    for (const QString &id : m_transfers.disconnectLive())
-    {
+    for (const QString &id : m_transfers.disconnectLive()) {
         emit transferChanged(id);
     }
     emit connectedChanged();
@@ -489,8 +464,7 @@ void CoreBridge::onServiceUnregistered()
 void CoreBridge::callAsync(const QDBusMessage &message, const std::function<void()> &onSuccess, const std::function<void()> &onError)
 {
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, onSuccess, onError](QDBusPendingCallWatcher *w)
-            {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, onSuccess, onError](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         const QDBusPendingReply<> reply = *w;
         if (reply.isError()) {
@@ -516,8 +490,7 @@ void CoreBridge::refreshProperties()
     auto msg = methodCall(propsIface, QStringLiteral("GetAll"));
     msg << iface;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w)
-            {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         const QDBusPendingReply<QVariantMap> reply = *w;
         if (reply.isError()) {
@@ -631,21 +604,18 @@ void CoreBridge::setRemoteProperty(const QString &name, const QVariant &value)
     msg << iface << name << QVariant::fromValue(QDBusVariant(value));
     // Name and port restart sharing, which forgets the devices found so far.
     const bool restarts = name == QLatin1String("DeviceName") || name == QLatin1String("StaticPort");
-    callAsync(msg, [this, restarts]
-              {
-                  if (restarts)
-                  {
-                      m_devices.clear();
-                  }
-                  refreshProperties();
-              });
+    callAsync(msg, [this, restarts] {
+        if (restarts) {
+            m_devices.clear();
+        }
+        refreshProperties();
+    });
 }
 
 void CoreBridge::loadHistory()
 {
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(methodCall(iface, QStringLiteral("History"))), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w)
-            {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         const QDBusPendingReply<QString> reply = *w;
         if (reply.isError()) {
@@ -680,8 +650,7 @@ void CoreBridge::loadHistory()
 void CoreBridge::loadTrustedDevices()
 {
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(methodCall(iface, QStringLiteral("TrustedDevices"))), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w)
-            {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         const QDBusPendingReply<QString> reply = *w;
         if (reply.isError()) {
@@ -699,8 +668,7 @@ void CoreBridge::loadTrustedDevices()
 void CoreBridge::loadAllowedDevices()
 {
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(methodCall(iface, QStringLiteral("AllowedDevices"))), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w)
-            {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         const QDBusPendingReply<QString> reply = *w;
         if (reply.isError()) {
@@ -723,8 +691,7 @@ void CoreBridge::answerTransfer(const QString &id, const QString &answer)
 
 void CoreBridge::answerWithToken(const QString &id, quint64 token, const QString &answer)
 {
-    if (token == 0)
-    {
+    if (token == 0) {
         // The core reported no consent for this transfer: nothing waits for an answer.
         emit answerRefused(id);
         return;
@@ -732,8 +699,7 @@ void CoreBridge::answerWithToken(const QString &id, quint64 token, const QString
     auto msg = methodCall(iface, QStringLiteral("AnswerTransfer"));
     msg << id << token << answer;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, id](QDBusPendingCallWatcher *w)
-            {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, id](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         const QDBusPendingReply<> reply = *w;
         if (!reply.isError()) {
@@ -764,28 +730,22 @@ void CoreBridge::answerWithToken(const QString &id, quint64 token, const QString
 
 QString CoreBridge::refusalText(const QString &reason)
 {
-    if (reason == QLatin1String("too_many_files"))
-    {
+    if (reason == QLatin1String("too_many_files")) {
         return i18n("The offer has too many files. Ask the sender to send fewer files at once");
     }
-    if (reason == QLatin1String("not_enough_space"))
-    {
+    if (reason == QLatin1String("not_enough_space")) {
         return i18n("There is not enough free space in the download folder. Free some space or choose another download folder in Preferences");
     }
-    if (reason == QLatin1String("destination"))
-    {
+    if (reason == QLatin1String("destination")) {
         return i18n("The download folder cannot be used. Choose another download folder in Preferences");
     }
-    if (reason == QLatin1String("bad_name"))
-    {
+    if (reason == QLatin1String("bad_name")) {
         return i18n("A file name in the offer cannot be saved. Ask the sender to rename the file and send it again");
     }
-    if (reason == QLatin1String("bad_size") || reason == QLatin1String("duplicate_id"))
-    {
+    if (reason == QLatin1String("bad_size") || reason == QLatin1String("duplicate_id")) {
         return i18n("The offer is malformed. Ask the sender to try again");
     }
-    if (reason == QLatin1String("unsupported"))
-    {
+    if (reason == QLatin1String("unsupported")) {
         return i18n("This kind of offer is not supported. Ask the sender to send files, a text, a link or a Wi-Fi network separately");
     }
     // A code this version does not know.
@@ -1168,8 +1128,7 @@ void CoreBridge::requestWifiRequirements(bool force)
     auto msg = methodCall(iface, QStringLiteral("WifiRequirements"));
     msg << force;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, ticket](QDBusPendingCallWatcher *w)
-            {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, ticket](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         if (!m_requirementsTracker.sameEpoch(ticket)) {
             return; // the core restarted since: this reply is from before
@@ -1207,6 +1166,7 @@ void CoreBridge::onWifiRequirementsSignal(const QString &json)
         markRequirementsStale(QStringLiteral("schema"));
         return;
     }
+    // cppcheck-suppress knownConditionTrueFalse ; acceptSignal() always returns true today; the call site does not depend on that
     if (m_requirementsTracker.acceptSignal()) {
         adoptRequirements(report);
     }
@@ -1280,8 +1240,7 @@ void CoreBridge::copyWifiRequirementsReport()
 
 void CoreBridge::acknowledgeTrustedDevicesReset()
 {
-    if (!m_trustedDevicesReset)
-    {
+    if (!m_trustedDevicesReset) {
         return;
     }
     m_trustedDevicesReset = false;
@@ -1294,14 +1253,12 @@ void CoreBridge::forgetAllowed(const QString &name, const QString &mac)
 {
     auto msg = methodCall(iface, QStringLiteral("ForgetAllowed"));
     msg.setArguments({name, mac});
-    callAsync(msg, [this]
-              { loadAllowedDevices(); });
+    callAsync(msg, [this] { loadAllowedDevices(); });
 }
 
 void CoreBridge::setHistoryEnabled(bool enabled)
 {
-    if (enabled == m_historyEnabled)
-    {
+    if (enabled == m_historyEnabled) {
         return;
     }
     m_historyEnabled = enabled;
@@ -1360,8 +1317,7 @@ void CoreBridge::requestWifiUpgrade(bool enabled, bool allowInsecure)
     auto msg = methodCall(iface, QStringLiteral("RequestWifiUpgrade"));
     msg << enabled << allowInsecure;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w)
-            {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         const QDBusPendingReply<> reply = *w;
         if (!reply.isError()) {
@@ -1392,8 +1348,7 @@ void CoreBridge::requestWifiUpgrade(bool enabled, bool allowInsecure)
 void CoreBridge::enableWifiUpgrade()
 {
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(methodCall(iface, QStringLiteral("FirewallManaged"))), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w)
-            {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         const QDBusPendingReply<bool> reply = *w;
         // A core that cannot answer is not a reason to refuse the setting.
@@ -1418,12 +1373,12 @@ void CoreBridge::setDolphinIntegration(bool enabled)
     setRemoteProperty(QStringLiteral("DolphinIntegration"), enabled);
 }
 
-bool CoreBridge::appImage() const
+bool CoreBridge::appImage()
 {
     return Launcher::inAppImage();
 }
 
-bool CoreBridge::menuEntry() const
+bool CoreBridge::menuEntry()
 {
     return Integration::menuEntryExists();
 }
@@ -1464,8 +1419,7 @@ void CoreBridge::declineIntegration()
 
 void CoreBridge::setHistoryKeepDays(int days)
 {
-    if (days == m_historyKeepDays)
-    {
+    if (days == m_historyKeepDays) {
         return;
     }
     m_historyKeepDays = days;
@@ -1475,13 +1429,11 @@ void CoreBridge::setHistoryKeepDays(int days)
 
 void CoreBridge::removeTransfer(int row)
 {
-    if (row < 0 || row >= m_transfers.rowCount())
-    {
+    if (row < 0 || row >= m_transfers.rowCount()) {
         return;
     }
     const qulonglong uid = m_transfers.data(m_transfers.index(row), TransferModel::HistoryUidRole).toULongLong();
-    if (uid == 0)
-    {
+    if (uid == 0) {
         m_transfers.remove(row); // a live row: nothing saved yet
         return;
     }
@@ -1546,8 +1498,7 @@ void CoreBridge::copyToClipboard(const QString &text) const
     // Klipper sits in every Plasma session and can place the text itself; when
     // it is not there (other desktops) the call fails quietly and the Qt route
     // above stays the only one.
-    if (QGuiApplication::platformName() == QLatin1String("wayland"))
-    {
+    if (QGuiApplication::platformName() == QLatin1String("wayland")) {
         QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.kde.klipper"),
                                                            QStringLiteral("/klipper"),
                                                            QStringLiteral("org.kde.klipper.klipper"),
@@ -1584,8 +1535,7 @@ void CoreBridge::joinNetwork(const QString &transferId, const QString &ssid)
 
 void CoreBridge::setVisible(bool visible)
 {
-    if (visible == m_visible)
-    {
+    if (visible == m_visible) {
         return;
     }
     m_visible = visible;
@@ -1602,13 +1552,11 @@ void CoreBridge::makeVisibleFor(int seconds)
 
 void CoreBridge::onPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &)
 {
-    if (interface != iface || !changed.contains(QStringLiteral("VisibleUntil")))
-    {
+    if (interface != iface || !changed.contains(QStringLiteral("VisibleUntil"))) {
         return;
     }
     const qint64 until = changed.value(QStringLiteral("VisibleUntil")).toLongLong();
-    if (until != m_visibleUntil)
-    {
+    if (until != m_visibleUntil) {
         m_visibleUntil = until;
         emit visibleUntilChanged();
     }
@@ -1616,8 +1564,7 @@ void CoreBridge::onPropertiesChanged(const QString &interface, const QVariantMap
 
 void CoreBridge::setDeviceName(const QString &name)
 {
-    if (name.trimmed() != m_deviceName)
-    {
+    if (name.trimmed() != m_deviceName) {
         setRemoteProperty(QStringLiteral("DeviceName"), name);
     }
 }
@@ -1625,29 +1572,25 @@ void CoreBridge::setDeviceName(const QString &name)
 void CoreBridge::setDownloadDir(const QString &dir)
 {
     // In a Flatpak a folder the sandbox does not share would accept the files and lose them.
-    if (!dir.isEmpty() && Launcher::inFlatpak() && !Launcher::isSharedWithHost(dir))
-    {
+    if (!dir.isEmpty() && Launcher::inFlatpak() && !Launcher::isSharedWithHost(dir)) {
         emit errorOccurred(i18n("The Flatpak has no access to %1. Allow it with: flatpak override --user --filesystem=\"%1\" %2", dir, Launcher::flatpakId()));
         return;
     }
-    if (dir != m_downloadDir)
-    {
+    if (dir != m_downloadDir) {
         setRemoteProperty(QStringLiteral("DownloadDir"), dir);
     }
 }
 
 void CoreBridge::setStaticPort(int port)
 {
-    if (port != m_staticPort)
-    {
+    if (port != m_staticPort) {
         setRemoteProperty(QStringLiteral("StaticPort"), QVariant::fromValue(static_cast<quint32>(port)));
     }
 }
 
 void CoreBridge::setHideWhenDnd(bool hide)
 {
-    if (hide == m_hideWhenDnd)
-    {
+    if (hide == m_hideWhenDnd) {
         return;
     }
     m_hideWhenDnd = hide;
@@ -1659,24 +1602,20 @@ void CoreBridge::setWindowOpen(bool open, bool sync)
 {
     // A sync call writes also when the value is unchanged: the async write of the same value
     // (from the window's visibility handler) may not have left before the process ends.
-    if (open == m_windowOpen && !sync)
-    {
+    if (open == m_windowOpen && !sync) {
         return;
     }
     m_windowOpen = open;
-    if (!m_connected)
-    {
+    if (!m_connected) {
         // A fresh core gets the current state when it connects (see onServiceRegistered).
         return;
     }
-    if (sync)
-    {
+    if (sync) {
         // At the end of main the event loop is over: an async call never reaches the bus.
         QDBusMessage message = methodCall(propsIface, QStringLiteral("Set"));
         message << iface << QStringLiteral("WindowOpen") << QVariant::fromValue(QDBusVariant(m_windowOpen));
         const QDBusReply<void> reply = QDBusConnection::sessionBus().call(message, QDBus::Block, 2000);
-        if (!reply.isValid())
-        {
+        if (!reply.isValid()) {
             qWarning() << "the core did not take WindowOpen:" << reply.error().message();
         }
         return;
@@ -1686,12 +1625,10 @@ void CoreBridge::setWindowOpen(bool open, bool sync)
 
 void CoreBridge::setAutostart(bool enabled)
 {
-    if (enabled == m_autostart)
-    {
+    if (enabled == m_autostart) {
         return;
     }
-    if (!Autostart::setEnabled(enabled))
-    {
+    if (!Autostart::setEnabled(enabled)) {
         emit errorOccurred(i18n("Could not update the autostart entry. Check the permissions of your home folder and try again"));
     }
     m_autostart = Autostart::isEnabled();
@@ -1701,8 +1638,7 @@ void CoreBridge::setAutostart(bool enabled)
 void CoreBridge::startDiscovery()
 {
     m_discoveryStopTimer.stop();
-    if (!m_discoveryRunning)
-    {
+    if (!m_discoveryRunning) {
         m_devices.clear();
     }
     // Called again while the discovery runs, it makes the core search again (the devices stay
@@ -1747,22 +1683,18 @@ void CoreBridge::startSend(const QString &deviceId, QVariantMap row, const QStri
     const quint64 number = m_transfers.beginPending(deviceId, row);
     auto msg = methodCall(iface, method);
     msg.setArguments(args);
-    callAsync(msg, {}, [this, deviceId, number, hasJob]
-              {
-                  m_transfers.failPending(deviceId, number);
-                  if (hasJob)
-                  {
-                      emit sendRefused(deviceId);
-                  }
-              });
+    callAsync(msg, {}, [this, deviceId, number, hasJob] {
+        m_transfers.failPending(deviceId, number);
+        if (hasJob) {
+            emit sendRefused(deviceId);
+        }
+    });
     // The core's own watchdog (40 s over the LAN and over Bluetooth) fires first: this only keeps a row from staying at "Connecting…" for good.
-    QTimer::singleShot(45'000, this, [this, deviceId, number]
-                       {
-                           if (m_transfers.failPending(deviceId, number))
-                           {
-                               emit transferChanged(deviceId);
-                           }
-                       });
+    QTimer::singleShot(45'000, this, [this, deviceId, number] {
+        if (m_transfers.failPending(deviceId, number)) {
+            emit transferChanged(deviceId);
+        }
+    });
 }
 
 void CoreBridge::sendText(const QString &deviceId, const QString &text, bool isUrl)
@@ -1806,22 +1738,16 @@ QStringList CoreBridge::expandPaths(const QStringList &paths, QStringList *probl
 {
     const SendExpansion expansion = expandForSend(paths);
     QStringList messages;
-    for (const QString &folder : expansion.tooMany)
-    {
+    for (const QString &folder : expansion.tooMany) {
         messages << i18n("The folder %1 has more than %2 files", QFileInfo(folder).fileName(), maxFolderFiles);
     }
-    for (const QString &folder : expansion.empty)
-    {
+    for (const QString &folder : expansion.empty) {
         messages << i18n("The folder %1 has no files to send", QFileInfo(folder).fileName());
     }
-    if (problems)
-    {
+    if (problems) {
         *problems = messages;
-    }
-    else
-    {
-        for (const QString &message : messages)
-        {
+    } else {
+        for (const QString &message : messages) {
             emit errorOccurred(message);
         }
     }
@@ -1832,21 +1758,16 @@ QStringList CoreBridge::filesFromUrls(const QList<QUrl> &urls)
 {
     QStringList paths;
     bool skipped = false;
-    for (const QUrl &url : urls)
-    {
+    for (const QUrl &url : urls) {
         const QString path = url.toLocalFile();
         const QFileInfo info(path);
-        if (path.isEmpty() || !(info.isFile() || info.isDir()))
-        {
+        if (path.isEmpty() || !(info.isFile() || info.isDir())) {
             skipped = true;
-        }
-        else
-        {
+        } else {
             paths << path;
         }
     }
-    if (skipped)
-    {
+    if (skipped) {
         emit errorOccurred(i18n("Only local files and folders can be shared"));
     }
     return expandPaths(paths);

@@ -34,11 +34,9 @@ namespace Launcher
 
     inline QString hostHomeFromMountinfo(const QString &mountinfo, const QString &suffix, const QString &sandboxHome)
     {
-        for (const QString &line : mountinfo.split(QLatin1Char('\n')))
-        {
+        for (const QString &line : mountinfo.split(QLatin1Char('\n'))) {
             const QString mountPoint = mountPointOf(line);
-            if (mountPoint.endsWith(suffix) && !mountPoint.startsWith(sandboxHome + QLatin1Char('/')))
-            {
+            if (mountPoint.endsWith(suffix) && !mountPoint.startsWith(sandboxHome + QLatin1Char('/'))) {
                 return mountPoint.chopped(suffix.size());
             }
         }
@@ -47,19 +45,16 @@ namespace Launcher
 
     inline QString hostHome(bool flatpak, QStandardPaths::StandardLocation location)
     {
-        if (!flatpak)
-        {
+        if (!flatpak) {
             return QStandardPaths::writableLocation(location);
         }
         const bool data = location == QStandardPaths::GenericDataLocation;
         QFile file(QStringLiteral("/proc/self/mountinfo"));
-        if (file.open(QIODevice::ReadOnly | QIODevice::Text))
-        {
+        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
             const QString found = hostHomeFromMountinfo(QString::fromUtf8(file.readAll()),
                                                         data ? QStringLiteral("/kio/servicemenus") : QStringLiteral("/autostart"),
                                                         QStandardPaths::writableLocation(location));
-            if (!found.isEmpty())
-            {
+            if (!found.isEmpty()) {
                 return found;
             }
         }
@@ -88,23 +83,18 @@ namespace Launcher
         static const QStringList privateRoots{QStringLiteral("/tmp"), QStringLiteral("/run"), QStringLiteral("/var"), QStringLiteral("/usr"), QStringLiteral("/etc"),
                                               QStringLiteral("/app"), QStringLiteral("/dev"), QStringLiteral("/proc"), QStringLiteral("/sys"), QStringLiteral("/lib"),
                                               QStringLiteral("/lib64"), QStringLiteral("/bin"), QStringLiteral("/sbin")};
-        auto under = [](const QString &child, const QString &root)
-        { return child == root || child.startsWith(root + QLatin1Char('/')); };
+        auto under = [](const QString &child, const QString &root) { return child == root || child.startsWith(root + QLatin1Char('/')); };
         const QFileInfo info(path);
         const QString clean = info.exists() ? info.canonicalFilePath() : QDir::cleanPath(path);
-        for (const QString &line : mountinfo.split(QLatin1Char('\n')))
-        {
+        for (const QString &line : mountinfo.split(QLatin1Char('\n'))) {
             const QString mountPoint = mountPointOf(line);
-            if (mountPoint.isEmpty() || mountPoint == QLatin1String("/") || !under(clean, mountPoint))
-            {
+            if (mountPoint.isEmpty() || mountPoint == QLatin1String("/") || !under(clean, mountPoint)) {
                 continue;
             }
             const bool portal = mountPoint.startsWith(QStringLiteral("/run/user/")) && mountPoint.section(QLatin1Char('/'), 4, 4) == QLatin1String("doc");
             const bool media = mountPoint.startsWith(QStringLiteral("/run/media/"));
-            const bool isPrivate = std::any_of(privateRoots.cbegin(), privateRoots.cend(), [&](const QString &root)
-                                               { return under(mountPoint, root); });
-            if (portal || media || !isPrivate)
-            {
+            const bool isPrivate = std::any_of(privateRoots.cbegin(), privateRoots.cend(), [&](const QString &root) { return under(mountPoint, root); });
+            if (portal || media || !isPrivate) {
                 return true;
             }
         }
@@ -119,12 +109,10 @@ namespace Launcher
 
     inline QString hostExec(bool flatpak, const QString &quotedProgram, const QString &arguments)
     {
-        if (flatpak)
-        {
+        if (flatpak) {
             return QStringLiteral("flatpak run --file-forwarding ") + flatpakId() + QLatin1Char(' ') + arguments;
         }
-        if (inAppImage())
-        {
+        if (inAppImage()) {
             return quoteForExec(appImagePath()) + QLatin1Char(' ') + arguments;
         }
         return quotedProgram + QLatin1Char(' ') + arguments;

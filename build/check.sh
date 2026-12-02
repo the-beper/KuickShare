@@ -36,6 +36,15 @@ limited() {
 }
 
 if [ "$phase" != build ]; then
+    step "C++ format"
+    find src/shell tests/shell \( -name '*.cpp' -o -name '*.h' \) -exec clang-format --dry-run -Werror {} +
+
+    step "cppcheck"
+    # The ids switched off here are explained in CONTRIBUTING.md (Code style); tests/ci checks that the two lists match.
+    cppcheck --language=c++ --library=qt --enable=style --inline-suppr --error-exitcode=1 -q \
+        --suppress=returnByReference --suppress=useStlAlgorithm --suppress=shadowFunction \
+        '--suppress=redundantAssignment:tests/*' src/shell tests/shell
+
     step "Metainfo and desktop file"
     xmllint --noout data/*.metainfo.xml
     # --pedantic never makes the command fail, so its notes are filtered here: the only one accepted is the

@@ -15,8 +15,7 @@ namespace CoreError
     /// The reply says nobody answered (no core, or none in time), as opposed to the core refusing.
     inline bool unreachable(const QDBusError &error)
     {
-        switch (error.type())
-        {
+        switch (error.type()) {
         case QDBusError::ServiceUnknown:
         case QDBusError::NoReply:
         case QDBusError::Disconnected:
@@ -31,12 +30,10 @@ namespace CoreError
 
     inline Kind kindOf(const QDBusError &error)
     {
-        if (unreachable(error))
-        {
+        if (unreachable(error)) {
             return Kind::Unreachable;
         }
-        if (error.name().endsWith(QLatin1String(".Error.NotRunning")))
-        {
+        if (error.name().endsWith(QLatin1String(".Error.NotRunning"))) {
             return Kind::NotRunning;
         }
         return Kind::Other;

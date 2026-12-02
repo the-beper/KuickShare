@@ -74,6 +74,7 @@ private Q_SLOTS:
         QVERIFY(Autostart::setEnabled(true));
         const QByteArray before = content();
         Autostart::repair();
+        // cppcheck-suppress knownConditionTrueFalse ; content() reads the file, which repair() may have rewritten
         QCOMPARE(content(), before);
     }
 

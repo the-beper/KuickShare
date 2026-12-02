@@ -14,19 +14,20 @@
 
 // The shell's reusable QML components, driven the way a third-party app drives them: through the module URI, in an ApplicationWindow like Main.qml hosts them, and every test fails when the engine gives off a warning (collected in init, failed in cleanup).
 
-namespace {
-
-// What `core` is to `ToastStack`: the thing an error toast copies its text with. A stub, so the test cannot touch the real clipboard.
-class FakeCore : public QObject
+namespace
 {
-    Q_OBJECT
 
-public:
-    Q_INVOKABLE void copyToClipboard(const QString &text) { Q_UNUSED(text) }
-};
+    // What `core` is to `ToastStack`: the thing an error toast copies its text with. A stub, so the test cannot touch the real clipboard.
+    class FakeCore : public QObject
+    {
+        Q_OBJECT
 
-// The stack hosted the way Main.qml hosts it: through the module URI, in an ApplicationWindow of the same document, where its declarative parent (an overlay) and its anchors meet a real window from the start.
-constexpr auto toastsQml = R"QML(
+    public:
+        Q_INVOKABLE void copyToClipboard(const QString &text) { Q_UNUSED(text) }
+    };
+
+    // The stack hosted the way Main.qml hosts it: through the module URI, in an ApplicationWindow of the same document, where its declarative parent (an overlay) and its anchors meet a real window from the start.
+    constexpr auto toastsQml = R"QML(
 import QtQuick.Controls
 import io.github.the_beper.KuickShareTest
 ApplicationWindow {
@@ -97,7 +98,7 @@ void QmlConsumerTest::cleanup()
 }
 
 std::unique_ptr<QQuickWindow> QmlConsumerTest::windowWith(const QByteArray &qml,
-                                                         const QVariantMap &properties)
+                                                          const QVariantMap &properties)
 {
     QQmlComponent component(m_engine.get());
     component.setData(qml, {});
@@ -231,25 +232,20 @@ void QmlConsumerTest::anErrorToastIsShownOnce()
     QVERIFY(toasts);
 
     // "an error already shown (same text, same transfer) is not added twice"
-    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("boom")),
-                                    QVariant(0), QVariant(QStringLiteral("transfer-1"))}));
+    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("boom")), QVariant(0), QVariant(QStringLiteral("transfer-1"))}));
     const int first = toasts->property("lastId").toInt();
     QCOMPARE(first, 1);
-    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("boom")),
-                                    QVariant(0), QVariant(QStringLiteral("transfer-1"))}));
+    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("boom")), QVariant(0), QVariant(QStringLiteral("transfer-1"))}));
     QCOMPARE(toasts->property("lastId").toInt(), first);
     // Another text or another transfer is a new toast.
-    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("boom")),
-                                    QVariant(0), QVariant(QStringLiteral("transfer-2"))}));
+    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("boom")), QVariant(0), QVariant(QStringLiteral("transfer-2"))}));
     QCOMPARE(toasts->property("lastId").toInt(), 2);
-    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("boom2")),
-                                    QVariant(0), QVariant(QStringLiteral("transfer-1"))}));
+    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("boom2")), QVariant(0), QVariant(QStringLiteral("transfer-1"))}));
     QCOMPARE(toasts->property("lastId").toInt(), 3);
     // A warning is not a duplicate of an error, whatever the two texts say.
     const int warning = messageType(QStringLiteral("Warning"));
     QVERIFY(warning >= 0);
-    QVERIFY(invoke(toasts, "show", {QVariant(warning), QVariant(QStringLiteral("boom")),
-                                    QVariant(0), QVariant(QStringLiteral("transfer-1"))}));
+    QVERIFY(invoke(toasts, "show", {QVariant(warning), QVariant(QStringLiteral("boom")), QVariant(0), QVariant(QStringLiteral("transfer-1"))}));
     QCOMPARE(toasts->property("lastId").toInt(), 4);
 }
 
@@ -275,12 +271,10 @@ void QmlConsumerTest::aFullStackOfErrorsGivesWayOnlyToAnotherError()
     QCOMPARE(before, maxVisible);
 
     // "any other message is dropped": a non-error cannot make room for itself.
-    QVERIFY(invoke(toasts, "show", {QVariant(information), QVariant(QStringLiteral("done")),
-                                    QVariant(1000), QVariant(QStringLiteral(""))}));
+    QVERIFY(invoke(toasts, "show", {QVariant(information), QVariant(QStringLiteral("done")), QVariant(1000), QVariant(QStringLiteral(""))}));
     QCOMPARE(toasts->property("lastId").toInt(), before);
     // "... and only another error can push one out of a full stack."
-    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("one more")),
-                                    QVariant(0), QVariant(QStringLiteral("more"))}));
+    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("one more")), QVariant(0), QVariant(QStringLiteral("more"))}));
     QCOMPARE(toasts->property("lastId").toInt(), before + 1);
 }
 
@@ -296,14 +290,12 @@ void QmlConsumerTest::aTimedToastLeavesOnItsOwnAndAnErrorWaits()
     QVERIFY(toasts);
 
     // "every message slides back down by itself after its time"
-    QVERIFY(invoke(toasts, "show", {QVariant(positive), QVariant(QStringLiteral("quick")),
-                                    QVariant(100), QVariant(QStringLiteral(""))}));
+    QVERIFY(invoke(toasts, "show", {QVariant(positive), QVariant(QStringLiteral("quick")), QVariant(100), QVariant(QStringLiteral(""))}));
     QCOMPARE(toasts->property("lastId").toInt(), 1);
     QTRY_COMPARE(toasts->property("height").toDouble(), 0.0);
 
     // "Errors are the exception: they stay until closed, and can be copied"
-    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("waiting")),
-                                    QVariant(100), QVariant(QStringLiteral(""))}));
+    QVERIFY(invoke(toasts, "show", {QVariant(error), QVariant(QStringLiteral("waiting")), QVariant(100), QVariant(QStringLiteral(""))}));
     QCOMPARE(toasts->property("lastId").toInt(), 2);
     QTest::qWait(300);
     QVERIFY2(toasts->property("height").toDouble() > 0,
