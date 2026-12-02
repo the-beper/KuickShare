@@ -33,6 +33,7 @@ qt_add_executable(kuickshare
     transferfiltermodel.cpp
     devicemodel.cpp
     autostart.cpp
+    portalautostart.cpp
     dolphinmenu.cpp
     integration.cpp
     instance.cpp
@@ -188,6 +189,11 @@ if(BUILD_TESTING)
     target_include_directories(autostart_test PRIVATE .)
     target_link_libraries(autostart_test PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME autostart COMMAND autostart_test)
+
+    qt_add_executable(portalautostart_test ../../tests/shell/portalautostart_test.cpp portalautostart.cpp)
+    target_include_directories(portalautostart_test PRIVATE .)
+    target_link_libraries(portalautostart_test PRIVATE Qt6::Core Qt6::DBus Qt6::Test)
+    add_test(NAME portalautostart COMMAND portalautostart_test)
 
     qt_add_executable(integration_test ../../tests/shell/integration_test.cpp integration.cpp dolphinmenu.cpp)
     qt_add_resources(integration_test servicemenu

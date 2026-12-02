@@ -4,6 +4,7 @@ runtime-version: "6.11"
 sdk: org.kde.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
+# PortalAutostart (src/shell/portalautostart.cpp) passes this name as the commandline of the login entry.
 command: kuickshare
 # The catalogs stay inside the app: a bundle carries no .Locale extension, so with split locales a bundle install has no translations.
 separate-locales: false
@@ -32,9 +33,8 @@ finish-args:
   - --talk-name=org.kde.klipper
   # Received files; a download folder elsewhere needs a broader grant.
   - --filesystem=xdg-download
-  # The Dolphin entry and the autostart entry live on the host.
+  # The Dolphin entry lives on the host. "Start at login" goes through the Background portal and needs no grant.
   - --filesystem=xdg-data/kio/servicemenus:create
-  - --filesystem=xdg-config/autostart:create
 
 modules:
   - name: kuickshared
