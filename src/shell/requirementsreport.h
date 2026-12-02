@@ -157,10 +157,8 @@ namespace RequirementsReport
     {
         QString out;
         out.reserve(qMin(int(text.size()), maxChars + 1));
-        for (const QChar c : text)
-        {
-            switch (c.category())
-            {
+        for (const QChar c : text) {
+            switch (c.category()) {
             case QChar::Other_Control:
             case QChar::Other_Format:
             case QChar::Separator_Line:
@@ -169,25 +167,18 @@ namespace RequirementsReport
             default:
                 break;
             }
-            if (c == QLatin1Char('<'))
-            {
+            if (c == QLatin1Char('<')) {
                 out += QChar(0x2039);
-            }
-            else if (c == QLatin1Char('>'))
-            {
+            } else if (c == QLatin1Char('>')) {
                 out += QChar(0x203A);
-            }
-            else
-            {
+            } else {
                 out += c;
             }
         }
         out = out.trimmed();
-        if (out.size() > maxChars)
-        {
+        if (out.size() > maxChars) {
             out.truncate(maxChars);
-            if (!out.isEmpty() && out.back().isHighSurrogate())
-            {
+            if (!out.isEmpty() && out.back().isHighSurrogate()) {
                 out.chop(1);
             }
             out = out.trimmed();
@@ -201,14 +192,11 @@ namespace RequirementsReport
         inline QString token(const QJsonValue &value)
         {
             QString out;
-            for (const QChar c : value.toString())
-            {
-                if (out.size() >= kMaxToken)
-                {
+            for (const QChar c : value.toString()) {
+                if (out.size() >= kMaxToken) {
                     break;
                 }
-                if ((c >= QLatin1Char('a') && c <= QLatin1Char('z')) || (c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('_') || c == QLatin1Char('.') || c == QLatin1Char('-'))
-                {
+                if ((c >= QLatin1Char('a') && c <= QLatin1Char('z')) || (c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('_') || c == QLatin1Char('.') || c == QLatin1Char('-')) {
                     out += c;
                 }
             }
@@ -257,14 +245,12 @@ namespace RequirementsReport
 
         inline bool number(const QJsonValue &value, qint64 min, qint64 max, qint64 *out)
         {
-            if (!value.isDouble())
-            {
+            if (!value.isDouble()) {
                 return false;
             }
             const double d = value.toDouble();
             // Whole numbers only: 1.5 is not schema version 1 (nor a valid time).
-            if (!std::isfinite(d) || d < double(min) || d > double(max) || d != std::floor(d))
-            {
+            if (!std::isfinite(d) || d < double(min) || d > double(max) || d != std::floor(d)) {
                 return false;
             }
             *out = static_cast<qint64>(d);
@@ -275,58 +261,49 @@ namespace RequirementsReport
     inline Parsed parse(const QByteArray &json)
     {
         Parsed out;
-        if (json.isEmpty())
-        {
+        if (json.isEmpty()) {
             out.error = Error::Empty;
             return out;
         }
-        if (json.size() > kMaxBytes)
-        {
+        if (json.size() > kMaxBytes) {
             out.error = Error::Limits;
             return out;
         }
         QJsonParseError parseError;
         const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
-        if (parseError.error != QJsonParseError::NoError || !doc.isObject())
-        {
+        if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
             out.error = Error::Json;
             return out;
         }
         const QJsonObject root = doc.object();
         qint64 schema = 0;
-        if (!detail::number(root.value(QLatin1String("schema_version")), 0, 1000000, &schema) || schema != kSchemaVersion)
-        {
+        if (!detail::number(root.value(QLatin1String("schema_version")), 0, 1000000, &schema) || schema != kSchemaVersion) {
             out.error = Error::Schema;
             return out;
         }
         qint64 generated = 0;
-        if (!detail::number(root.value(QLatin1String("generated_at_ms")), 0, qint64(1) << 52, &generated))
-        {
+        if (!detail::number(root.value(QLatin1String("generated_at_ms")), 0, qint64(1) << 52, &generated)) {
             out.error = Error::Schema;
             return out;
         }
         const QJsonValue rows = root.value(QLatin1String("requirements"));
-        if (!rows.isArray())
-        {
+        if (!rows.isArray()) {
             out.error = Error::Schema;
             return out;
         }
         const QJsonArray rowArray = rows.toArray();
-        if (rowArray.size() > kMaxRows)
-        {
+        if (rowArray.size() > kMaxRows) {
             out.error = Error::Limits;
             return out;
         }
 
         out.generatedAtMs = generated;
         qint64 ttl = kDefaultTtlMs;
-        if (detail::number(root.value(QLatin1String("ttl_ms")), 1000, 3600000, &ttl))
-        {
+        if (detail::number(root.value(QLatin1String("ttl_ms")), 1000, 3600000, &ttl)) {
             out.ttlMs = ttl;
         }
         const QString packaging = root.value(QLatin1String("packaging")).toString();
-        if (packaging == QLatin1String("flatpak") || packaging == QLatin1String("appimage") || packaging == QLatin1String("native"))
-        {
+        if (packaging == QLatin1String("flatpak") || packaging == QLatin1String("appimage") || packaging == QLatin1String("native")) {
             out.packaging = packaging;
         }
         out.coreVersion = clean(root.value(QLatin1String("core_version")).toString(), kMaxDevice);
@@ -335,17 +312,14 @@ namespace RequirementsReport
         out.receiving = detail::capability(caps.value(QLatin1String("receiving")));
         out.joinNetwork = detail::capability(caps.value(QLatin1String("join_network")));
 
-        for (const QJsonValue &value : rowArray)
-        {
-            if (!value.isObject())
-            {
+        for (const QJsonValue &value : rowArray) {
+            if (!value.isObject()) {
                 continue;
             }
             const QJsonObject o = value.toObject();
             Row row;
             row.id = detail::token(o.value(QLatin1String("id")));
-            if (row.id.isEmpty())
-            {
+            if (row.id.isEmpty()) {
                 continue;
             }
             row.status = detail::status(o.value(QLatin1String("status")));
@@ -354,11 +328,9 @@ namespace RequirementsReport
             row.details = clean(o.value(QLatin1String("details")).toString(), kMaxDetails);
             row.device = clean(o.value(QLatin1String("device")).toString(), kMaxDevice);
             row.verification = clean(o.value(QLatin1String("verification")).toString(), kMaxVerification);
-            for (const QJsonValue &a : o.value(QLatin1String("affects")).toArray())
-            {
+            for (const QJsonValue &a : o.value(QLatin1String("affects")).toArray()) {
                 const QString s = a.toString();
-                if ((s == QLatin1String("sending") || s == QLatin1String("receiving") || s == QLatin1String("join_network")) && !row.affects.contains(s))
-                {
+                if ((s == QLatin1String("sending") || s == QLatin1String("receiving") || s == QLatin1String("join_network")) && !row.affects.contains(s)) {
                     row.affects << s;
                 }
             }
@@ -370,8 +342,7 @@ namespace RequirementsReport
 
     inline QString statusCode(Status status)
     {
-        switch (status)
-        {
+        switch (status) {
         case Status::Ready:
             return QStringLiteral("ready");
         case Status::Warning:
@@ -388,8 +359,7 @@ namespace RequirementsReport
 
     inline QString capabilityCode(Capability capability)
     {
-        switch (capability)
-        {
+        switch (capability) {
         case Capability::Available:
             return QStringLiteral("available");
         case Capability::Degraded:
@@ -404,8 +374,7 @@ namespace RequirementsReport
 
     inline QString categoryCode(Category category)
     {
-        switch (category)
-        {
+        switch (category) {
         case Category::Critical:
             return QStringLiteral("critical");
         case Category::Warning:
@@ -460,8 +429,7 @@ namespace RequirementsReport
                 return 0;
             if (row.category == Category::Info)
                 return 1;
-            switch (row.status)
-            {
+            switch (row.status) {
             case Status::Checking:
                 return 2;
             case Status::Warning:
@@ -485,25 +453,21 @@ namespace RequirementsReport
     inline QList<Component> components(const QList<Row> &rows)
     {
         QList<Component> out;
-        for (const Row &row : rows)
-        {
+        for (const Row &row : rows) {
             const QString key = componentOf(row.id);
             auto it = std::find_if(out.begin(), out.end(), [&key](const Component &c) { return c.key == key; });
-            if (it == out.end())
-            {
+            if (it == out.end()) {
                 Component component;
                 component.key = key;
                 out.append(component);
                 it = out.end() - 1;
             }
             // A Ready row with a reason of its own carries a note ("dnsmasq is installed").
-            if (row.status != Status::Ready || (!row.reasonCode.isEmpty() && row.reasonCode != QLatin1String("ok")))
-            {
+            if (row.status != Status::Ready || (!row.reasonCode.isEmpty() && row.reasonCode != QLatin1String("ok"))) {
                 it->rows.append(row);
             }
         }
-        for (Component &c : out)
-        {
+        for (Component &c : out) {
             std::stable_sort(c.rows.begin(), c.rows.end(), [](const Row &a, const Row &b) { return detail::severity(a) > detail::severity(b); });
             const bool explained = std::any_of(c.rows.cbegin(), c.rows.cend(), [](const Row &r) { return r.status != Status::Ready && !detail::derived(r); });
             bool keptOne = false;
@@ -515,8 +479,7 @@ namespace RequirementsReport
                 keptOne = true; // the most severe, since the rows are sorted
                 return false;
             });
-            if (!c.rows.isEmpty())
-            {
+            if (!c.rows.isEmpty()) {
                 c.status = c.rows.first().status;
                 c.informational = c.status != Status::Ready && c.rows.first().category == Category::Info;
             }
@@ -537,13 +500,10 @@ namespace RequirementsReport
         const QLatin1String prefix("missing:");
         const QString words = details.startsWith(prefix) ? details.mid(prefix.size()) : details;
         QStringList out;
-        for (const QString &word : words.split(QLatin1Char(' '), Qt::SkipEmptyParts))
-        {
-            for (const auto &[name, option] : options)
-            {
+        for (const QString &word : words.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+            for (const auto &[name, option] : options) {
                 const QString text = QLatin1String(option);
-                if (word == QLatin1String(name) && !out.contains(text))
-                {
+                if (word == QLatin1String(name) && !out.contains(text)) {
                     out << text;
                 }
             }
@@ -553,12 +513,10 @@ namespace RequirementsReport
 
     inline QString formatReport(const Parsed &report, const QString &shellVersion, bool stale)
     {
-        auto line = [](const QString &text)
-        { return clean(text, kMaxReportLine); };
+        auto line = [](const QString &text) { return clean(text, kMaxReportLine); };
         QStringList lines;
         lines << QStringLiteral("KuickShare diagnostic report");
-        if (!report.ok())
-        {
+        if (!report.ok()) {
             lines << line(QStringLiteral("Shell %1, schema %2").arg(clean(shellVersion, kMaxDevice)).arg(kSchemaVersion));
             lines << QStringLiteral("No report available");
             return lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
@@ -571,12 +529,10 @@ namespace RequirementsReport
                           .arg(QDateTime::fromMSecsSinceEpoch(report.generatedAtMs).toUTC().toString(Qt::ISODate), stale ? QStringLiteral("yes") : QStringLiteral("no")));
         lines << line(QStringLiteral("Sending %1 | Receiving %2 | Join network %3")
                           .arg(capabilityCode(report.sending), capabilityCode(report.receiving), capabilityCode(report.joinNetwork)));
-        for (const Row &row : report.rows)
-        {
+        for (const Row &row : report.rows) {
             QString text = QStringLiteral("%1 %2 %3 [%4]")
                                .arg(row.id, statusCode(row.status), row.reasonCode.isEmpty() ? QStringLiteral("-") : row.reasonCode, categoryCode(row.category));
-            if (!row.verification.isEmpty())
-            {
+            if (!row.verification.isEmpty()) {
                 text += QLatin1Char(' ') + row.verification;
             }
             lines << line(text);

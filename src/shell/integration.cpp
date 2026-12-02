@@ -32,18 +32,15 @@ namespace
     bool copyResource(const QString &resource, const QString &path, const QByteArray &exec = {})
     {
         QFile source(resource);
-        if (!source.open(QIODevice::ReadOnly) || !QDir().mkpath(QFileInfo(path).absolutePath()))
-        {
+        if (!source.open(QIODevice::ReadOnly) || !QDir().mkpath(QFileInfo(path).absolutePath())) {
             return false;
         }
         QByteArray content = source.readAll();
-        if (!exec.isEmpty())
-        {
+        if (!exec.isEmpty()) {
             content.replace("Exec=kuickshare", QByteArrayLiteral("Exec=") + exec);
         }
         QSaveFile file(path);
-        if (!file.open(QIODevice::WriteOnly))
-        {
+        if (!file.open(QIODevice::WriteOnly)) {
             return false;
         }
         file.write(content);
@@ -54,8 +51,7 @@ namespace
 bool Integration::shouldAsk(bool background)
 {
     // No XDG_CURRENT_DESKTOP: a bare session (Xvfb, a container, a catalog test bot), with no menu to add an entry to.
-    if (background || !Launcher::inAppImage() || qEnvironmentVariableIsEmpty("XDG_CURRENT_DESKTOP") || QFile::exists(markerPath()))
-    {
+    if (background || !Launcher::inAppImage() || qEnvironmentVariableIsEmpty("XDG_CURRENT_DESKTOP") || QFile::exists(markerPath())) {
         return false;
     }
     return !DolphinMenu::exists() && !QFile::exists(menuEntryPath()) && !QFile::exists(QDir::homePath() + QStringLiteral("/.local/bin/kuickshare"));
@@ -64,8 +60,7 @@ bool Integration::shouldAsk(bool background)
 bool Integration::markAsked()
 {
     const QString path = markerPath();
-    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
-    {
+    if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
         return false;
     }
     QFile file(path);
@@ -88,8 +83,7 @@ bool Integration::removeMenuEntry()
 {
     const QString icons = dataDir() + QStringLiteral("/icons/hicolor");
     bool ok = true;
-    for (const QString &path : {menuEntryPath(), icons + QStringLiteral("/scalable/apps/") + appId + QStringLiteral(".svg"), icons + QStringLiteral("/symbolic/apps/") + appId + QStringLiteral("-symbolic.svg")})
-    {
+    for (const QString &path : {menuEntryPath(), icons + QStringLiteral("/scalable/apps/") + appId + QStringLiteral(".svg"), icons + QStringLiteral("/symbolic/apps/") + appId + QStringLiteral("-symbolic.svg")}) {
         ok = (!QFile::exists(path) || QFile::remove(path)) && ok;
     }
     return ok;

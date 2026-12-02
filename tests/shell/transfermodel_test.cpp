@@ -347,7 +347,7 @@ private Q_SLOTS:
         QCOMPARE(etaAt(model), -1);
         now = 4200;
         model.update(QStringLiteral("a"), progress(2000)); // an event revives it, smoothed with the old speed
-        QCOMPARE(speedAt(model), 656.25); // (1000 + 1000 B / 3.2 s) / 2
+        QCOMPARE(speedAt(model), 656.25);                  // (1000 + 1000 B / 3.2 s) / 2
     }
 
     void repeatedIdStartsFromAFreshBaseline()

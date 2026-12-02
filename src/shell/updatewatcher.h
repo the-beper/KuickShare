@@ -4,7 +4,6 @@
 #include <QTimer>
 #include <QVariantMap>
 
-
 #include <QFileSystemWatcher>
 
 /// Tells when the package this process runs from was replaced by a newer one while it kept running (Flatpak, AppImage).

@@ -24,13 +24,11 @@ bool DolphinMenu::exists()
 
 bool DolphinMenu::sync(bool enabled)
 {
-    if (exists() == enabled)
-    {
+    if (exists() == enabled) {
         return true;
     }
     // A package that ships the entry system-wide needs no copy in the home. Not in a Flatpak: its copy is in the sandbox, which Dolphin does not read.
-    if (enabled && !Launcher::inFlatpak() && !QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("kio/servicemenus/kuickshare-send.desktop")).isEmpty())
-    {
+    if (enabled && !Launcher::inFlatpak() && !QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("kio/servicemenus/kuickshare-send.desktop")).isEmpty()) {
         return true;
     }
     return setEnabled(enabled);
@@ -39,15 +37,13 @@ bool DolphinMenu::sync(bool enabled)
 bool DolphinMenu::setEnabled(bool enabled)
 {
     const QString path = entryPath();
-    if (!enabled)
-    {
+    if (!enabled) {
         return !QFile::exists(path) || QFile::remove(path);
     }
 
     // The entry is the one the installer uses (data/kuickshare-send.desktop), with the running binary as Exec.
     QFile source(QStringLiteral(":/data/kuickshare-send.desktop"));
-    if (!source.open(QIODevice::ReadOnly | QIODevice::Text) || !QDir().mkpath(QFileInfo(path).absolutePath()))
-    {
+    if (!source.open(QIODevice::ReadOnly | QIODevice::Text) || !QDir().mkpath(QFileInfo(path).absolutePath())) {
         return false;
     }
     QByteArray content = source.readAll();
@@ -56,8 +52,7 @@ bool DolphinMenu::setEnabled(bool enabled)
     content.replace("Exec=kuickshare %F", QByteArrayLiteral("Exec=") + exec.toUtf8());
 
     QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
-    {
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         return false;
     }
     file.write(content);

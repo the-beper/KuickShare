@@ -21,8 +21,7 @@ class CoreErrorTest : public QObject
 private Q_SLOTS:
     void nobodyAnsweringIsUnreachable()
     {
-        for (const auto type : {QDBusError::ServiceUnknown, QDBusError::NoReply, QDBusError::TimedOut, QDBusError::Disconnected, QDBusError::UnknownObject})
-        {
+        for (const auto type : {QDBusError::ServiceUnknown, QDBusError::NoReply, QDBusError::TimedOut, QDBusError::Disconnected, QDBusError::UnknownObject}) {
             QCOMPARE(CoreError::kindOf(QDBusError(type, QStringLiteral("x"))), Kind::Unreachable);
         }
     }

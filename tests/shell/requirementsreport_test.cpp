@@ -10,8 +10,7 @@ namespace
     {
         QString json = QStringLiteral(R"({"id":"%1","status":"%2","category":"critical","reason_code":"%3","details":"d","device":null,"verification":"v","affects":["sending"])")
                            .arg(id, status, reason);
-        if (!extra.isEmpty())
-        {
+        if (!extra.isEmpty()) {
             json += QLatin1Char(',') + extra;
         }
         return json.toUtf8() + '}';
@@ -35,8 +34,7 @@ namespace
     QStringList ids(const QList<Row> &rows)
     {
         QStringList out;
-        for (const Row &row : rows)
-        {
+        for (const Row &row : rows) {
             out << row.id;
         }
         return out;
@@ -132,8 +130,7 @@ private Q_SLOTS:
     void tooManyRowsAreRefused()
     {
         QList<QByteArray> rows;
-        for (int i = 0; i < kMaxRows; ++i)
-        {
+        for (int i = 0; i < kMaxRows; ++i) {
             rows << row(QStringLiteral("r%1").arg(i));
         }
         const Parsed atLimit = parse(report(rows));
@@ -177,8 +174,7 @@ private Q_SLOTS:
                                       1000, "1", R"({"sending":"fantastic","receiving":7,"join_network":null})"));
         QVERIFY(p.ok());
         QCOMPARE(p.rows.size(), 5);
-        for (const Row &r : p.rows)
-        {
+        for (const Row &r : p.rows) {
             QCOMPARE(r.status, Status::Unknown);
         }
         QCOMPARE(p.rows.at(3).category, Category::Unknown);
@@ -205,12 +201,10 @@ private Q_SLOTS:
         const Parsed p = parse(json);
         QVERIFY(p.ok());
         const Row &r = p.rows.at(0);
-        for (const QString &text : {r.details, r.device, r.verification})
-        {
+        for (const QString &text : {r.details, r.device, r.verification}) {
             QVERIFY2(!text.contains(QLatin1Char('<')), qPrintable(text));
             QVERIFY2(!text.contains(QLatin1Char('>')), qPrintable(text));
-            for (const QChar c : text)
-            {
+            for (const QChar c : text) {
                 QVERIFY2(c.category() != QChar::Other_Control && c.category() != QChar::Other_Format && c.category() != QChar::Separator_Line && c.category() != QChar::Separator_Paragraph, qPrintable(text));
             }
             QVERIFY(text.contains(QStringLiteral("bold")));
@@ -233,8 +227,7 @@ private Q_SLOTS:
             R"({"schema_version":1,"generated_at_ms":1e300,"requirements":[]})",
             R"({"schema_version":1,"generated_at_ms":1,"requirements":[{"id":{"a":1}}],"capabilities":[1]})",
         };
-        for (const QByteArray &input : inputs)
-        {
+        for (const QByteArray &input : inputs) {
             const Parsed p = parse(input);
             Q_UNUSED(p);
         }
@@ -329,8 +322,7 @@ private Q_SLOTS:
             parsedRow(QStringLiteral("future.thing"), Status::Ready),
         });
         QStringList keys;
-        for (const Component &c : list)
-        {
+        for (const Component &c : list) {
             keys << c.key;
         }
         QCOMPARE(keys, (QStringList{QStringLiteral("bluetooth"), QStringLiteral("networkmanager"), QStringLiteral("wifi"), QStringLiteral("dnsmasq"), QStringLiteral("firewall"), QStringLiteral("flatpak"), QStringLiteral("future.thing")}));
@@ -439,8 +431,7 @@ private Q_SLOTS:
         QVERIFY(!text.contains(QStringLiteral("wlan0")));
         QVERIFY(!text.contains(QStringLiteral("aa:bb")));
         QVERIFY(!text.contains(QLatin1Char('<')));
-        for (const QString &line : text.split(QLatin1Char('\n')))
-        {
+        for (const QString &line : text.split(QLatin1Char('\n'))) {
             QVERIFY2(line.size() <= kMaxReportLine, qPrintable(line));
         }
         QVERIFY(formatReport(p, QStringLiteral("1.4.1"), false).contains(QStringLiteral("stale: no")));

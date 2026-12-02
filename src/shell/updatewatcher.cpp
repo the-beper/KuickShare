@@ -29,19 +29,15 @@ namespace
 UpdateWatcher::UpdateWatcher(QObject *parent)
     : QObject(parent)
 {
-    if (Launcher::inFlatpak())
-    {
+    if (Launcher::inFlatpak()) {
         auto bus = QDBusConnection::sessionBus();
         auto create = QDBusMessage::createMethodCall(portalService, portalPath, portalInterface, QStringLiteral("CreateUpdateMonitor"));
         create << QVariantMap();
         const QDBusReply<QDBusObjectPath> monitor = bus.call(create, QDBus::Block, 2000);
-        if (monitor.isValid())
-        {
+        if (monitor.isValid()) {
             bus.connect(portalService, monitor.value().path(), QStringLiteral("org.freedesktop.portal.Flatpak.UpdateMonitor"), QStringLiteral("UpdateAvailable"), this, SLOT(onFlatpakUpdate(QVariantMap)));
         }
-    }
-    else if (Launcher::inAppImage())
-    {
+    } else if (Launcher::inAppImage()) {
         watchAppImage();
     }
 }
@@ -52,8 +48,7 @@ void UpdateWatcher::onFlatpakUpdate(const QVariantMap &info)
     const QString local = info.value(QStringLiteral("local-commit")).toString();
     const QString running = info.value(QStringLiteral("running-commit")).toString();
     qInfo() << "Flatpak update available, local commit" << local << "running commit" << running;
-    if (!local.isEmpty() && local != running)
-    {
+    if (!local.isEmpty() && local != running) {
         emit updateInstalled();
     }
 }
@@ -61,8 +56,7 @@ void UpdateWatcher::onFlatpakUpdate(const QVariantMap &info)
 QString UpdateWatcher::fileSignature(const QString &path)
 {
     struct stat st;
-    if (::stat(QFile::encodeName(path).constData(), &st) != 0)
-    {
+    if (::stat(QFile::encodeName(path).constData(), &st) != 0) {
         return {};
     }
     return QStringLiteral("%1:%2.%3").arg(st.st_ino).arg(st.st_mtim.tv_sec).arg(st.st_mtim.tv_nsec);
@@ -72,26 +66,22 @@ void UpdateWatcher::watchAppImage()
 {
     m_appImage = Launcher::appImagePath();
     m_signature = fileSignature(m_appImage);
-    if (m_signature.isEmpty())
-    {
+    if (m_signature.isEmpty()) {
         return;
     }
     // A download rewrites the file in pieces and a tool may replace it by renaming: wait until it is quiet.
     m_settle.setSingleShot(true);
     m_settle.setInterval(5000);
-    connect(&m_settle, &QTimer::timeout, this, [this]
-            {
+    connect(&m_settle, &QTimer::timeout, this, [this] {
         const QString now = fileSignature(m_appImage);
         if (!now.isEmpty() && now != m_signature)
         {
             qInfo() << "AppImage replaced on disk";
             emit updateInstalled();
         } });
-    auto changed = [this]
-    {
+    auto changed = [this] {
         // A rename drops the watch on the old inode: watch the new file again.
-        if (!m_files.files().contains(m_appImage) && QFileInfo::exists(m_appImage))
-        {
+        if (!m_files.files().contains(m_appImage) && QFileInfo::exists(m_appImage)) {
             m_files.addPath(m_appImage);
         }
         m_settle.start();
@@ -105,33 +95,28 @@ void UpdateWatcher::watchAppImage()
 bool UpdateWatcher::startReplacement(bool background)
 {
     QStringList arguments{QStringLiteral("--replace")};
-    if (background)
-    {
+    if (background) {
         arguments.prepend(QStringLiteral("--background"));
     }
-    if (Launcher::inFlatpak())
-    {
+    if (Launcher::inFlatpak()) {
         // The portal reads argv as NUL-terminated byte strings (`aay`; QByteArrayList does not
         // marshal: the smoke test caught it, see portalspawn.h).
         QStringList items{QCoreApplication::applicationFilePath()};
-        for (const QString &argument : arguments)
-        {
+        for (const QString &argument : arguments) {
             items << argument;
         }
         const QVariant argv = PortalSpawn::byteArgv(items);
         auto spawn = QDBusMessage::createMethodCall(portalService, portalPath, portalInterface, QStringLiteral("Spawn"));
         spawn << QByteArray("/\0", 2) << argv << PortalSpawn::emptyMap(QMetaType::fromType<uint>(), QMetaType::fromType<QDBusUnixFileDescriptor>()) << PortalSpawn::emptyMap(QMetaType::fromType<QString>(), QMetaType::fromType<QString>()) << spawnLatestVersion << QVariantMap();
         const QDBusMessage reply = QDBusConnection::sessionBus().call(spawn, QDBus::Block, 5000);
-        if (reply.type() != QDBusMessage::ReplyMessage)
-        {
+        if (reply.type() != QDBusMessage::ReplyMessage) {
             qWarning() << "Flatpak portal Spawn failed:" << reply.errorName() << reply.errorMessage();
             return false;
         }
         qInfo() << "Started the installed version through the Flatpak portal";
         return true;
     }
-    if (Launcher::inAppImage())
-    {
+    if (Launcher::inAppImage()) {
         // The running AppImage's variables point at its own mount; the new one sets them again.
         QProcess process;
         auto environment = QProcessEnvironment::systemEnvironment();
