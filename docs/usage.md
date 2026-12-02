@@ -53,14 +53,16 @@ The sandbox is deliberately open where the integration needs it:
 | `org.kde.kuickshare` (own name) | Single-instance service of the window |
 | `org.freedesktop.Notifications`, `org.kde.StatusNotifierWatcher`, `org.kde.klipper` | Notifications, tray icon, and the clipboard the "Copy" action of a text or link notice sets |
 | Downloads folder | Received files. Another download folder is refused with a message until you grant it: `flatpak override --user --filesystem=/path io.github.the_beper.KuickShare` |
-| `~/.local/share/kio/servicemenus` and `~/.config/autostart` (create) | The app writes the Dolphin entry and the autostart entry there, since Flatpak cannot export them |
+| `~/.local/share/kio/servicemenus` (create) | The app writes the Dolphin entry there, since Flatpak cannot export it |
+| Background portal (`org.freedesktop.portal.Background`, no grant needed) | "Start at login": the portal writes and removes the autostart entry |
 
 The Dolphin and autostart entries:
 
 - Both start the app through `flatpak run`.
-- The app finds the host folders from where Flatpak mounts the two granted ones, so a custom `XDG_DATA_HOME` or `XDG_CONFIG_HOME` works (tested in a container). Without such a mount it falls back to `~/.local/share` and `~/.config`.
+- The app finds the host's Dolphin folder from where Flatpak mounts the granted one, so a custom `XDG_DATA_HOME` works (tested in a container). Without such a mount it falls back to `~/.local/share`.
+- The autostart entry is `~/.config/autostart/io.github.the_beper.KuickShare.desktop`, written by the desktop's Background portal (xdg-desktop-portal), which Plasma has. The app cannot see that folder, so it keeps the state of the switch in its own settings. Without the portal (a desktop with only the GTK portal backend) the switch reports that it is not available. If Start at login was on before an update from 2.0.0-rc.1 or older, the switch shows off until the next login records it as on.
 - The AppImage and the Flatpak write the same Dolphin entry file, so install only one.
-- Uninstalling the Flatpak leaves both behind: remove `kuickshare-send.desktop` and `io.github.the_beper.KuickShare.desktop` from those folders.
+- Uninstalling the Flatpak leaves both behind: remove `kuickshare-send.desktop` from `~/.local/share/kio/servicemenus` and `io.github.the_beper.KuickShare.desktop` from `~/.config/autostart`.
 
 Files sent from Dolphin, the file chooser or by drag and drop reach the sandbox through the document portal. The hand-over of a file from a second launch is tested in a container; the file chooser and Dolphin are unverified on a real desktop.
 
@@ -397,7 +399,7 @@ Open it with `Ctrl+,`, from the menu, or from the tray. Changes apply at once an
 | Trusted devices | Trust devices | On | Accept [trusted devices](#trusted-devices) without asking; lists them |
 | History | Save transfer history | On | Record finished transfers |
 | History | Delete entries after | Never | Never, 1, 7, 30 or 90 days. Applied at startup, when the history is read and when a transfer is added |
-| Startup | Start at login | Off | Writes the autostart entry; the service starts and the shell exits, so only the tray shows it. An entry added from Plasma's System Settings → Autostart is a copy of the menu entry and opens the window; the app rewrites it the next time it runs, so the following login starts hidden. The entry points at the running binary, so switch it off and on again after moving the installation |
+| Startup | Start at login | Off | Writes the autostart entry; the service starts and the shell exits, so only the tray shows it. An entry added from Plasma's System Settings → Autostart is a copy of the menu entry and opens the window; the AppImage and the tarball rewrite it the next time they run, so the following login starts hidden. The entry points at the running binary, so switch it off and on again after moving the installation. In the Flatpak the Background portal writes the entry, and the switch shows what the portal last reported: after a change in System Settings → Autostart, switch it off and on to make the two match. If the portal refuses, allow it with `flatpak permission-set background background io.github.the_beper.KuickShare yes` |
 | Integration | Keep running in the background | On | Shows the tray icon while the service runs. Off, nothing appears while no window is open, and closing the window stops the service with it |
 | Integration | Show in Dolphin’s context menu | On | Adds or removes **Send With KuickShare**. Kept in line with the setting: written in your home if on and no copy exists there or in a system folder, removed if off (not in the AppImage, which adds it only when you say so) |
 | Wi-Fi Networks | Join shared networks automatically | Off | Connects this computer when a phone shares a Wi-Fi network, without asking; the current Wi-Fi connection may be replaced. A notification reports success or failure; see [Wi-Fi networks](#receiving) |
@@ -441,7 +443,7 @@ Also listed in the app under More, Shortcuts.
 
 **The red banner "The sharing service is not running".** The window could not reach `kuickshared`. Click **Start service** in the banner. If it does not come back, start `kuickshare` from a terminal to see the service's output.
 
-**The window opens at login instead of only the tray icon.** The autostart entry was added from Plasma's System Settings → Autostart, which copies the menu entry: that one starts the window. Start KuickShare once: the entry is rewritten to start hidden, and the next login shows only the tray icon. An entry disabled there stays disabled.
+**The window opens at login instead of only the tray icon.** The autostart entry was added from Plasma's System Settings → Autostart, which copies the menu entry: that one starts the window. With the AppImage or the tarball, start KuickShare once: the entry is rewritten to start hidden, and the next login shows only the tray icon. An entry disabled there stays disabled. With the Flatpak, remove that entry and switch "Start at login" off and on in Preferences.
 
 **A trusted phone is asked about again.** It joined another network and has a new MAC, or its name changed. Accept and trust it again.
 

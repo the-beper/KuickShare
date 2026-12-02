@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.the_beper.KuickShare</id>
   <name>KuickShare</name>
-  <summary>Share files, text and links with nearby devices using Quick Share</summary>
+  <summary>Quick Share for KDE Plasma</summary>
   <developer id="io.github.the_beper">
     <name>the-beper</name>
   </developer>
@@ -23,6 +23,7 @@
       <li>Dolphin context menu entry to send files</li>
       <li>Transfer history and trusted devices</li>
     </ul>
+    <p>Sending to or receiving from a phone that shares no network with the computer is experimental and off by default. The phone is found over Bluetooth and the transfer moves to a temporary Wi-Fi link. This needs NetworkManager with its dnsmasq package on the host, and firewalld to open the transfer port.</p>
   </description>
   <screenshots>
     <screenshot type="default">
@@ -301,8 +302,25 @@
         </ul>
       </description>
     </release>
-    <release version="1.3.2" date="2026-10-25"/>
-    <release version="1.3.1" date="2026-10-25"/>
+    <release version="1.3.2" date="2026-10-25">
+      <description>
+        <p>A restart button after an update.</p>
+        <ul>
+          <li>When an update is installed while KuickShare runs (Flatpak or AppImage) and its window is open, a banner offers a Restart button that opens the new version. The button is disabled during a transfer.</li>
+          <li>Device discovery uses the mdns-sd library from crates.io instead of a fork, and the dependencies are updated.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.3.1" date="2026-10-25">
+      <description>
+        <p>Updates installed under a running instance take effect sooner.</p>
+        <ul>
+          <li>After an update is installed under a running instance (Flatpak or AppImage), the new version replaces the old one when the window closes or is opened from the tray, and every 30 seconds while the update waits.</li>
+          <li>The log says when an update is detected and when the new version is started.</li>
+          <li>The AppImage includes the qt6ct, Kvantum and LXQt theme plugins.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.3.0" date="2026-10-25">
       <description>
         <p>Search and filters on the Transfers page, and cleaner messages.</p>
@@ -315,13 +333,84 @@
         </ul>
       </description>
     </release>
-    <release version="1.2.2" date="2026-10-24"/>
-    <release version="1.2.1" date="2026-10-23"/>
-    <release version="1.2.0" date="2026-10-23"/>
-    <release version="1.1.2" date="2026-10-20"/>
-    <release version="1.1.1" date="2026-10-19"/>
-    <release version="1.1.0" date="2026-10-19"/>
-    <release version="1.0.1" date="2026-10-19"/>
-    <release version="1.0.0" date="2026-10-18"/>
+    <release version="1.2.2" date="2026-10-24">
+      <description>
+        <p>Updates and pairing.</p>
+        <ul>
+          <li>Starting KuickShare with --replace, or as a different version, quits the running instance.</li>
+          <li>The pairing dialog offers a computer only while its own pairing window is open.</li>
+          <li>Preferences say that pairing works only on the same local network.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.2.1" date="2026-10-23">
+      <description>
+        <p>A cleaner Send list and actions in the notifications.</p>
+        <ul>
+          <li>The Send list no longer keeps stale entries of a computer whose KuickShare was restarted.</li>
+          <li>With Wi-Fi Direct on, the refresh button also drops the devices on the network that no longer answer.</li>
+          <li>Notifications of received text and links offer Copy, Open link (links only) and View; those of received files offer Open file (one file only) and Open folder.</li>
+          <li>The details dialog is wider, its text can be selected, and it has Copy and Open link buttons.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.2.0" date="2026-10-23">
+      <description>
+        <p>Wi-Fi Direct, and transfers that no longer wait forever.</p>
+        <ul>
+          <li>Experimental, off by default: send to and receive from a phone that shares no network with the computer. The phone is found over Bluetooth and the transfer moves to a temporary Wi-Fi link; it needs NetworkManager, its dnsmasq package and Bluetooth.</li>
+          <li>A connection that takes more than 8 s, or a peer that gives no first answer within 20 s, fails instead of waiting; a send can be cancelled while it connects.</li>
+          <li>The Transfers page shows a transfer as soon as a device is picked, and short messages slide up from the bottom of the window.</li>
+          <li>Cancelling a send tells the phone before the link is closed, and a cancel from the phone in the middle of a file is noticed at once.</li>
+          <li>The AppImage has an "Application menu entry" switch in Preferences.</li>
+          <li>Turkish translation.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.1.2" date="2026-10-20">
+      <description>
+        <p>Dutch translation.</p>
+      </description>
+    </release>
+    <release version="1.1.1" date="2026-10-19">
+      <description>
+        <p>Lower memory use in the background.</p>
+        <ul>
+          <li>Closing the window frees its memory, so KuickShare started in the background takes about 60 MB instead of about 150 MB.</li>
+          <li>Quit from the tray menu exits at once, unless a transfer is running.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.1.0" date="2026-10-19">
+      <description>
+        <p>A self-contained AppImage, a tarball with an installer, and a Flatpak.</p>
+        <ul>
+          <li>The AppImage no longer installs into ~/.local: it needs no installation. The tarball with install.sh still installs into ~/.local, as 1.0 did.</li>
+          <li>A 1.0 installation has to be removed with its uninstall.sh before switching to the AppImage or the Flatpak. The AppImage keeps the settings and history; the Flatpak starts with its own, empty ones.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.0.1" date="2026-10-19">
+      <description>
+        <p>Runs with Qt 6.12.</p>
+        <ul>
+          <li>The binary no longer depends on Qt 6.11's private API, and is built so that Qt 6.12 loads it.</li>
+          <li>The installer shows the real library errors and how to install the missing libraries on Arch.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.0.0" date="2026-10-18">
+      <description>
+        <p>First release.</p>
+        <ul>
+          <li>Send and receive files, text and links with nearby devices.</li>
+          <li>Notifications, tray actions and a Dolphin "Send with KuickShare" entry.</li>
+          <li>Files, images and text from the clipboard, and drag and drop.</li>
+          <li>Transfer history, paired computers and trusted devices.</li>
+          <li>Checks on incoming transfers: unsafe names, a consent timeout and a rate limit.</li>
+          <li>English and Italian.</li>
+        </ul>
+      </description>
+    </release>
   </releases>
 </component>

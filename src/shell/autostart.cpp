@@ -15,7 +15,7 @@ namespace
 {
     QString entryPath()
     {
-        return Launcher::hostHome(Launcher::inFlatpak(), QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart/io.github.the_beper.KuickShare.desktop");
+        return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart/io.github.the_beper.KuickShare.desktop");
     }
 
     struct Entry
@@ -95,7 +95,7 @@ bool Autostart::setEnabled(bool enabled)
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         return false;
     }
-    const QString exec = Launcher::hostExec(Launcher::inFlatpak(), quoteForExec(QCoreApplication::applicationFilePath()), QStringLiteral("--background"));
+    const QString exec = Launcher::hostExec(false, quoteForExec(QCoreApplication::applicationFilePath()), QStringLiteral("--background"));
     const QString content = QStringLiteral(
                                 "[Desktop Entry]\n"
                                 "Type=Application\n"

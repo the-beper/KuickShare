@@ -28,6 +28,8 @@
 #include "devicemodel.h"
 #include "instance.h"
 #include "integration.h"
+#include "launcher.h"
+#include "portalautostart.h"
 #include "updatewatcher.h"
 
 int main(int argc, char *argv[])
@@ -84,10 +86,18 @@ int main(int argc, char *argv[])
     Instance::replaceRunning(parser.isSet(replace));
     KDBusService service(KDBusService::Unique);
 
-    // "Start at login" may have been added from Plasma's Autostart page, which copies the menu
-    // entry: that one opens the window. Make it the hidden start the setting promises (and a
-    // disabled entry stays disabled) before the core reads the setting.
-    Autostart::repair();
+    // The Flatpak leaves the entry to the portal. A `--background` start that is not an update restart
+    // comes from an entry written before the state file existed: record it as "on".
+    if (Launcher::inFlatpak()) {
+        if (parser.isSet(background) && !parser.isSet(replace)) {
+            PortalAutostart::adoptLoginStart();
+        }
+    } else {
+        // "Start at login" may have been added from Plasma's Autostart page, which copies the menu
+        // entry: that one opens the window. Make it the hidden start the setting promises (and a
+        // disabled entry stays disabled) before the core reads the setting.
+        Autostart::repair();
+    }
 
     CoreBridge core;
 
@@ -390,7 +400,7 @@ int main(int argc, char *argv[])
         setupParser(other);
         other.parse(arguments);
         handleArguments(other, workingDirectory); });
-    // `--background` (autostart entry, a restart over an update): the core started in the CoreBridge constructor owns the background from here on. The shell leaves only after the core is on the bus: a fresh connection runs the side effects of it (the Dolphin entry, the autostart). Nothing else here keeps the process going.
+    // `--background` (autostart entry, a restart over an update): the core started in the CoreBridge constructor owns the background from here on. The shell leaves only after the core is on the bus: a fresh connection runs a side effect of it (the Dolphin entry). Nothing else here keeps the process going.
     if (parser.isSet(background) && parser.positionalArguments().isEmpty() && !parser.isSet(device)
         && !parser.isSet(openFiles) && !parser.isSet(clipboard) && !parser.isSet(transfer)
         && !parser.isSet(requestQuit)) {

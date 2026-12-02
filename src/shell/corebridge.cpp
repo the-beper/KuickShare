@@ -41,6 +41,7 @@
 #include "dolphinmenu.h"
 #include "integration.h"
 #include "launcher.h"
+#include "portalautostart.h"
 #include "portalspawn.h"
 
 namespace
@@ -99,6 +100,11 @@ namespace
 
 namespace
 {
+    QString autostartReason()
+    {
+        return i18nc("@info reason the desktop's Background portal shows when it asks to allow the start at login", "Starts KuickShare hidden at login, so it can receive files");
+    }
+
     // Images pasted from the clipboard are saved here to be sent; they are of no use after that.
     void removeOldClipboardImages()
     {
@@ -113,8 +119,34 @@ namespace
 }
 
 CoreBridge::CoreBridge(QObject *parent)
-    : QObject(parent), m_autostart(Autostart::isEnabled())
+    : QObject(parent), m_autostart(Launcher::inFlatpak() ? PortalAutostart::isEnabled() : Autostart::isEnabled())
 {
+    if (Launcher::inFlatpak()) {
+        m_portalAutostart = new PortalAutostart(this);
+        connect(m_portalAutostart, &PortalAutostart::finished, this, [this](bool enabled, PortalAutostart::Failure failure) {
+            m_autostart = enabled;
+            emit autostartChanged();
+            // A reset on a desktop without the portal has nothing to undo: no message for it.
+            const bool quiet = m_autostartReset && failure == PortalAutostart::Failure::Unavailable;
+            m_autostartReset = false;
+            if (quiet) {
+                return;
+            }
+            switch (failure) {
+            case PortalAutostart::Failure::None:
+                break;
+            case PortalAutostart::Failure::Unavailable:
+                emit errorOccurred(i18n("Start at login needs the desktop’s Background portal (xdg-desktop-portal), which did not answer. Install or start it, then try again"));
+                break;
+            case PortalAutostart::Failure::Denied:
+                emit errorOccurred(i18n("Start at login is off: the desktop does not allow KuickShare to run in the background. Allow it with: flatpak permission-set background background %1 yes", Launcher::flatpakId()));
+                break;
+            case PortalAutostart::Failure::Failed:
+                emit errorOccurred(i18n("Could not change Start at login. Try again"));
+                break;
+            }
+        });
+    }
     connect(&m_transfers, &TransferModel::busyChanged, this, &CoreBridge::transferBusyChanged);
     connect(&m_transfers, &TransferModel::transferEnded, this, &CoreBridge::transferEnded);
     auto bus = QDBusConnection::sessionBus();
@@ -326,9 +358,15 @@ void CoreBridge::resetSettings()
     callAsync(methodCall(iface, QStringLiteral("ResetSettings")), [this] {
         m_devices.clear(); // sharing restarted: the old cards are gone
         // What the app keeps itself: no autostart, and the Dolphin entry on, as in a fresh install.
-        Autostart::setEnabled(false);
-        m_autostart = Autostart::isEnabled();
-        emit autostartChanged();
+        if (m_portalAutostart) {
+            // Also with no state file yet, so an entry written by an older version is removed too.
+            m_autostartReset = true;
+            m_portalAutostart->request(false, autostartReason());
+        } else {
+            Autostart::setEnabled(false);
+            m_autostart = Autostart::isEnabled();
+            emit autostartChanged();
+        }
         DolphinMenu::setEnabled(true);
         refreshProperties();
     });
@@ -1625,6 +1663,10 @@ void CoreBridge::setWindowOpen(bool open, bool sync)
 
 void CoreBridge::setAutostart(bool enabled)
 {
+    if (m_portalAutostart) {
+        m_portalAutostart->request(enabled, autostartReason());
+        return;
+    }
     if (enabled == m_autostart) {
         return;
     }

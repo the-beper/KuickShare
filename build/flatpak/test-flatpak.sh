@@ -2,7 +2,8 @@
 # Smoke test of the Flatpak bundle in a throw-away container (no desktop: offscreen Qt, a private session bus,
 # a fake tray watcher, the document portal but no desktop portal): install with non-default XDG folders, check the
 # catalogs and the sandbox grants (build/flatpak/sandbox-permissions.txt), start,
-# check the core answers on D-Bus, the tray item registers, the Dolphin entry lands in the host folder, and file
+# check the core answers on D-Bus, a `--background` start records "Start at login" in the app's settings without writing an
+# autostart entry, the tray item registers, the Dolphin entry lands in the host folder, and file
 # forwarding hands a file to the sandbox. Notifications, job progress, the file chooser and Dolphin itself need a
 # real Plasma session.
 # Usage: [KUICKSHARE_EXPECT_VERSION=1.2.3] build/flatpak/test-flatpak.sh dist/KuickShare-x86_64.flatpak
@@ -108,6 +109,12 @@ owner() {
 for _ in $(seq 20); do owner >/dev/null && break; sleep 1; done
 owner >/dev/null || { cat "$HOME/app.log"; fail "the core did not answer on D-Bus"; }
 echo "ok: started, core answers: $(owner)"
+
+# No desktop portal here, so a `--background` start must only record the login start in the app's own settings, and the app must write no autostart entry itself.
+state=$HOME/.var/app/$id/config/kuickshare/autostart
+[ "$(cat "$state" 2>/dev/null)" = on ] || fail "the --background start did not record Start at login as on in $state: $(cat "$state" 2>&1)"
+find "$XDG_CONFIG_HOME/autostart" "$HOME/.var/app/$id/config/autostart" -name '*.desktop' 2>/dev/null | grep -q . && fail "the app wrote an autostart entry"
+echo "ok: login start recorded in the app's settings, no autostart entry written"
 
 menu=$XDG_DATA_HOME/kio/servicemenus/kuickshare-send.desktop
 for _ in $(seq 10); do [ -e "$menu" ] && break; sleep 1; done

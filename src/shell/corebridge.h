@@ -16,6 +16,8 @@
 #include "transferfiltermodel.h"
 #include "transfermodel.h"
 
+class PortalAutostart;
+
 class CoreBridge : public QObject
 {
     Q_OBJECT
@@ -352,6 +354,9 @@ private:
     qulonglong m_historyBytes = 0;
     bool m_visible = true;
     bool m_autostart = false;
+    // Null outside the Flatpak.
+    PortalAutostart *m_portalAutostart = nullptr;
+    bool m_autostartReset = false;
     bool m_hideWhenDnd = true;
     bool m_historyEnabled = true;
     bool m_hideHistoryFilters = false;

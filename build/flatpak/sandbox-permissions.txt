@@ -1,7 +1,7 @@
 [Context]
 devices=dri;
 features=bluetooth;
-filesystems=xdg-config/autostart:create;xdg-config/kdeglobals:ro;xdg-data/kio/servicemenus:create;xdg-download;
+filesystems=xdg-config/kdeglobals:ro;xdg-data/kio/servicemenus:create;xdg-download;
 shared=ipc;network;
 sockets=fallback-x11;wayland;
 
