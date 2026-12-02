@@ -91,7 +91,7 @@ KuickShare is derived from [Packet](https://github.com/nozwock/packet) and uses 
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE), and [THIRD_PARTY.md](THIRD_PARTY.md) for the third-party code and data it uses.
+GPL-3.0-or-later. See [LICENSE](LICENSE), and [THIRD_PARTY.md](THIRD_PARTY.md) for the third-party code and data it uses. [`REUSE.toml`](REUSE.toml) gives the license of each file.
 
 *KuickShare is an independent open-source project, not affiliated with or endorsed by Google.*
 
