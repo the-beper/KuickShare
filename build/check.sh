@@ -45,6 +45,9 @@ if [ "$phase" != build ]; then
         --suppress=returnByReference --suppress=useStlAlgorithm --suppress=shadowFunction \
         '--suppress=redundantAssignment:tests/*' src/shell tests/shell
 
+    step "REUSE"
+    reuse lint
+
     step "Metainfo and desktop file"
     xmllint --noout data/*.metainfo.xml
     # --pedantic never makes the command fail, so its notes are filtered here: the only one accepted is the

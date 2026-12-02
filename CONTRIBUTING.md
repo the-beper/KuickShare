@@ -7,11 +7,12 @@ KuickShare targets KDE Plasma 6: the AppImage and the Flatpak any distribution, 
 | Path | Content |
 |---|---|
 | `Cargo.toml`, `Cargo.lock` | Rust project (root) |
+| `REUSE.toml`, `LICENSES/` | The copyright and license of every file, and the text of each license ([Code style](#code-style)) |
 | `src/core/` | Daemon `kuickshared`: Quick Share protocol (uses [`third_party/rqs_lib`](THIRD_PARTY.md#changes-to-rqs_lib), a modified copy of rquickshare), settings, D-Bus API. Its unit tests sit next to the code |
 | `src/shell/` | C++ and QML app `kuickshare` (Qt 6, KF6, Kirigami), with its CMake project |
 | `tests/core/` | Rust integration tests; they start the daemon on a private D-Bus |
 | `tests/shell/` | Qt tests: transfer model, Dolphin menu entry, `Exec` quoting, Flatpak and AppImage launcher paths, first-launch integration |
-| `tests/ci/` | Python tests of the CI tooling (`unittest`, no dependencies), run by the `lint` job: the job selection of `build/ci/changes.sh`, the links of the Markdown files, the rules of `release.yml`, the signing-environment check, and that the cppcheck ids switched off in `build/check.sh` match the table of [Code style](#code-style) |
+| `tests/ci/` | Python tests of the CI tooling (`unittest`, no dependencies), run by the `lint` job: the job selection of `build/ci/changes.sh`, the links of the Markdown files, the rules of `release.yml`, the signing-environment check, that the cppcheck ids switched off in `build/check.sh` match the table of [Code style](#code-style), that `REUSE.toml` gives crQuickShare's license to exactly the `src/` files of the crQuickShare rows of [THIRD_PARTY.md](THIRD_PARTY.md), and that no other tracked file carries a tag reuse would read |
 | `data/` | Files installed on the host: `.desktop`, metainfo, icons, notification definitions, Dolphin service menu |
 | `build/` | Build container (`build-env.sh`, `Containerfile`), all checks (`check.sh`), documentation screenshots (`screenshots.sh`, `screenshots/`: image and nested-KWin run), AppImage (`build-appimage.sh`, `appimage/`: Arch image, hook, test), tarball with its installer (`build-host-payload.sh`, `build-tarball.sh`, `appimage/install.sh`, `test-tarball.sh`) and Flatpak (`flatpak/`: manifest, build, test and repository scripts) |
 | `scripts/` | Developer tools: hand tests with a RAM sandbox (`testing/`) and documentation screenshots (`screenshots/`) |
@@ -65,6 +66,7 @@ build/build-env.sh build/check.sh [all|gates|build]
 |---|---|---|
 | gates | C++ format | `clang-format --dry-run -Werror` on the `.cpp` and `.h` files of `src/shell` and `tests/shell` ([Code style](#code-style)) |
 | gates | cppcheck | one `cppcheck --enable=style` run on `src/shell` and `tests/shell`, where any finding fails ([Code style](#code-style)) |
+| gates | REUSE | `reuse lint`: every tracked file has a copyright and a license through `REUSE.toml`, and each license used has its text in `LICENSES/`, with no unused text |
 | gates | Data | `xmllint` on the metainfo, `appstreamcli validate --pedantic --no-net` (a pedantic note fails the check, except the capital letters of the app id, which cannot change), `desktop-file-validate` on the app's `.desktop`, a structural check of the Dolphin service menu `kuickshare-send.desktop` (`desktop-file-validate` rejects its `Type=Service`) |
 | gates | Catalogs | template and catalogs in step, no pending or fuzzy entry, `msgfmt -c` on every catalog ([Translations](#translations)) |
 | gates | Flatpak pins | the SDK and runtime pinned in `build/flatpak/build-flatpak.sh` are the runtime version of the manifest, and every pinned commit is a full id; CI's tarball job uses the Rust of `release.yml`; `release.yml` names each of the three build images by `@sha256:` digest, never by tag alone |
@@ -121,6 +123,7 @@ Quit any installed KuickShare first: the scripts need the session bus name.
 - Comments, docs and commit messages in English.
 - Keep changes small and focused. Add a test for non-trivial logic.
 - Update the docs in the same change as the code.
+- A file copied or ported from another project gets an annotation in [`REUSE.toml`](REUSE.toml) with its copyright and license, and a row in [THIRD_PARTY.md](THIRD_PARTY.md). `reuse lint` cannot notice a missing annotation, because the `**` annotation already gives every file KuickShare's license. A new license's text goes in `LICENSES/` with `build/build-env.sh reuse download --all`.
 
 cppcheck runs with `--enable=style`, which also covers the warning, performance and portability findings. A false positive gets an inline `// cppcheck-suppress <id> ; <reason>` on the line before it. Only these ids are switched off, for the whole tree or for `tests/`; a new one goes in this table and in `build/check.sh`, and [`test_cppcheck_gate.py`](tests/ci/test_cppcheck_gate.py) checks that the two match:
 

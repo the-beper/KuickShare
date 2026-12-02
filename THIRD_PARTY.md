@@ -1,6 +1,6 @@
 # Third-party software
 
-KuickShare is GPL-3.0-or-later (see [LICENSE](LICENSE)). It builds on the projects below.
+KuickShare is GPL-3.0-or-later (see [LICENSE](LICENSE)). It builds on the projects below. [`REUSE.toml`](REUSE.toml) lists the `src/` files of the crQuickShare rows below.
 
 ## Origin
 

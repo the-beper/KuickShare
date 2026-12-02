@@ -154,7 +154,7 @@ jobs:
       - name: Build and tests
         run: build/check.sh build
 
-  # What needs no build and no Rust (C++ format, cppcheck, metainfo, desktop files, catalogs, Flatpak pins) runs beside
+  # What needs no build and no Rust (C++ format, cppcheck, REUSE, metainfo, desktop files, catalogs, Flatpak pins) runs beside
   # `check`, so a mistake there fails within a minute instead of after the build.
   gates:
     needs: changes

@@ -1,0 +1,78 @@
+version = 1
+
+# Copyright and licenses of the tracked files, for `reuse lint` (build/check.sh gates). When several annotations match a file, the last one wins. THIRD_PARTY.md tells where the third-party parts come from.
+
+# KuickShare's own files, which derive from Packet. A notice already in a file is kept beside this one.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 KuickShare contributors", "Packet contributors"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# reuse reads a sed line in po/extract.sh and the (c) label in AboutDialog.qml as copyright notices; this override replaces them.
+[[annotations]]
+path = ["po/extract.sh", "src/shell/qml/AboutDialog.qml"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 KuickShare contributors", "Packet contributors"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The AppStream metadata is CC0, as its metadata_license says.
+[[annotations]]
+path = "data/io.github.the_beper.KuickShare.metainfo.xml"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 KuickShare contributors"
+SPDX-License-Identifier = "CC0-1.0"
+
+# rquickshare's core_lib, modified (THIRD_PARTY.md, Changes to rqs_lib).
+[[annotations]]
+path = "third_party/rqs_lib/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["rquickshare contributors", "2026 KuickShare contributors"]
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# The src/ files of the crQuickShare rows of THIRD_PARTY.md, which hold code ported from crQuickShare (its notice: third_party/rqs_lib/LICENSE-crQuickShare). offline_wire_formats.proto, also in those rows, has its own annotation below. tests/ci/test_reuse.py keeps this list and those rows in step.
+[[annotations]]
+path = [
+    "third_party/rqs_lib/src/hdl/ble_receiver/service_data.rs",
+    "third_party/rqs_lib/src/hdl/ble_scan.rs",
+    "third_party/rqs_lib/src/hdl/inbound.rs",
+    "third_party/rqs_lib/src/hdl/info.rs",
+    "third_party/rqs_lib/src/hdl/mdns_discovery.rs",
+    "third_party/rqs_lib/src/hdl/mod.rs",
+    "third_party/rqs_lib/src/hdl/outbound.rs",
+    "third_party/rqs_lib/src/lib.rs",
+    "third_party/rqs_lib/src/manager.rs",
+    "third_party/rqs_lib/src/net.rs",
+    "third_party/rqs_lib/src/safety.rs",
+    "third_party/rqs_lib/src/upgrade.rs",
+    "third_party/rqs_lib/src/utils.rs",
+]
+precedence = "override"
+SPDX-FileCopyrightText = ["rquickshare contributors", "2026 KuickShare contributors", "2015 The Chromium Authors"]
+SPDX-License-Identifier = "GPL-3.0-only AND BSD-3-Clause"
+
+# The Nearby Sharing proto from Chromium.
+[[annotations]]
+path = "third_party/rqs_lib/src/proto_src/wire_format.proto"
+precedence = "override"
+SPDX-FileCopyrightText = "2020 The Chromium Authors"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+# Google's Nearby Connections and UKEY2 protos.
+[[annotations]]
+path = [
+    "third_party/rqs_lib/src/proto_src/device_to_device_messages.proto",
+    "third_party/rqs_lib/src/proto_src/securegcm.proto",
+    "third_party/rqs_lib/src/proto_src/securemessage.proto",
+    "third_party/rqs_lib/src/proto_src/ukey.proto",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2020 Google LLC"
+SPDX-License-Identifier = "Apache-2.0"
+
+# One of Google's protos, with two fields taken from crQuickShare (PAYLOAD_ACK and the chunk index).
+[[annotations]]
+path = "third_party/rqs_lib/src/proto_src/offline_wire_formats.proto"
+precedence = "override"
+SPDX-FileCopyrightText = ["2020 Google LLC", "2015 The Chromium Authors"]
+SPDX-License-Identifier = "Apache-2.0 AND BSD-3-Clause"
