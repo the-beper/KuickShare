@@ -401,6 +401,9 @@ async fn introduce(
     if stream.set_nodelay(true).is_err() {
         return Introduction::Dropped;
     }
+    if let Err(e) = crate::net::watch_peer(&stream) {
+        warn!("upgrade: the stream from {peer} cannot watch for a vanished peer: {e}");
+    }
     info!("upgrade: peer {peer} introduced itself");
     Introduction::Peer(stream)
 }
@@ -472,6 +475,9 @@ pub async fn connect_introduced(
         .context("connect timed out")?
         .with_context(|| format!("connect to {addr}"))?;
     stream.set_nodelay(true)?;
+    if let Err(e) = crate::net::watch_peer(&stream) {
+        warn!("upgrade: the stream to {addr} cannot watch for a vanished peer: {e}");
+    }
     write_plain_frame(
         &mut stream,
         &client_introduction_frame(endpoint_id, disable_encryption),

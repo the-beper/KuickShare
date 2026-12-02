@@ -28,6 +28,7 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd};
 use std::path::Path;
+use std::time::Duration;
 
 use if_addrs::{IfAddr, IfOperStatus, Ifv4Addr, Interface};
 use tokio::net::{TcpSocket, TcpStream};
@@ -158,6 +159,68 @@ fn device_name(name: &str) -> &str {
     name.split_once(':').map_or(name, |(device, _)| device)
 }
 
+/// Idle time before the first keep-alive probe on an upgraded stream.
+const KEEPALIVE_IDLE: Duration = Duration::from_secs(5);
+/// Time between keep-alive probes.
+const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(2);
+/// How long sent data or a probe may stay unacknowledged, or data refused by a zero
+/// window, before the kernel drops the connection. Shorter than the send's 30 s write
+/// stall (`SEND_STALL_TIMEOUT` in `hdl/outbound.rs`) and the receive's 60 s idle limit,
+/// the only other ways a vanished peer is noticed.
+pub(crate) const PEER_USER_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Makes an upgraded Wi-Fi stream notice a peer that vanished without a FIN or RST (a
+/// phone that tears its Wi-Fi Direct group down): keep-alive probes after
+/// `KEEPALIVE_IDLE`, and `TCP_USER_TIMEOUT`, which with `SO_KEEPALIVE` on also decides
+/// when unanswered probes close the connection (tcp(7)), so no probe count is set. The
+/// next read or write then fails with an I/O error.
+pub(crate) fn watch_peer(stream: &TcpStream) -> io::Result<()> {
+    let fd = stream.as_fd();
+    set_int_option(fd, libc::SOL_SOCKET, libc::SO_KEEPALIVE, 1)?;
+    set_int_option(
+        fd,
+        libc::IPPROTO_TCP,
+        libc::TCP_KEEPIDLE,
+        KEEPALIVE_IDLE.as_secs() as libc::c_int,
+    )?;
+    set_int_option(
+        fd,
+        libc::IPPROTO_TCP,
+        libc::TCP_KEEPINTVL,
+        KEEPALIVE_INTERVAL.as_secs() as libc::c_int,
+    )?;
+    set_int_option(
+        fd,
+        libc::IPPROTO_TCP,
+        libc::TCP_USER_TIMEOUT,
+        PEER_USER_TIMEOUT.as_millis() as libc::c_int,
+    )
+}
+
+fn set_int_option(
+    fd: BorrowedFd<'_>,
+    level: libc::c_int,
+    name: libc::c_int,
+    value: libc::c_int,
+) -> io::Result<()> {
+    // SAFETY: `fd` is a socket borrowed for the duration of the call, and the option
+    // value points to a local `c_int` with its size passed; the kernel only reads it.
+    let outcome = unsafe {
+        libc::setsockopt(
+            fd.as_raw_fd(),
+            level,
+            name,
+            (&raw const value).cast::<libc::c_void>(),
+            size_of::<libc::c_int>() as libc::socklen_t,
+        )
+    };
+    if outcome == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
 fn bind_to_device(fd: BorrowedFd<'_>, name: &str) -> io::Result<()> {
     // SAFETY: `fd` is a socket borrowed for the duration of the call, and the option
     // value points to `name`'s bytes, which outlive the call, with their length
@@ -179,7 +242,7 @@ fn bind_to_device(fd: BorrowedFd<'_>, name: &str) -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn iface(name: &str, index: u32, ip: Ipv4Addr, netmask: Ipv4Addr) -> Interface {
@@ -321,6 +384,46 @@ mod tests {
     fn an_alias_label_is_not_a_device() {
         assert_eq!(device_name("eth0:1"), "eth0");
         assert_eq!(device_name("wlp4s0"), "wlp4s0");
+    }
+
+    /// An integer socket option read back from the socket.
+    pub(crate) fn int_option(
+        fd: BorrowedFd<'_>,
+        level: libc::c_int,
+        name: libc::c_int,
+    ) -> libc::c_int {
+        let mut value: libc::c_int = 0;
+        let mut len = size_of::<libc::c_int>() as libc::socklen_t;
+        // SAFETY: `fd` is a live socket; `value` and `len` are locals and the kernel writes
+        // at most `len` bytes into `value`.
+        let outcome = unsafe {
+            libc::getsockopt(
+                fd.as_raw_fd(),
+                level,
+                name,
+                (&raw mut value).cast::<libc::c_void>(),
+                &mut len,
+            )
+        };
+        assert_eq!(outcome, 0, "{}", io::Error::last_os_error());
+        value
+    }
+
+    #[tokio::test]
+    async fn a_watched_stream_has_keepalive_and_a_user_timeout() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let stream = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        watch_peer(&stream).unwrap();
+        let fd = stream.as_fd();
+        assert_eq!(int_option(fd, libc::SOL_SOCKET, libc::SO_KEEPALIVE), 1);
+        assert_eq!(int_option(fd, libc::IPPROTO_TCP, libc::TCP_KEEPIDLE), 5);
+        assert_eq!(int_option(fd, libc::IPPROTO_TCP, libc::TCP_KEEPINTVL), 2);
+        assert_eq!(
+            int_option(fd, libc::IPPROTO_TCP, libc::TCP_USER_TIMEOUT),
+            10_000
+        );
     }
 
     fn bound_device(fd: BorrowedFd<'_>) -> String {
