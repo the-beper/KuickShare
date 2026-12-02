@@ -107,8 +107,8 @@ public:
     bool insecureHotspotAllowed() const { return m_insecureHotspotAllowed; }
     bool dolphinIntegration() const { return m_dolphinIntegration; }
     int historyKeepDays() const { return m_historyKeepDays; }
-    bool appImage() const;
-    bool menuEntry() const;
+    static bool appImage();
+    static bool menuEntry();
     QVariantList trustedDevices() const { return m_trustedDevices; }
     QVariantList allowedDevices() const { return m_allowedDevices; }
     QVariantMap wifiRequirements() const { return m_wifiRequirements; }

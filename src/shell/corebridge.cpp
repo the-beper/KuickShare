@@ -1166,6 +1166,7 @@ void CoreBridge::onWifiRequirementsSignal(const QString &json)
         markRequirementsStale(QStringLiteral("schema"));
         return;
     }
+    // cppcheck-suppress knownConditionTrueFalse ; acceptSignal() always returns true today; the call site does not depend on that
     if (m_requirementsTracker.acceptSignal()) {
         adoptRequirements(report);
     }
@@ -1372,12 +1373,12 @@ void CoreBridge::setDolphinIntegration(bool enabled)
     setRemoteProperty(QStringLiteral("DolphinIntegration"), enabled);
 }
 
-bool CoreBridge::appImage() const
+bool CoreBridge::appImage()
 {
     return Launcher::inAppImage();
 }
 
-bool CoreBridge::menuEntry() const
+bool CoreBridge::menuEntry()
 {
     return Integration::menuEntryExists();
 }

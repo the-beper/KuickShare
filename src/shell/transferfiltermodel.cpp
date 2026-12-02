@@ -45,6 +45,7 @@ void TransferFilterModel::change(QString &field, const QString &value, void (Tra
     field = value;
     endFilterChange();
     emit(this->*changed)();
+    // cppcheck-suppress knownConditionTrueFalse ; field is one of the members filtered() reads, so the assignment above can change the result
     if (filtered() != wasFiltered) {
         emit filteredChanged();
     }
