@@ -81,7 +81,7 @@ Icons are referenced by theme name and resolved from the system Breeze theme at 
 
 ## Rust crates
 
-The tarball (the host-library package) contains only the two binaries `kuickshare` and `kuickshared` (see [`build/build-host-payload.sh`](build/build-host-payload.sh)). All crates below are statically linked into `kuickshared`.
+The tarball (the host-library package) contains only the two binaries `kuickshare` and `kuickshared` (see [`build/build-host-payload.sh`](build/build-host-payload.sh)). All crates below are statically linked into `kuickshared`. The notices they ask to go with the binary are in [`third_party/LICENSE-crates.txt`](third_party/LICENSE-crates.txt), which every package carries. It lists the license taken for each crate, the cheapest to ship where a crate offers a choice, and [`build/crate_licenses.py`](build/crate_licenses.py) generates it from `Cargo.lock`. On aarch64 `libdbus-sys` compiles libdbus (AFL-2.1 OR GPL-2.0-or-later) into `kuickshared`, which takes it under GPL-2.0-or-later as part of its GPL-3.0 work; its COPYING is in that file.
 
 The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal (non-dev, non-build-only) dependencies reachable from `kuickshare-core`, and covers all target platforms, so a few entries may not be compiled on Linux. Licenses are the SPDX expressions declared by each crate.
 

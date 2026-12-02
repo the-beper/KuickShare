@@ -112,6 +112,11 @@ if [ "$phase" != gates ]; then
     # The vendored library is not a workspace member; its Cargo.lock is tracked.
     limited "The tests of third_party/rqs_lib" cargo test -p rqs_lib
 
+    step "Crate licenses"
+    # The notices of the linked crates follow Cargo.lock; the script reads the crate sources, which the fetch provides.
+    cargo fetch --locked
+    python3 build/crate_licenses.py --check
+
     step "Shell build and tests"
     cmake -S src/shell -B dist/tmp/cmake-dev -G Ninja -DBUILD_TESTING=ON
     cmake --build dist/tmp/cmake-dev

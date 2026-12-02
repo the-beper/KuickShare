@@ -85,7 +85,8 @@ class Reuse(unittest.TestCase):
         tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True).stdout.decode().split("\0")
         tagged = []
         for name in tracked:
-            if not name or name == "REUSE.toml" or name.startswith("LICENSES/"):
+            # reuse does not read a LICENSE* file, and this one holds the crates' license texts copied verbatim, so a tag in one of them must not fail the test.
+            if not name or name in ("REUSE.toml", "third_party/LICENSE-crates.txt") or name.startswith("LICENSES/"):
                 continue
             try:
                 text = (ROOT / name).read_text(encoding="utf-8")
