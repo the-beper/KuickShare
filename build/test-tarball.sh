@@ -25,6 +25,9 @@ installer=$(ls -d "$work"/src/*/install.sh)
 "$installer" --no-launch >/dev/null
 app=$XDG_DATA_HOME/kuickshare
 [ -x "$app/bin/kuickshare" ] && [ -x "$app/bin/kuickshared" ] || fail "binaries not installed"
+for f in $(grep -v '^#' "$root/build/license-files.txt"); do
+    [ -s "$app/licenses/${f##*/}" ] || fail "license file ${f##*/} not installed"
+done
 [ -f "$XDG_DATA_HOME/kio/servicemenus/kuickshare-send.desktop" ] || fail "service menu missing"
 # In an Exec line the dollar sign is escaped.
 want=$(printf '%s' "$app/bin/kuickshare" | sed 's/[$]/\\&/g')

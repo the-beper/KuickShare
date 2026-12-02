@@ -3,7 +3,7 @@
 # started automatically), with the installer and the data files. It is what the tarball installs into ~/.local
 # and its base (build/build-tarball.sh).
 #   dist/tmp/host/usr/share/kuickshare/host/bin/{kuickshare,kuickshared}
-#   dist/tmp/host/usr/share/kuickshare/{install.sh,VERSION,*.desktop,*.metainfo.xml,kuickshare.notifyrc,icons/,locale/}
+#   dist/tmp/host/usr/share/kuickshare/{install.sh,VERSION,*.desktop,*.metainfo.xml,kuickshare.notifyrc,icons/,locale/,licenses/}
 # The installed files all come from one `cmake --install` (src/shell/CMakeLists.txt), so a file added to its
 # install rules has to be mapped here too: the `stage` helper fails when the mapping misses one.
 set -eu
@@ -47,6 +47,11 @@ stage usr/share/metainfo/io.github.the_beper.KuickShare.metainfo.xml "$share/io.
 stage usr/share/kio/servicemenus/kuickshare-send.desktop "$share/kuickshare-send.desktop" 644
 stage usr/share/icons/hicolor/scalable/apps/io.github.the_beper.KuickShare.svg "$share/icons/io.github.the_beper.KuickShare.svg" 644
 stage usr/share/icons/hicolor/symbolic/apps/io.github.the_beper.KuickShare-symbolic.svg "$share/icons/io.github.the_beper.KuickShare-symbolic.svg" 644
+
+mkdir -p "$share/licenses"
+for f in $(grep -v '^#' build/license-files.txt); do
+    stage "usr/share/licenses/io.github.the_beper.KuickShare/${f##*/}" "$share/licenses/${f##*/}" 644
+done
 
 install -m755 build/appimage/install.sh "$share/install.sh"
 echo "$version" > "$share/VERSION"

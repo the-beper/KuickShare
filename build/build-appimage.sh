@@ -9,8 +9,8 @@
 #      other helpers it downloads) bundles both binaries with their libraries, the Qt and KF6 plugins (the
 #      platform theme plasma-integration, so the app follows the host's Breeze theme) and the few QML modules
 #      the UI imports. strace mode finds what is dlopened.
-#   3. Our .mo catalogs, icons, notifyrc, metainfo and the AppRun hook (build/appimage/anylinux.hook: Breeze
-#      theming) are added.
+#   3. Our .mo catalogs, icons, notifyrc, metainfo, the license files (build/license-files.txt) and the AppRun hook
+#      (build/appimage/anylinux.hook: Breeze theming) are added.
 #   4. appimagetool writes the AppImage with update information and the .zsync file.
 # The Podman volume "kuickshare-appimage" caches the cargo registry; "podman volume rm kuickshare-appimage" clears it.
 # Nothing is installed on the host.
@@ -104,6 +104,8 @@ cp data/kuickshare.notifyrc "$share/knotifications6/"
 cp "data/$app.metainfo.xml" "$share/metainfo/"
 cp "data/icons/hicolor/scalable/apps/$app.svg" "$share/icons/hicolor/scalable/apps/"
 cp "data/icons/hicolor/symbolic/apps/$app-symbolic.svg" "$share/icons/hicolor/symbolic/apps/"
+mkdir -p "$share/licenses/$app"
+for f in $(grep -v '^#' build/license-files.txt); do cp "$f" "$share/licenses/$app/"; done
 # Breeze icons (compiled resource) and colour schemes, for hosts without KDE; a host's own Breeze is found as well.
 mkdir -p "$share/icons/breeze" "$share/icons/breeze-dark"
 cp /usr/share/icons/breeze/breeze-icons.rcc /usr/share/icons/breeze/index.theme "$share/icons/breeze/"

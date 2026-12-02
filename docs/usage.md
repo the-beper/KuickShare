@@ -118,6 +118,7 @@ What the tarball installer writes, under `XDG_DATA_HOME` and `XDG_CONFIG_HOME` w
 | Programs `kuickshare`, `kuickshared` | `~/.local/share/kuickshare/bin/` |
 | Command in the shell path | `~/.local/bin/kuickshare` (a link; an existing file or link of yours is left alone) |
 | Installer, uninstaller, version | `~/.local/share/kuickshare/` |
+| License texts and the third-party list | `~/.local/share/kuickshare/licenses/` |
 | Menu entry, app metadata | `~/.local/share/applications/`, `~/.local/share/metainfo/` |
 | Dolphin "Send With KuickShare" | `~/.local/share/kio/servicemenus/kuickshare-send.desktop` |
 | Notification definitions | `~/.local/share/knotifications6/kuickshare.notifyrc` |

@@ -1,0 +1,6 @@
+# The notices every package carries with the binaries. One path per line, from the repository root; # lines are skipped and paths must not contain spaces (the shell readers split on white space). Each file is installed under share/licenses/io.github.the_beper.KuickShare/ by its file name, so two entries must not share a name. LICENSE is also rqs_lib's license; LICENSE-crQuickShare is the BSD-3-Clause notice for code ported into rqs_lib; Apache-2.0.txt is the license of Google's protocol definitions compiled into kuickshared.
+# Read by src/shell/CMakeLists.txt, build/build-host-payload.sh, build/build-appimage.sh, the package tests and tests/ci/test_license_files.py.
+LICENSE
+THIRD_PARTY.md
+third_party/rqs_lib/LICENSE-crQuickShare
+LICENSES/Apache-2.0.txt

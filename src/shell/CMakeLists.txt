@@ -100,6 +100,10 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../data/io.github.the_beper.KuickSh
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../data/kuickshare-send.desktop DESTINATION ${KDE_INSTALL_DATADIR}/kio/servicemenus)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../data/icons/hicolor/scalable/apps/io.github.the_beper.KuickShare.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../data/icons/hicolor/symbolic/apps/io.github.the_beper.KuickShare-symbolic.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/symbolic/apps)
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../../build/license-files.txt license_files REGEX "^[^#]")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../../build/license-files.txt)
+list(TRANSFORM license_files PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/../../)
+install(FILES ${license_files} DESTINATION ${KDE_INSTALL_DATAROOTDIR}/licenses/io.github.the_beper.KuickShare)
 
 # Translations: one catalog per language in po/LINGUAS, next to the KDE ones (/usr/share/locale).
 find_program(GETTEXT_MSGFMT_EXECUTABLE msgfmt)

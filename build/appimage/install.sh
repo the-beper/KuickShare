@@ -57,6 +57,7 @@ refresh_caches() {
 uninstall() {
     stop_running || true
     rm -f "$bin/kuickshare" "$bin/kuickshared" "$app/version" "$app/install.sh" "$app/uninstall.sh"
+    rm -rf "$app/licenses"
     rmdir "$bin" 2>/dev/null || true
     rm -f "$data/applications/$appid.desktop" \
         "$data/metainfo/$appid.metainfo.xml" \
@@ -129,6 +130,8 @@ cp "$src/install.sh" "$app/install.sh"
 printf '#!/bin/sh\nexec %s --uninstall "$@"\n' "$(sh_quote "$app/install.sh")" > "$app/uninstall.sh"
 chmod 755 "$app/install.sh" "$app/uninstall.sh"
 cp "$src/VERSION" "$app/version"
+rm -rf "$app/licenses"
+cp -r "$src/licenses" "$app/licenses"
 
 write_desktop "$src/$appid.desktop" "$data/applications/$appid.desktop" "$(exec_quote "$bin/kuickshare") %U"
 # Settings -> Integration -> Dolphin context menu: an update must not bring it back once it was turned off.
