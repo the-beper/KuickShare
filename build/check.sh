@@ -85,7 +85,10 @@ if [ "$phase" != build ]; then
     runtime=$(sed -n 's/^runtime-version: "\(.*\)"$/\1/p' "$manifest")
     grep -qx "sdk=org.kde.Sdk//$runtime" build/flatpak/build-flatpak.sh
     grep -qx "platform=org.kde.Platform//$runtime" build/flatpak/build-flatpak.sh
-    [ "$(grep -Ec '^(sdk|platform|rust)_commit=[0-9a-f]{64}$' build/flatpak/build-flatpak.sh)" = 3 ] || { echo "build-flatpak.sh pins do not match the manifest" >&2; exit 1; }
+    # One set of pins per arch (x86_64 and aarch64): each name twice.
+    for pin in sdk platform rust; do
+        [ "$(grep -Ec "^ *${pin}_commit=[0-9a-f]{64}\$" build/flatpak/build-flatpak.sh)" = 2 ] || { echo "build-flatpak.sh does not pin ${pin}_commit once per arch to a full commit id" >&2; exit 1; }
+    done
     # The tarball job of CI builds with the release's Rust.
     rust_version=$(sed -n 's/^  RUST_VERSION: "\(.*\)"$/\1/p' .github/workflows/release.yml)
     grep -q -- "--default-toolchain $rust_version\$" .github/workflows/ci.yml || { echo "ci.yml does not install the release's Rust $rust_version" >&2; exit 1; }

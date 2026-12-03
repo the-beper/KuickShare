@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds an OSTree repository (dist/flatpak-repo, or $KUICKSHARE_FLATPAK_REPO) and dist/KuickShare-x86_64.flatpak
-# inside a throw-away rootless podman container. Runtimes and the Flatpak build cache live in the podman volume "kuickshare-flatpak", not on the host.
+# Builds an OSTree repository (dist/flatpak-repo, or $KUICKSHARE_FLATPAK_REPO) and dist/KuickShare-<arch>.flatpak, for the host's
+# arch (x86_64 or aarch64), inside a throw-away rootless podman container. Runtimes and the Flatpak build cache live in the podman volume "kuickshare-flatpak", not on the host.
 # Usage: build/flatpak/build-flatpak.sh [flatpak-builder options...]
 # KUICKSHARE_FLATPAK_BRANCH (optional): stable (default) or beta, the Flatpak branch of the build (a release candidate is beta, see build/release/flatpak-lib.sh).
 # Without --gpg-sign the exported commits are unsigned. The release does that on purpose: this build job has no key, and
@@ -38,15 +38,27 @@ repo=$(readlink -m "${KUICKSHARE_FLATPAK_REPO:-dist/flatpak-repo}")
 if [ -d "$repo" ]; then mkdir -p "$repo/refs/heads" "$repo/refs/mirrors" "$repo/refs/remotes" "$repo/tmp"; fi
 
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-# The build tools at fixed Flathub commits (x86_64): this is what the release builds with, so a change is a reviewed one.
-# Re-check and bump: CONTRIBUTING.md, Pinned tools. The KDE runtime is the one the app runs on; the freedesktop runtime and
-# the other extensions it pulls in are not pinned.
+# The build tools at fixed Flathub commits, one set per arch (Flathub builds each arch on its own, so the commits differ; pin
+# the two exports of the same build): this is what the release builds with, so a change is a reviewed one. Re-check and bump:
+# CONTRIBUTING.md, Pinned tools. The KDE runtime is the one the app runs on; the freedesktop runtime and the other extensions
+# it pulls in are not pinned.
 sdk=org.kde.Sdk//6.11
 platform=org.kde.Platform//6.11
 rust=org.freedesktop.Sdk.Extension.rust-stable//25.08
-sdk_commit=adaeaaee6a28c26b393d6484e1a6331c85a3fb1869804e3d6eb2db5a42fb976f
-platform_commit=2c059c881e5059ea801dc963cc970b83d775de03b98e9f570b31790e1f92ab5d
-rust_commit=09784a9989ae5a7fda6a2280033ca9aa32aac6907961da8b18be4590dd261507
+arch=$(flatpak --default-arch)
+case $arch in
+x86_64)
+    sdk_commit=adaeaaee6a28c26b393d6484e1a6331c85a3fb1869804e3d6eb2db5a42fb976f
+    platform_commit=2c059c881e5059ea801dc963cc970b83d775de03b98e9f570b31790e1f92ab5d
+    rust_commit=09784a9989ae5a7fda6a2280033ca9aa32aac6907961da8b18be4590dd261507
+    ;;
+aarch64)
+    sdk_commit=ec435d8a9ef8e968b8267fb3baaaf99f1fbc7aa158aff0dd1fa959f6cd748a89
+    platform_commit=2466a2e0700664d03fbe6a105c7fc198bea32618787154f1f2262d23fa1c0284
+    rust_commit=ff31047b5582073ea1284807c0d654c787a731d5ffda7dfba0922635dfad8d7b
+    ;;
+*) echo "build-flatpak.sh builds for x86_64 and aarch64, not $arch" >&2; exit 1 ;;
+esac
 pin() { # pin REF COMMIT: installs nothing, moves the installed ref to the commit and checks it
     flatpak update -y --noninteractive --commit="$2" "$1"
     pinned "$1" "$2"
@@ -74,5 +86,5 @@ cd "$root"
 pinned "$sdk" "$sdk_commit"
 pinned "$platform" "$platform_commit"
 pinned "$rust" "$rust_commit"
-flatpak build-bundle "$repo" dist/KuickShare-x86_64.flatpak "$id" "$branch"
-echo "Built dist/KuickShare-x86_64.flatpak"
+flatpak build-bundle --arch="$arch" "$repo" "dist/KuickShare-$arch.flatpak" "$id" "$branch"
+echo "Built dist/KuickShare-$arch.flatpak"

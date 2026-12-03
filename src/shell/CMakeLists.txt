@@ -85,8 +85,10 @@ target_link_libraries(kuickshare PRIVATE
     KF6::Kirigami KF6::I18n KF6::I18nQml KF6::CoreAddons KF6::Crash KF6::DBusAddons
 )
 
-# Qt 6.12+ (Arch) refuses executables that copy-relocate its data symbols.
-target_compile_options(kuickshare PRIVATE -mno-direct-extern-access)
+# Qt 6.12+ (Arch) refuses executables that copy-relocate its data symbols. GCC accepts the option on x86 only.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+    target_compile_options(kuickshare PRIVATE -mno-direct-extern-access)
+endif()
 
 # The following install rules are what the tarball payload gets: build/build-host-payload.sh stages it from the same set with one `cmake --install` into a DESTDIR (every file the payload needs must be listed here), a relative KUICKSHARED_PATH is resolved against the source root.
 install(TARGETS kuickshare ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})

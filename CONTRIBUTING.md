@@ -69,7 +69,7 @@ build/build-env.sh build/check.sh [all|gates|build]
 | gates | REUSE | `reuse lint`: every tracked file has a copyright and a license through `REUSE.toml`, and each license used has its text in `LICENSES/`, with no unused text |
 | gates | Data | `xmllint` on the metainfo, `appstreamcli validate --pedantic --no-net` (a pedantic note fails the check, except the capital letters of the app id, which cannot change), `desktop-file-validate` on the app's `.desktop`, a structural check of the Dolphin service menu `kuickshare-send.desktop` (`desktop-file-validate` rejects its `Type=Service`) |
 | gates | Catalogs | template and catalogs in step, no pending or fuzzy entry, `msgfmt -c` on every catalog ([Translations](#translations)) |
-| gates | Flatpak pins | the SDK and runtime pinned in `build/flatpak/build-flatpak.sh` are the runtime version of the manifest, and every pinned commit is a full id; CI's tarball job uses the Rust of `release.yml`; `release.yml` names each of the three build images by `@sha256:` digest, never by tag alone |
+| gates | Flatpak pins | the SDK and runtime pinned in `build/flatpak/build-flatpak.sh` are the runtime version of the manifest, and every pinned commit, three per arch, is a full id; CI's tarball job uses the Rust of `release.yml`; `release.yml` names each of the three build images by `@sha256:` digest, never by tag alone |
 | build | Format | `cargo fmt --check`, also in `third_party/rqs_lib` |
 | build | Lint | `cargo clippy --locked --all-targets --all-features -- -D warnings` |
 | build | Rust tests | `cargo test --locked --all-features` (needs `dbus-daemon`), and `cargo test -p rqs_lib` for the vendored library, which is not a workspace member. Both are compiled first, then run under `timeout` (300 s each; a run that overruns is named in the output) |
@@ -237,7 +237,7 @@ The release builds and exports only the app ref (`app/io.github.the_beper.KuickS
 
 After the approval `finish-flatpak`, `check-bundle`, `verify`, `attest`, `publish` and `post-publish` run, so the approval comes before the final cross-checks. The release and the Flatpak repository are not one transaction: Flatpak users get the new version some minutes before the release is public, while `publish` waits for Pages.
 
-The jobs that prepare, check, sign and finish the repository run on `ubuntu-24.04` and use its flatpak and ostree. `build-flatpak` and CI's `flatpak` job run on the same image, and `build-flatpak` also installs Ubuntu's ostree for the commit export, so podman, flatpak and ostree do not change between build, signing and the update test.
+The jobs that prepare, check, sign and finish the repository run on `ubuntu-24.04` and use its flatpak and ostree. `build-flatpak` and the x86_64 leg of CI's `flatpak` job run on the same image, and `build-flatpak` also installs Ubuntu's ostree for the commit export, so podman, flatpak and ostree do not change between build, signing and the update test.
 
 There are no static deltas, because the signed summary would have to list them (see the header of `publish-repo.sh`, which also deletes those of earlier releases). Bringing them back means a keyless job that makes them from the signed repository and a second signing step for the summary only.
 
@@ -322,8 +322,8 @@ The release builds with fixed tool versions, bumped by hand in a pull request. D
 |---|---|---|---|
 | Rust of the tarball | `1.99.1` | `RUST_VERSION` in `release.yml`, and CI's tarball job (`check.sh` keeps them equal) | run `build/build-env.sh build/check.sh` with that toolchain |
 | `rustup-init` | `1.29.3`, checked by sha256 | `RUSTUP_VERSION` and `RUSTUP_SHA256` in `ci.yml` and in `release.yml` (the same values in both) | the version is `version` in `https://static.rust-lang.org/rustup/release-stable.toml`, the hash is the file `https://static.rust-lang.org/rustup/archive/<version>/x86_64-unknown-linux-gnu/rustup-init.sha256` |
-| Rust of the Flatpak | `org.freedesktop.Sdk.Extension.rust-stable//25.08` at `09784a99…1507` (rustc 1.98.1) | `rust_commit` in `build/flatpak/build-flatpak.sh` | below |
-| KDE SDK and runtime | `org.kde.Sdk//6.11` at `adaeaaee…976f`, `org.kde.Platform//6.11` at `2c059c88…ab5d` | `sdk_commit`, `platform_commit` in the same file | below |
+| Rust of the Flatpak | `org.freedesktop.Sdk.Extension.rust-stable//25.08` at `09784a99…1507` on x86_64 (rustc 1.98.1) and `ff31047b…8d7b` on aarch64, the same Flathub build | `rust_commit` in `build/flatpak/build-flatpak.sh`, one per arch | below |
+| KDE SDK and runtime | `org.kde.Sdk//6.11` at `adaeaaee…976f` (x86_64) and `ec435d8a…8a89` (aarch64), `org.kde.Platform//6.11` at `2c059c88…ab5d` (x86_64) and `2466a2e0…0284` (aarch64) | `sdk_commit`, `platform_commit` in the same file, one per arch | below |
 | Build images | `ghcr.io/the-beper/kuickshare-build:fedora45`, `…-flatpak:fedora45`, `…-appimage:arch`, each `@sha256:…` | the image references of the build jobs in `release.yml` (`check.sh` fails on one without a digest; the `podman pull` and `podman tag` lines of a job move in the same bump) | [Bump the images](#bump-the-build-images) |
 | `tomlkit` of the Flatpak image | exact version and wheel hash (`--require-hashes`) | `build/flatpak/Containerfile` | the hash is `urls[].digests.sha256` of the wheel in `https://pypi.org/pypi/tomlkit/<version>/json`; after a change of the pin, the release uses it only once `images.yml` has rebuilt `kuickshare-flatpak` on `main` and its digest in `release.yml` is bumped |
 
@@ -334,10 +334,11 @@ Re-check or bump a commit with a throwaway Flatpak directory, so nothing touches
 ```sh
 export FLATPAK_USER_DIR=$(mktemp -d)
 flatpak --user remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak --user remote-info --arch=x86_64 --show-commit flathub org.kde.Sdk//6.11
+flatpak --user remote-info --arch=x86_64 --log flathub org.kde.Sdk//6.11
+flatpak --user remote-info --arch=aarch64 --log flathub org.kde.Sdk//6.11
 ```
 
-After a bump run `build/flatpak/build-flatpak.sh` and `build/flatpak/test-flatpak.sh dist/KuickShare-x86_64.flatpak`.
+Repeat for `org.kde.Platform//6.11` and `org.freedesktop.Sdk.Extension.rust-stable//25.08`. Flathub builds each arch on its own: pin the two commits of the same build, whose dates in the two logs are a few minutes apart. After a bump run `build/flatpak/build-flatpak.sh` and `build/flatpak/test-flatpak.sh dist/KuickShare-x86_64.flatpak` (CI's `flatpak` job builds and tests both arches).
 
 #### Bump the build images
 
