@@ -46,7 +46,10 @@ mkdir -m 700 "$GNUPGHOME"
 
 rel=$repo_root/build/release
 app_id=io.github.the_beper.KuickShare
-total=72
+# The arches of release_arches in flatpak-lib.sh (test_release_workflow.py checks that the workflow lists the same): every release of the
+# simulation has a leg of each. gh-pages is x86_64 only, as the real one, so the aarch64 ref is new in the first release.
+arches="x86_64 aarch64"
+total=81
 n=0
 passed=0
 failed=0
@@ -85,6 +88,8 @@ end_case() {
     case_failed=0
     diag=
 }
+up() { printf '%s' "$1" | tr 'a-z' 'A-Z'; }
+set_var() { eval "$1=\$2; export $1"; } # set_var NAME VALUE: a variable of the environment of the jobs, named by a variable
 not() { ! "$@"; }
 rc_is() { [ "$rc" -eq "$1" ]; }
 rc_fails() { [ "$rc" -ne 0 ]; }
@@ -135,7 +140,7 @@ make_assets() { # <dir> <version> [<tarball inner version>]
     echo "${3:-$v}" > "$d.tarstage/KuickShare-$v-x86_64/usr/share/kuickshare/VERSION"
     echo '#!/bin/sh' > "$d.tarstage/KuickShare-$v-x86_64/install.sh"
     tar -C "$d.tarstage" -czf "$d/KuickShare-x86_64.tar.gz" "KuickShare-$v-x86_64"
-    echo "fake flatpak bundle $v" > "$d/KuickShare-x86_64.flatpak"
+    for a in $arches; do echo "fake flatpak bundle $v $a" > "$d/KuickShare-$a.flatpak"; done
     python3 -I - "$d" <<'PY'
 import hashlib
 import sys
@@ -220,6 +225,7 @@ XML
     FAKE_FLATPAK_TAMPER=
     FAKE_FLATPAK_VERSION=
     FAKE_FLATPAK_DEFAULT_ARCH=
+    FAKE_FLATPAK_SUPPORTED_ARCHES=
     KUICKSHARE_FLATPAK_ARCH=x86_64
     FAKE_OSTREE_LOG=$w/ostree.log
     FAKE_OSTREE_ORPHAN=
@@ -228,11 +234,12 @@ XML
     export PAGES_WAIT_SECS PAGES_POLL_INTERVAL LIST_WAIT_SECS LIST_POLL_INTERVAL FAKE_GH_LIST_LAG FAKE_GH_STATE FAKE_GH_LOG FAKE_GH_ORIGIN FAKE_GH_FAIL FAKE_GH_PARTIAL FAKE_GH_NO_DIGEST
     export FAKE_PAGES_ORIGIN FAKE_PAGES_URL FAKE_PAGES_STALE FAKE_OSTREE_LOG FAKE_OSTREE_ORPHAN FAKE_FLATPAK_LOG
     export FAKE_GH_ON_UPLOAD DOWNLOAD_BASE_URL FAKE_DOWNLOAD_URL FAKE_DOWNLOAD_TAG FAKE_PAGES_ON_POLL FAKE_FLATPAK_FAIL FAKE_FLATPAK_TAMPER FAKE_FLATPAK_VERSION
-    export FAKE_FLATPAK_DEFAULT_ARCH KUICKSHARE_FLATPAK_ARCH
+    export FAKE_FLATPAK_DEFAULT_ARCH FAKE_FLATPAK_SUPPORTED_ARCHES KUICKSHARE_FLATPAK_ARCH
     unset FAKE_GH_ATTESTED FAKE_GH_ATTEST_COMMIT FAKE_GH_ATTEST_REF KUICKSHARE_FLATPAK_BRANCH
     : > "$FAKE_GH_LOG"
     echo '{"next_id": 1, "releases": [], "latest": null}' > "$FAKE_GH_STATE"
-    unset EXPECT_SHA256_APPIMAGE EXPECT_SHA256_ZSYNC EXPECT_SHA256_TARBALL EXPECT_SHA256_FLATPAK_X86_64
+    unset EXPECT_SHA256_APPIMAGE EXPECT_SHA256_ZSYNC EXPECT_SHA256_TARBALL
+    for a in $arches; do unset "EXPECT_SHA256_FLATPAK_$(up "$a")"; done
     drop_secret
 
     # The published repository (gh-pages): version 1.2.2, signed with key A, as the live one is.
@@ -252,11 +259,21 @@ XML
 }
 
 # What the build jobs do: export a build onto a clone of gh-pages, take the commits out, build the files.
+build_leg() { # <arch> [<commit text>, default "built 1.2.3"]: a build-flatpak leg: a clone of gh-pages in $w/pages-<arch>, the build's app commit, the export to $w/commits/<arch>
+    rm -rf "$w/pages-$1"
+    git clone -q --depth 1 --branch gh-pages "file://$origin" "$w/pages-$1"
+    ostree --repo="$w/pages-$1/repo" fake-commit "app/$app_id/$1/stable" "${2-built 1.2.3}" > /dev/null
+    run env KUICKSHARE_FLATPAK_ARCH="$1" "$rel/export-flatpak-commits.sh" "$w/pages-$1" "$w/commits/$1"
+}
+build_leg_empty() { # <arch> <branch> <commit text>: a leg built on an empty folder (the first release, which has no gh-pages, or a candidate)
+    rm -rf "$w/pages-$1"
+    mkdir "$w/pages-$1"
+    ostree --repo="$w/pages-$1/repo" fake-commit "app/$app_id/$1/$2" "$3" > /dev/null
+    run env KUICKSHARE_FLATPAK_ARCH="$1" "$rel/export-flatpak-commits.sh" "$w/pages-$1" "$w/commits/$1"
+}
 build_jobs() {
-    rm -rf "$w/pages" "$w/commits" "$w/dist"
-    git clone -q --depth 1 --branch gh-pages "file://$origin" "$w/pages"
-    ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "built 1.2.3" > /dev/null
-    run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits/x86_64"
+    rm -rf "$w/commits" "$w/dist"
+    for a in $arches; do build_leg "$a"; done
     make_assets "$w/dist" 1.2.3
     job_prepare
 }
@@ -264,9 +281,12 @@ hashes_of_dist() {
     EXPECT_SHA256_APPIMAGE=$(sha256_of "$w/dist/KuickShare-x86_64.AppImage")
     EXPECT_SHA256_ZSYNC=$(sha256_of "$w/dist/KuickShare-x86_64.AppImage.zsync")
     EXPECT_SHA256_TARBALL=$(sha256_of "$w/dist/KuickShare-x86_64.tar.gz")
-    EXPECT_SHA256_FLATPAK_X86_64=$(sha256_of "$w/dist/KuickShare-x86_64.flatpak")
-    export EXPECT_SHA256_APPIMAGE EXPECT_SHA256_ZSYNC EXPECT_SHA256_TARBALL EXPECT_SHA256_FLATPAK_X86_64
+    export EXPECT_SHA256_APPIMAGE EXPECT_SHA256_ZSYNC EXPECT_SHA256_TARBALL
+    for a in $arches; do set_var "EXPECT_SHA256_FLATPAK_$(up "$a")" "$(sha256_of "$w/dist/KuickShare-$a.flatpak")"; done
 }
+# The pins the build legs report: the hash of the refs.txt (and of the commits archive) of every arch.
+refs_pins() { for a in $arches; do set_var "EXPECT_REFS_SHA256_$(up "$a")" "$(sha256_of "$w/commits/$a/refs.txt")"; done; }
+commits_pins() { for a in $arches; do set_var "EXPECT_COMMITS_SHA256_$(up "$a")" "$(sha256_of "$w/commits/$a/flatpak-commits.tar")"; done; }
 
 # The jobs after the build, each leaves its status in $rc.
 job_validate() { run "$rel/check-version.sh"; }
@@ -279,9 +299,8 @@ job_verify() {
 }
 job_prepare() { # the keyless job that finishes the repository unsigned
     rm -rf "$w/prepared" "$w/prepare.gho"
-    EXPECT_COMMITS_SHA256_X86_64=$(sha256_of "$w/commits/x86_64/flatpak-commits.tar")
-    EXPECT_REFS_SHA256_X86_64=$(sha256_of "$w/commits/x86_64/refs.txt")
-    export EXPECT_COMMITS_SHA256_X86_64 EXPECT_REFS_SHA256_X86_64
+    commits_pins
+    refs_pins
     run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits" "$w/prepared"
     cp "$work/last.out" "$w/prepare.out"
 }
@@ -293,10 +312,10 @@ job_check() {
     rm -rf "$w/checked" "$w/signwork" "$w/signed-repo" "$w/signed" "$w/check.gho" "$w/sign.gho"
     EXPECT_PREPARED_SHA256=$(out_of "$w/prepare.gho" prepared_sha256)
     EXPECT_SIGNLIST_SHA256=$(out_of "$w/prepare.gho" signlist_sha256)
-    EXPECT_REFS_SHA256_X86_64=$(sha256_of "$w/commits/x86_64/refs.txt")
+    refs_pins
     EXPECT_BASE_SHA=$(out_of "$w/prepare.gho" base_sha)
     EXPECT_HEADS_SHA256=$(out_of "$w/prepare.gho" heads_sha256)
-    export EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256 EXPECT_REFS_SHA256_X86_64 EXPECT_BASE_SHA EXPECT_HEADS_SHA256
+    export EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256 EXPECT_BASE_SHA EXPECT_HEADS_SHA256
     run env GITHUB_OUTPUT="$w/check.gho" "$rel/sign-flatpak-repo.sh" --check "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/commits" "$w/checked"
 }
 # What the sign job has: the artifact of the check job with the hash of its output, the build's refs.txt, and the hashes that
@@ -322,23 +341,31 @@ job_finish() {
     EXPECT_PREPARED_SHA256=$(out_of "$w/prepare.gho" prepared_sha256)
     EXPECT_SIGNLIST_SHA256=$(out_of "$w/prepare.gho" signlist_sha256)
     EXPECT_SIGNED_SHA256=$(out_of "$w/sign.gho" signed_sha256)
-    EXPECT_REFS_SHA256_X86_64=$(sha256_of "$w/commits/x86_64/refs.txt")
+    refs_pins
     EXPECT_BASE_SHA=$(out_of "$w/prepare.gho" base_sha)
-    export EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256 EXPECT_SIGNED_SHA256 EXPECT_REFS_SHA256_X86_64 EXPECT_BASE_SHA
+    export EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256 EXPECT_SIGNED_SHA256 EXPECT_BASE_SHA
     run env GITHUB_OUTPUT="$w/finish.gho" "$rel/finish-flatpak-repo.sh" "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/signed-repo/signed-repo.tar" "$w/commits" "$w/signed"
 }
-job_check_bundle() { # [<bundle> [<refs.txt>]]: the check-bundle job, with the hashes finish-flatpak and build-flatpak reported
-    cb_bundle=${1:-$w/signed/KuickShare-x86_64.flatpak}
-    cb_refs=${2:-$w/commits/x86_64/refs.txt}
+job_check_bundle() { # [<bundle> [<refs.txt>]] [with cb_arch, default x86_64, and cb_host, default that arch]: the check-bundle job of that arch (on a host of it), with the hashes finish-flatpak and build-flatpak reported
+    cb_a=${cb_arch-x86_64}
+    cb_bundle=${1:-$w/signed/KuickShare-$cb_a.flatpak}
+    cb_refs=${2:-$w/commits/$cb_a/refs.txt}
     cb_hash=$(sha256_of "$cb_bundle")
-    [ -n "${1-}" ] || cb_hash=$(out_of "$w/finish.gho" flatpak_sha256_x86_64 | tail -n 1)
-    run env EXPECT_SHA256_FLATPAK="$cb_hash" EXPECT_REFS_SHA256="$(sha256_of "$cb_refs")" "$rel/check-flatpak-bundle.sh" "$cb_bundle" "$cb_refs"
+    [ -n "${1-}" ] || cb_hash=$(out_of "$w/finish.gho" "flatpak_sha256_$cb_a" | tail -n 1)
+    run env KUICKSHARE_FLATPAK_ARCH="$cb_a" FAKE_FLATPAK_DEFAULT_ARCH="${cb_host:-$cb_a}" EXPECT_SHA256_FLATPAK="$cb_hash" EXPECT_REFS_SHA256="$(sha256_of "$cb_refs")" \
+        "$rel/check-flatpak-bundle.sh" "$cb_bundle" "$cb_refs"
 }
-job_after_finish() { # check-bundle, then verify, which runs last in the release: the bundle of the release is the one finish built
-    check "finish reported the hash of the bundle it built (flatpak_sha256)" same "$(out_of "$w/finish.gho" flatpak_sha256_x86_64 | tail -n 1)" "$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")"
-    job_check_bundle
-    if [ "$rc" -eq 0 ] && [ -d "$w/assets" ]; then
-        cp "$w/signed/KuickShare-x86_64.flatpak" "$w/dist/KuickShare-x86_64.flatpak"
+job_check_bundle_of() { cb_arch=$1; job_check_bundle; cb_arch=x86_64; } # <arch>: with the bundle finish built for it
+job_after_finish() { # check-bundle of every arch, then verify, which runs last in the release: the bundles of the release are the ones finish built
+    for a in $arches; do
+        check "finish reported the hash of the $a bundle it built (flatpak_sha256_$a)" same "$(out_of "$w/finish.gho" "flatpak_sha256_$a" | tail -n 1)" "$(sha256_of "$w/signed/KuickShare-$a.flatpak")"
+    done
+    for a in $arches; do
+        job_check_bundle_of "$a"
+        [ "$rc" -eq 0 ] || return 0
+    done
+    if [ -d "$w/assets" ]; then
+        for a in $arches; do cp "$w/signed/KuickShare-$a.flatpak" "$w/dist/KuickShare-$a.flatpak"; done
         job_verify
     fi
     return 0
@@ -367,7 +394,7 @@ job_publish() {
     [ -n "$ATTEST_BY_HAND" ] || attest_assets
     run "$rel/publish.sh"
 }
-attest_assets() { # the attest job: the attestations of the five files in $ASSETS_DIR, for this commit and this tag
+attest_assets() { # the attest job: the attestations of the files in $ASSETS_DIR, for this commit and this tag
     FAKE_GH_ATTESTED=$(for f in "$ASSETS_DIR"/*; do printf '%s,' "$(sha256_of "$f")"; done)
     FAKE_GH_ATTEST_COMMIT=$GITHUB_SHA
     FAKE_GH_ATTEST_REF=refs/tags/$RELEASE_TAG
@@ -383,6 +410,8 @@ full_release() { # a release that goes right through, up to and including publis
     job_publish
 }
 
+cb_arch=x86_64
+cb_host=
 gen_key a
 gen_key b
 echo "TAP version 13"
@@ -391,7 +420,7 @@ echo "1..$total"
 # ---- 1. the happy path ----
 full_release 1
 check "publish exits 0" rc_is 0
-check "the release is published, has five assets and is the latest" state_is "published 5 latest"
+check "the release is published, has six assets and is the latest" state_is "published 6 latest"
 check "the release notes list the metainfo items" file_has "$FAKE_GH_STATE" "What's Changed\\\\n\\\\n- First change with \`code\`."
 check "the release notes link the changelog to the previous tag" file_has "$FAKE_GH_STATE" "Full Changelog\\*\\*: https://github.com/example/KuickShare/compare/v1.2.2\\.\\.\\.v1.2.3"
 check "the AppImage was uploaded once" same "$(gh_count 'upload KuickShare-x86_64.AppImage')" 1
@@ -404,9 +433,9 @@ check "(and the new summary still lists it)" same "$(pages_file repo/summary | g
 check "finish built the bundle from the signed repository, with the key and the Flathub runtime repository" file_has "$w/flatpak.log" "^build-bundle --arch=x86_64 --gpg-keys=[^ ]* --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo [^ ]* [^ ]* $app_id stable\$"
 check "check-bundle installed it as a user would" file_has "$w/flatpak.log" "^install --user --noninteractive -y --no-deps --no-related --bundle "
 check "the release has the bundle finish built, not the unsigned one of the build" same "$(sha256_of "$w/assets/KuickShare-x86_64.flatpak")" "$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")"
-check "publish verified the attestation of each of the five files first, with every flag" same "$(grep -c "^attestation verify [^ ]* --repo example/KuickShare --cert-identity https://github.com/example/KuickShare/.github/workflows/release.yml@refs/tags/v1.2.3 --source-digest $GITHUB_SHA --source-ref refs/tags/v1.2.3 --deny-self-hosted-runners\$" "$FAKE_GH_LOG")" 5
+check "publish verified the attestation of each of the six files first, with every flag" same "$(grep -c "^attestation verify [^ ]* --repo example/KuickShare --cert-identity https://github.com/example/KuickShare/.github/workflows/release.yml@refs/tags/v1.2.3 --source-digest $GITHUB_SHA --source-ref refs/tags/v1.2.3 --deny-self-hosted-runners\$" "$FAKE_GH_LOG")" 6
 check "the draft was created on the commit of the run (--target)" file_has "$FAKE_GH_LOG" "^create-target $GITHUB_SHA\$"
-check "(SHA256SUMS among them, before the release was created)" same "$(sed -n '1,/^create /p' "$FAKE_GH_LOG" | grep -c '^attestation verify')" 5
+check "(SHA256SUMS among them, before the release was created)" same "$(sed -n '1,/^create /p' "$FAKE_GH_LOG" | grep -c '^attestation verify')" 6
 end_case "happy path: validate, sign, check-bundle, verify, attest, publish; release complete and latest, previous gh-pages kept"
 
 # ---- 2. a missing artifact ----
@@ -1246,10 +1275,8 @@ check "(flatpak never saw it)" not file_has "$FAKE_FLATPAK_LOG" "SAW GH_TOKEN"
 # the first publication: no gh-pages, so no release may be on Pages already
 make_world 36
 git -C "$origin" update-ref -d refs/heads/gh-pages
-rm -rf "$w/pages" "$w/commits" "$w/dist"
-mkdir "$w/pages"
-ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "first 1.2.3" > /dev/null
-run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits/x86_64"
+rm -rf "$w/commits" "$w/dist"
+for a in $arches; do build_leg_empty "$a" stable "first 1.2.3"; done
 fake_release v1.2.2 false KuickShare-x86_64.flatpak
 job_prepare
 check "prepare refuses a first publication when a release with the bundle exists" rc_is 1
@@ -1402,7 +1429,7 @@ check "it writes the prepared site and the list" test -s "$w/prepared/prepared.t
 check "it reports the hashes and the base" file_has "$w/prepare.gho" "^prepared_sha256=$(sha256_of "$w/prepared/prepared.tar")$"
 check "(the hash of the list too)" file_has "$w/prepare.gho" "^signlist_sha256=$(sha256_of "$w/prepared/sign-list.txt")$"
 check "(and the base)" file_has "$w/prepare.gho" "^base_sha=$base_sha$"
-check "the list has the app ref of the build and the two appstream refs, not the legacy Locale ref" same "$(cut -f1 "$w/prepared/sign-list.txt" | tr '\n' ' ')" "app/$app_id/x86_64/stable appstream/x86_64 appstream2/x86_64 "
+check "the list has the app ref of each arch and the appstream refs of both, not the legacy Locale ref" same "$(cut -f1 "$w/prepared/sign-list.txt" | tr '\n' ' ')" "app/$app_id/aarch64/stable app/$app_id/x86_64/stable appstream/aarch64 appstream/x86_64 appstream2/aarch64 appstream2/x86_64 "
 check "the commits of the build are the listed ones" same "$(grep -c "^app/.*	$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/x86_64/refs.txt")$" "$w/prepared/sign-list.txt")" 1
 check "the prepared site has the repository and the files users add it with" prepared_has "site/repo/summary"
 check "(the .flatpakref too)" prepared_has "site/kuickshare.flatpakref"
@@ -1435,6 +1462,7 @@ check "prepare refuses a refs.txt that is not the one the build job reported" rc
 check "(the message names it)" out_has "the refs.txt of the x86_64 build"
 EXPECT_REFS_SHA256_X86_64=$(sha256_of "$w/commits/x86_64/refs.txt")
 mkdir -p "$w/evil" "$w/commits-evil/x86_64"
+cp -a "$w/commits/aarch64" "$w/commits-evil/aarch64"
 tar -xf "$w/commits/x86_64/flatpak-commits.tar" -C "$w/evil"
 ln -s /etc/passwd "$w/evil/repo/objects/link"
 tar -C "$w/evil" -cf "$w/commits-evil/x86_64/flatpak-commits.tar" repo refs.txt
@@ -1471,10 +1499,8 @@ check "(no scratch directory is left)" no_leftovers
 # the first release: no gh-pages yet, so the GPGKey is made from the public key file
 make_world 21
 git -C "$origin" update-ref -d refs/heads/gh-pages
-rm -rf "$w/pages" "$w/commits" "$w/dist"
-mkdir "$w/pages"
-ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "first 1.2.3" > /dev/null
-run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits/x86_64"
+rm -rf "$w/commits" "$w/dist"
+for a in $arches; do build_leg_empty "$a" stable "first 1.2.3"; done
 job_prepare
 check "prepare accepts the first release" rc_is 0
 check "(and reports no base)" file_has "$w/prepare.gho" "^base_sha=-$"
@@ -1980,8 +2006,8 @@ job_publish
 check "the rerun completes" rc_is 0
 check "(it removed the unfinished upload)" out_has "removing the unfinished upload"
 check "(it found the finished files by their content)" out_has "already on the release"
-check "the release is complete" state_is "published 5 latest"
-check "no file was uploaded twice" same "$(gh_count 'upload KuickShare-x86_64.AppImage')$(gh_count 'upload KuickShare-x86_64.AppImage.zsync')$(gh_count 'upload KuickShare-x86_64.flatpak')" 111
+check "the release is complete" state_is "published 6 latest"
+check "no file was uploaded twice" same "$(gh_count 'upload KuickShare-x86_64.AppImage')$(gh_count 'upload KuickShare-x86_64.AppImage.zsync')$(gh_count 'upload KuickShare-x86_64.flatpak')$(gh_count 'upload KuickShare-aarch64.flatpak')" 1111
 end_case "upload fails partway: draft stays, rerun finishes without uploading again"
 
 # ---- 7b. the list of releases lags behind the creation of the draft ----
@@ -1994,7 +2020,7 @@ export FAKE_GH_LIST_LAG
 job_publish
 check "publish waits for the new draft to be listed and completes" rc_is 0
 check "(it said it was waiting)" out_has "not listed yet"
-check "the release is complete" state_is "published 5 latest"
+check "the release is complete" state_is "published 6 latest"
 check "one draft was created" same "$(gh_count "create $RELEASE_TAG draft=True")" 1
 make_world 42
 build_jobs
@@ -2010,7 +2036,7 @@ FAKE_GH_LIST_LAG=
 export FAKE_GH_LIST_LAG
 job_publish
 check "the rerun finds the draft and completes" rc_is 0
-check "the release is complete after the rerun" state_is "published 5 latest"
+check "the release is complete after the rerun" state_is "published 6 latest"
 check "still one draft created" same "$(gh_count "create $RELEASE_TAG draft=True")" 1
 end_case "the list of releases lags behind a new draft: publish waits; past the wait it fails and the rerun finishes"
 
@@ -2063,12 +2089,12 @@ job_publish
 check "publish fails when the release cannot be published" rc_fails
 check "(the push was skipped on the rerun)" out_has "already has this site"
 check "gh-pages is as the first run left it" same "$(pages_head)" "$pushed"
-check "the release is still a draft" state_is "draft 5 -"
+check "the release is still a draft" state_is "draft 6 -"
 FAKE_GH_FAIL=
 export FAKE_GH_FAIL
 job_publish
 check "the third run completes" rc_is 0
-check "the release is published and the latest" state_is "published 5 latest"
+check "the release is published and the latest" state_is "published 6 latest"
 check "gh-pages-previous still holds the old repository" same "$(git -C "$origin" rev-parse refs/heads/gh-pages-previous)" "$base_sha"
 end_case "gh-pages pushed but release not published: reruns skip the push and finish"
 
@@ -2089,7 +2115,7 @@ check "publish exits 3 when gh-pages is not the base" rc_is 3
 check "(the message says another release got there first)" out_has "another release got there first"
 check "gh-pages is untouched" same "$(pages_head)" "$moved"
 check "there is no gh-pages-previous" not git -C "$origin" rev-parse --verify -q refs/heads/gh-pages-previous
-check "the release is still a draft" state_is "draft 5 -"
+check "the release is still a draft" state_is "draft 6 -"
 end_case "base moved: exit 3, origin untouched, release stays a draft"
 
 # ---- 12. rollback from gh-pages-previous ----
@@ -2101,7 +2127,7 @@ check "gh-pages is the old repository again" same "$(pages_head)" "$base_sha"
 check "the old summary is served again" same "$(pages_file repo/summary)" "$(git -C "$site" show HEAD:repo/summary)"
 check "an immutable release cannot be put back to draft" not gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=true
 gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --prerelease
-check "it is marked a pre-release instead, with its assets" state_is "prerelease 5 latest"
+check "it is marked a pre-release instead, with its assets" state_is "prerelease 6 latest"
 end_case "rollback: gh-pages-previous restores the old repository; the release becomes a pre-release, not a draft"
 
 # ---- 13b. a rerun after the publication: nothing is uploaded again ----
@@ -2113,7 +2139,7 @@ check "a rerun of publish on the published release succeeds" rc_is 0
 check "(every file was already there)" out_has "already on the published release"
 check "nothing was uploaded twice" same "$(gh_count 'upload KuickShare-x86_64.AppImage')" 1
 check "gh-pages did not move" same "$(pages_head)" "$pushed"
-check "the release is still published and the latest" state_is "published 5 latest"
+check "the release is still published and the latest" state_is "published 6 latest"
 end_case "rerun after the publication: every file is already on the immutable release, so publish only checks it"
 
 # ---- 13c. a published release with a file of other content ----
@@ -2167,12 +2193,12 @@ check "(the message says nothing moved)" out_has "neither branch has moved"
 check "(and does not blame another writer)" not out_has "another writer"
 check "gh-pages is untouched" same "$(pages_head)" "$base_sha"
 check "gh-pages-previous was not written either" not git -C "$origin" rev-parse --verify -q refs/heads/gh-pages-previous
-check "the release is still a draft" state_is "draft 5 -"
+check "the release is still a draft" state_is "draft 6 -"
 rm "$origin/hooks/update"
 job_publish
 check "the rerun completes" rc_is 0
 check "gh-pages-previous holds the old repository" same "$(git -C "$origin" rev-parse refs/heads/gh-pages-previous)" "$base_sha"
-check "the release is published and the latest" state_is "published 5 latest"
+check "the release is published and the latest" state_is "published 6 latest"
 end_case "push refused by the server: exit 1, neither branch moved, the rerun completes"
 
 # ---- 15. a writer gets in during the push ----
@@ -2191,7 +2217,7 @@ check "publish exits 3 when gh-pages moved during the push" rc_is 3
 check "(the message says another writer changed it)" out_has "another writer"
 check "gh-pages is the other writer's commit, not ours" not same "$(pages_head)" "$base_sha"
 check "gh-pages-previous was not written" not git -C "$origin" rev-parse --verify -q refs/heads/gh-pages-previous
-check "the release is still a draft" state_is "draft 5 -"
+check "the release is still a draft" state_is "draft 6 -"
 end_case "a writer moves gh-pages during the push: exit 3, nothing of ours pushed"
 
 # ---- 15b. the push lands, the acknowledgement is lost ----
@@ -2212,7 +2238,7 @@ check "(the client did see the failure)" out_has "hung up unexpectedly"
 check "(the message says the push had landed)" out_has "the push had landed"
 check "gh-pages is the new site" same "$(pages_file repo/summary)" "$(tar -xOf "$w/signed/site.tar" ./repo/summary)"
 check "gh-pages-previous holds the old repository" same "$(git -C "$origin" rev-parse refs/heads/gh-pages-previous)" "$base_sha"
-check "the release is published and the latest" state_is "published 5 latest"
+check "the release is published and the latest" state_is "published 6 latest"
 end_case "the push lands but its acknowledgement is lost: the run goes on and publishes"
 
 # ---- 16. gh-pages-previous refused, gh-pages alone would pass ----
@@ -2227,7 +2253,7 @@ job_publish
 check "publish fails when gh-pages-previous is refused" rc_is 1
 check "gh-pages is untouched (the push is atomic)" same "$(pages_head)" "$base_sha"
 check "gh-pages-previous does not exist" not git -C "$origin" rev-parse --verify -q refs/heads/gh-pages-previous
-check "the release is still a draft" state_is "draft 5 -"
+check "the release is still a draft" state_is "draft 6 -"
 end_case "gh-pages-previous refused: gh-pages does not move either"
 
 # ---- 17. the first release: there is no gh-pages yet ----
@@ -2235,10 +2261,8 @@ make_world 18
 git -C "$origin" update-ref -d refs/heads/gh-pages
 base_sha=-
 # What the build job does without a gh-pages: an empty directory instead of the clone.
-rm -rf "$w/pages" "$w/commits" "$w/dist"
-mkdir "$w/pages"
-ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "first 1.2.3" > /dev/null
-run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits/x86_64"
+rm -rf "$w/commits" "$w/dist"
+for a in $arches; do build_leg_empty "$a" stable "first 1.2.3"; done
 check "the export records no base" file_has "$w/commits/x86_64/refs.txt" "^base	-$"
 make_assets "$w/dist" 1.2.3
 job_prepare
@@ -2251,7 +2275,7 @@ check "publish exits 0 with SITE_BASE_SHA=-" rc_is 0
 check "gh-pages exists now" test -n "$(pages_head)"
 check "there is no gh-pages-previous" not git -C "$origin" rev-parse --verify -q refs/heads/gh-pages-previous
 check "gh-pages is the new site" same "$(pages_file repo/summary)" "$(tar -xOf "$w/signed/site.tar" ./repo/summary)"
-check "the release is published and the latest" state_is "published 5 latest"
+check "the release is published and the latest" state_is "published 6 latest"
 end_case "first release: no gh-pages, SITE_BASE_SHA=-: pushed without gh-pages-previous"
 
 # ---- 17b. finish builds the bundle; a failing build-bundle stops it before any output ----
@@ -2322,29 +2346,30 @@ build_jobs
 job_verify
 job_sign
 check "the honest run passes" rc_is 0
-rcs_with_dir() { # <refs folder> [<pin of the x86_64 refs.txt>]: the exit status of --check, --unpack and finish with that folder
+rcs_with_dir() { # <refs folder> [<pin of the x86_64 refs.txt> [<pin of the aarch64 refs.txt>]]: the exit status of --check, --unpack and finish with that folder
     rd_dir=$1
     rd_pin=${2-$(sha256_of "$w/commits/x86_64/refs.txt")}
+    rd_apin=${3-$(sha256_of "$w/commits/aarch64/refs.txt")}
     rm -rf "$w/checked-x" "$w/signwork-x" "$w/signed-x"
-    run env EXPECT_REFS_SHA256_X86_64="$rd_pin" "$rel/sign-flatpak-repo.sh" --check "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$rd_dir" "$w/checked-x"
+    run env EXPECT_REFS_SHA256_X86_64="$rd_pin" EXPECT_REFS_SHA256_AARCH64="$rd_apin" "$rel/sign-flatpak-repo.sh" --check "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$rd_dir" "$w/checked-x"
     rd_a=$rc
     sign_side EXPECT_CHECKED_SHA256="$(out_of "$w/check.gho" checked_sha256)" EXPECT_SIGNLIST_SHA256="$(out_of "$w/prepare.gho" signlist_sha256)" \
-        EXPECT_REFS_SHA256_X86_64="$rd_pin" EXPECT_HEADS_SHA256="$(out_of "$w/prepare.gho" heads_sha256)" \
+        EXPECT_REFS_SHA256_X86_64="$rd_pin" EXPECT_REFS_SHA256_AARCH64="$rd_apin" EXPECT_HEADS_SHA256="$(out_of "$w/prepare.gho" heads_sha256)" \
         "$rel/sign-flatpak-repo.sh" --unpack "$w/checked/checked-repo.tar" "$w/checked/sign-list.txt" "$rd_dir" "$w/signwork-x"
     rd_b=$rc
-    run env EXPECT_REFS_SHA256_X86_64="$rd_pin" "$rel/finish-flatpak-repo.sh" "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/signed-repo/signed-repo.tar" "$rd_dir" "$w/signed-x"
+    run env EXPECT_REFS_SHA256_X86_64="$rd_pin" EXPECT_REFS_SHA256_AARCH64="$rd_apin" "$rel/finish-flatpak-repo.sh" "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/signed-repo/signed-repo.tar" "$rd_dir" "$w/signed-x"
     rd_c=$rc
     echo "$rd_a $rd_b $rd_c"
 }
 check "the folder of the build passes --check, --unpack and finish" same "$(rcs_with_dir "$w/commits")" "0 0 0"
 mkdir "$w/arch-empty"
 check "a missing arch folder: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/arch-empty")" "2 2 2"
-check "(the message names the release arches)" out_has "not exactly the release arches 'x86_64'"
+check "(the message names the release arches)" out_has "not exactly the release arches 'aarch64 x86_64'"
 check "a missing pin: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/commits" "")" "2 2 2"
 check "(the message names the variable)" out_has "EXPECT_REFS_SHA256_X86_64 must be the hash"
 cp -a "$w/commits" "$w/arch-extra"
-mkdir "$w/arch-extra/aarch64"
-check "an extra arch folder: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/arch-extra")" "2 2 2"
+mkdir "$w/arch-extra/riscv64"
+check "an extra arch folder (riscv64): --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/arch-extra")" "2 2 2"
 # a refs.txt that names the ref of another arch, with the pin of the file as it is
 cp -a "$w/commits" "$w/arch-wrong"
 sed -i 's|/x86_64/|/aarch64/|' "$w/arch-wrong/x86_64/refs.txt"
@@ -2361,14 +2386,14 @@ check "nothing was prepared by the refusals" not test -e "$w/prepared-x/prepared
 end_case "arch inputs: a missing or extra arch folder and a missing pin exit 2 in prepare, check, unpack and finish; another arch's ref exits 2 in check, unpack and finish"
 
 # ---- 17f. the arch of a job: no default, and a bundle is installed on a host of its own arch only ----
-run env -u KUICKSHARE_FLATPAK_ARCH "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits-na"
+run env -u KUICKSHARE_FLATPAK_ARCH "$rel/export-flatpak-commits.sh" "$w/pages-x86_64" "$w/commits-na"
 check "export refuses an unset arch" rc_is 2
 check "(the message names the variable)" out_has "KUICKSHARE_FLATPAK_ARCH is not set"
-run env KUICKSHARE_FLATPAK_ARCH= "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits-na"
+run env KUICKSHARE_FLATPAK_ARCH= "$rel/export-flatpak-commits.sh" "$w/pages-x86_64" "$w/commits-na"
 check "export refuses an empty arch" rc_is 2
-run env KUICKSHARE_FLATPAK_ARCH=riscv64 "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits-na"
+run env KUICKSHARE_FLATPAK_ARCH=riscv64 "$rel/export-flatpak-commits.sh" "$w/pages-x86_64" "$w/commits-na"
 check "export refuses an unknown arch" rc_is 2
-check "(the message lists the release arches)" out_has "not one of: x86_64"
+check "(the message lists the release arches)" out_has "not one of: x86_64 aarch64"
 check "export wrote nothing" not test -e "$w/commits-na"
 cb_hash=$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")
 cb_pin=$(sha256_of "$w/commits/x86_64/refs.txt")
@@ -2378,11 +2403,13 @@ run env KUICKSHARE_FLATPAK_ARCH= EXPECT_SHA256_FLATPAK="$cb_hash" EXPECT_REFS_SH
 check "check-bundle refuses an empty arch" rc_is 2
 run env KUICKSHARE_FLATPAK_ARCH=riscv64 EXPECT_SHA256_FLATPAK="$cb_hash" EXPECT_REFS_SHA256="$cb_pin" "$rel/check-flatpak-bundle.sh" "$w/signed/KuickShare-x86_64.flatpak" "$w/commits/x86_64/refs.txt"
 check "check-bundle refuses an unknown arch" rc_is 2
-FAKE_FLATPAK_DEFAULT_ARCH=aarch64
-export FAKE_FLATPAK_DEFAULT_ARCH
+cb_host=aarch64
 job_check_bundle
+cb_host=
 check "check-bundle refuses a host whose default arch is another one" rc_is 2
 check "(the message says so)" out_has "default arch is aarch64, not x86_64"
+FAKE_FLATPAK_DEFAULT_ARCH=aarch64
+export FAKE_FLATPAK_DEFAULT_ARCH
 run env -u KUICKSHARE_FLATPAK_ARCH "$rel/post-publish.sh"
 check "post-publish refuses an unset arch" rc_is 2
 run env KUICKSHARE_FLATPAK_ARCH=riscv64 "$rel/post-publish.sh"
@@ -2400,7 +2427,7 @@ check "verify refuses a missing pin of the bundle of an arch" rc_is 2
 check "(the message names the variable)" out_has "EXPECT_SHA256_FLATPAK_X86_64 is not set"
 job_verify
 check "verify passes with the pins" rc_is 0
-check "SHA256SUMS lists the AppImage, the zsync, the tarball, then the bundle of each arch" same "$(awk '{ print $2 }' "$w/assets/SHA256SUMS" | paste -sd' ')" "KuickShare-x86_64.AppImage KuickShare-x86_64.AppImage.zsync KuickShare-x86_64.tar.gz KuickShare-x86_64.flatpak"
+check "SHA256SUMS lists the AppImage, the zsync, the tarball, then the bundle of each arch" same "$(awk '{ print $2 }' "$w/assets/SHA256SUMS" | paste -sd' ')" "KuickShare-x86_64.AppImage KuickShare-x86_64.AppImage.zsync KuickShare-x86_64.tar.gz KuickShare-x86_64.flatpak KuickShare-aarch64.flatpak"
 end_case "arch of a job: export, check-bundle and post-publish have no default and refuse an unknown arch, check-bundle and post-publish a host of another arch, verify a missing pin; SHA256SUMS order"
 
 # ---- 17d. attestations: a file without one, an attestation of another commit ----
@@ -2448,7 +2475,7 @@ job_publish
 check "publish stops when the tag moved during the uploads" rc_is 1
 check "(it names the tag)" out_has "the tag v1.2.3 on the remote points to"
 check "gh-pages was not pushed" same "$(pages_head)" "$base_sha"
-check "the release is still a draft" state_is "draft 5 -"
+check "the release is still a draft" state_is "draft 6 -"
 end_case "the tag moves during the uploads: exit 1, gh-pages not pushed"
 
 make_world 74
@@ -2460,7 +2487,7 @@ export FAKE_PAGES_ON_POLL
 job_publish
 check "publish stops when the tag moved while it waited for Pages" rc_is 1
 check "(it names the tag)" out_has "the tag v1.2.3 on the remote points to"
-check "the release stays a draft" state_is "draft 5 -"
+check "the release stays a draft" state_is "draft 6 -"
 end_case "the tag moves during the Pages wait: exit 1, the release stays a draft"
 
 make_world 75
@@ -2472,12 +2499,12 @@ export FAKE_PAGES_ON_POLL
 job_publish
 check "publish stops when an asset changed while it waited for Pages" rc_is 1
 check "(it names the asset)" out_has "on the release is not the verified file"
-check "the release stays a draft" state_is "draft 5 -"
+check "the release stays a draft" state_is "draft 6 -"
 end_case "an asset changes during the Pages wait: exit 1, the release stays a draft"
 
 # ---- 17f. post-publish ----
 full_release 76
-check "the release is published" state_is "published 5 latest"
+check "the release is published" state_is "published 6 latest"
 job_post_publish
 check "post-publish passes after a good release" rc_is 0
 check "(it installed the app from Pages at the version of the tag)" out_has "installs from https://pages.example/KuickShare at version 1.2.3"
@@ -2563,11 +2590,9 @@ with_branch() { # <value or "unset"> <job>: the same job with another KUICKSHARE
     "$2"
     if [ "$b_saved" = unset ]; then unset KUICKSHARE_FLATPAK_BRANCH; else KUICKSHARE_FLATPAK_BRANCH=$b_saved; export KUICKSHARE_FLATPAK_BRANCH; fi
 }
-build_jobs_beta() { # the build jobs of a candidate: an empty folder instead of a clone of gh-pages, the app ref beta
-    rm -rf "$w/pages" "$w/commits" "$w/dist"
-    mkdir "$w/pages"
-    ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/beta" "built $rc_core-rc.$rc_n" > /dev/null
-    run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits/x86_64"
+build_jobs_beta() { # the build jobs of a candidate: an empty folder instead of a clone of gh-pages, the app refs beta
+    rm -rf "$w/commits" "$w/dist"
+    for a in $arches; do build_leg_empty "$a" beta "built $rc_core-rc.$rc_n"; done
     make_assets "$w/dist" "$rc_core"
     job_prepare
 }
@@ -2764,7 +2789,7 @@ build_jobs_beta
 check "the build exported the beta app ref and no base" same "$(cut -f1 "$w/commits/x86_64/refs.txt" | paste -sd' ')" "base app/$app_id/x86_64/beta"
 check "prepare passes, made on an empty repository" rc_is 0
 check "(prepare read no gh-pages and listed no release: no call to GitHub)" gh_calls
-check "the key is asked to sign the app ref alone" same "$(cut -f1 "$w/prepared/sign-list.txt")" "app/$app_id/x86_64/beta"
+check "the key is asked to sign the two app refs alone" same "$(cut -f1 "$w/prepared/sign-list.txt" | paste -sd' ')" "app/$app_id/aarch64/beta app/$app_id/x86_64/beta"
 check "prepare reports no base" file_has "$w/prepare.gho" "^base_sha=-\$"
 job_verify
 check "verify passes with the tag v1.3.0-rc.1 and the tarball VERSION 1.3.0" rc_is 0
@@ -2778,13 +2803,13 @@ check "finish built the bundle of the branch beta" file_has "$w/flatpak.log" " $
 check "check-bundle installed it" file_has "$w/flatpak.log" "^install --user --noninteractive -y --no-deps --no-related --bundle "
 job_publish_rc
 check "publish exits 0 with no site and a Pages that never updates (it does not poll)" rc_is 0
-check "the release is a pre-release with five assets and is not the latest" state_is "prerelease 5 -"
+check "the release is a pre-release with six assets and is not the latest" state_is "prerelease 6 -"
 check "the draft was created as a pre-release" file_has "$FAKE_GH_LOG" "^create-prerelease True\$"
 check "it was published as a pre-release that is not the latest" file_has "$FAKE_GH_LOG" "^edit-flags prerelease=True latest=false\$"
 check "gh-pages is untouched" same "$(pages_head)" "$base_sha"
 check "(and gh-pages-previous was not made)" not git -C "$origin" rev-parse -q --verify refs/heads/gh-pages-previous
 check "the release notes link the changelog to the previous release" file_has "$FAKE_GH_STATE" "compare/v1.2.2\\.\\.\\.v1.3.0-rc.1"
-check "each of the five files was attested for the candidate tag" same "$(grep -c "^attestation verify [^ ]* --repo example/KuickShare --cert-identity https://github.com/example/KuickShare/.github/workflows/release.yml@refs/tags/v1.3.0-rc.1 --source-digest $GITHUB_SHA --source-ref refs/tags/v1.3.0-rc.1 --deny-self-hosted-runners\$" "$FAKE_GH_LOG")" 5
+check "each of the six files was attested for the candidate tag" same "$(grep -c "^attestation verify [^ ]* --repo example/KuickShare --cert-identity https://github.com/example/KuickShare/.github/workflows/release.yml@refs/tags/v1.3.0-rc.1 --source-digest $GITHUB_SHA --source-ref refs/tags/v1.3.0-rc.1 --deny-self-hosted-runners\$" "$FAKE_GH_LOG")" 6
 end_case "candidate on beta: build, prepare, sign, finish, check-bundle, verify and publish; a pre-release that is not the latest, gh-pages untouched, no Pages wait"
 
 : > "$FAKE_FLATPAK_LOG"
@@ -2861,7 +2886,7 @@ check "and the release stays as it was" state_is "draft 0 -"
 fake_release v1.3.0-rc.1 true - prerelease
 job_publish_rc
 check "a draft that is a pre-release is completed" rc_is 0
-check "it is a published pre-release, not the latest" state_is "prerelease 5 -"
+check "it is a published pre-release, not the latest" state_is "prerelease 6 -"
 job_publish_rc
 check "a rerun after the publication passes" rc_is 0
 check "(the flags were set again: pre-release, not the latest)" same "$(gh_count 'edit-flags prerelease=True latest=false')" 2
@@ -2930,6 +2955,267 @@ job_post_publish
 check "post-publish fails on it too" rc_is 1
 check "(the message says so)" out_has "is the latest release: it must stay a pre-release"
 end_case "a candidate that GitHub made the latest release is refused by publish and post-publish"
+
+# ---- 19. two arches: the first release with aarch64, on a gh-pages that has x86_64 only ----
+full_release 90
+check "publish exits 0" rc_is 0
+check "the release has six assets (five files and SHA256SUMS) and is the latest" state_is "published 6 latest"
+check "the sign list has the two app refs and the four appstream refs, and nothing else" same "$(cut -f1 "$w/prepared/sign-list.txt" | paste -sd' ')" "app/$app_id/aarch64/stable app/$app_id/x86_64/stable appstream/aarch64 appstream/x86_64 appstream2/aarch64 appstream2/x86_64"
+check "the legacy Locale head of gh-pages is unchanged" same "$(pages_file "repo/refs/heads/runtime/$app_id.Locale/x86_64/stable")" "$(ostree --repo="$site/repo" rev-parse "runtime/$app_id.Locale/x86_64/stable")"
+check "(the legacy Debug head too)" same "$(pages_file "repo/refs/heads/runtime/$app_id.Debug/x86_64/stable")" "$(ostree --repo="$site/repo" rev-parse "runtime/$app_id.Debug/x86_64/stable")"
+check "gh-pages has no legacy head of aarch64" not git -C "$origin" cat-file -e "refs/heads/gh-pages:repo/refs/heads/runtime/$app_id.Locale/aarch64/stable"
+check "gh-pages has the aarch64 app head, the one the aarch64 leg built" same "$(pages_file "repo/refs/heads/app/$app_id/aarch64/stable")" "$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/aarch64/refs.txt")"
+rm -rf "$w/s"
+mkdir "$w/s"
+tar -xf "$w/signed/site.tar" -C "$w/s"
+check "the aarch64 ref is new: it has no parent" not ostree --repo="$w/s/repo" rev-parse "app/$app_id/aarch64/stable^"
+check "the x86_64 ref continues the published commit" same "$(ostree --repo="$w/s/repo" rev-parse "app/$app_id/x86_64/stable^")" "$(ostree --repo="$site/repo" rev-parse "app/$app_id/x86_64/stable")"
+check "SHA256SUMS lists the five files in the order of release_files" same "$(awk '{ print $2 }' "$w/assets/SHA256SUMS" | paste -sd' ')" "KuickShare-x86_64.AppImage KuickShare-x86_64.AppImage.zsync KuickShare-x86_64.tar.gz KuickShare-x86_64.flatpak KuickShare-aarch64.flatpak"
+check "both bundles were uploaded once" same "$(gh_count 'upload KuickShare-x86_64.flatpak')$(gh_count 'upload KuickShare-aarch64.flatpak')" 11
+: > "$FAKE_FLATPAK_LOG"
+job_post_publish
+check "post-publish passes on the x86_64 leg" rc_is 0
+run env KUICKSHARE_FLATPAK_ARCH=aarch64 FAKE_FLATPAK_DEFAULT_ARCH=aarch64 "$rel/post-publish.sh"
+check "post-publish passes on the aarch64 leg, on a host of that arch" rc_is 0
+check "(it installed the aarch64 ref from Pages)" file_has "$w/flatpak.log" "^install --user --noninteractive -y --no-deps --no-related kuickshare app/$app_id/aarch64/stable\$"
+check "(and the x86_64 leg the x86_64 ref)" file_has "$w/flatpak.log" "^install --user --noninteractive -y --no-deps --no-related kuickshare app/$app_id/x86_64/stable\$"
+end_case "two-arch release on an x86_64-only gh-pages: two app refs and four appstream refs signed, legacy heads unchanged, six assets, SHA256SUMS of five files in order, both post-publish legs"
+
+# ---- 19b. a second two-arch release continues the parents of both arches ----
+full_release 91
+first_x=$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/x86_64/refs.txt")
+first_a=$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/aarch64/refs.txt")
+sed -i 's/^version = "1.2.3"/version = "1.2.4"/' "$seed/Cargo.toml"
+sed -i 's/VERSION 1.2.3/VERSION 1.2.4/' "$seed/src/shell/CMakeLists.txt"
+sed -i 's/<release version="1.2.3"/<release version="1.2.4"/' "$seed/data/$app_id.metainfo.xml"
+git -C "$seed" add -A
+git -C "$seed" commit -q -m "Release 1.2.4"
+git -C "$seed" tag -a v1.2.4 -m v1.2.4
+git -C "$seed" push -q "$origin" main v1.2.4
+git -C "$w/checkout" pull -q --ff-only origin main
+git -C "$w/checkout" fetch -q --tags origin
+RELEASE_TAG=v1.2.4
+GITHUB_SHA=$(git -C "$w/checkout" rev-parse HEAD)
+export RELEASE_TAG GITHUB_SHA
+base_sha=$(pages_head)
+rm -rf "$w/commits" "$w/dist"
+for a in $arches; do build_leg "$a" "built 1.2.4"; done
+check "the aarch64 leg exports on top of the published aarch64 commit" same "$(awk -F'\t' '$1 ~ /^app\// { print $3 }' "$w/commits/aarch64/refs.txt")" "$first_a"
+make_assets "$w/dist" 1.2.4
+job_prepare
+job_validate
+check "the second release passes validate" rc_is 0
+job_verify
+job_sign
+check "the second release is signed, finished and checked on both arches" rc_is 0
+check "the sign list has the two app refs and the four appstream refs" same "$(cut -f1 "$w/prepared/sign-list.txt" | paste -sd' ')" "app/$app_id/aarch64/stable app/$app_id/x86_64/stable appstream/aarch64 appstream/x86_64 appstream2/aarch64 appstream2/x86_64"
+job_publish
+check "publish exits 0" rc_is 0
+check "the release v1.2.4 is published with six assets and is the latest" state_is "published 6 latest"
+rm -rf "$w/s"
+mkdir "$w/s"
+tar -xf "$w/signed/site.tar" -C "$w/s"
+check "the new x86_64 commit continues the first release's" same "$(ostree --repo="$w/s/repo" rev-parse "app/$app_id/x86_64/stable^")" "$first_x"
+check "the new aarch64 commit continues the first release's" same "$(ostree --repo="$w/s/repo" rev-parse "app/$app_id/aarch64/stable^")" "$first_a"
+end_case "a second two-arch release continues the parent of each arch"
+
+# ---- 19c. a missing leg: no archive, no refs.txt, an empty pin ----
+make_world 92
+build_jobs
+job_verify
+job_sign
+check "the honest run passes" rc_is 0
+cp -a "$w/commits" "$w/leg-no-dir"
+rm -rf "$w/leg-no-dir/aarch64"
+check "no aarch64 folder: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/leg-no-dir")" "2 2 2"
+check "(the message names the release arches)" out_has "not exactly the release arches 'aarch64 x86_64'"
+cp -a "$w/commits" "$w/leg-no-refs"
+rm "$w/leg-no-refs/aarch64/refs.txt"
+check "no aarch64 refs.txt: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/leg-no-refs")" "2 2 2"
+check "(the message says which)" out_has "leg-no-refs/aarch64 has no refs.txt"
+check "an empty pin of the aarch64 refs.txt: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/commits" "$(sha256_of "$w/commits/x86_64/refs.txt")" "")" "2 2 2"
+check "(the message names the variable)" out_has "EXPECT_REFS_SHA256_AARCH64 must be the hash"
+cp -a "$w/commits" "$w/leg-no-tar"
+rm "$w/leg-no-tar/aarch64/flatpak-commits.tar"
+run "$rel/prepare-flatpak-repo.sh" "$w/leg-no-tar" "$w/prepared-x"
+check "prepare refuses a folder without the aarch64 archive" rc_is 2
+check "(the message names the file)" out_has "leg-no-tar/aarch64/flatpak-commits.tar does not exist"
+run env EXPECT_COMMITS_SHA256_AARCH64= "$rel/prepare-flatpak-repo.sh" "$w/commits" "$w/prepared-x"
+check "prepare refuses an empty pin of the aarch64 archive" rc_is 2
+check "nothing was prepared by the refusals" not test -e "$w/prepared-x/prepared.tar"
+end_case "missing aarch64 leg: no folder, no refs.txt, an empty pin exit 2 in --check, --unpack and finish; no archive and an empty archive pin exit 2 in prepare"
+
+# ---- 19d. the wrong arch in a leg ----
+make_world 93
+build_jobs
+job_verify
+job_sign
+check "the honest run passes" rc_is 0
+cp -a "$w/commits" "$w/leg-wrong"
+sed -i 's|/aarch64/|/x86_64/|' "$w/leg-wrong/aarch64/refs.txt"
+check "an aarch64 refs.txt that names the x86_64 ref: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/leg-wrong" "$(sha256_of "$w/commits/x86_64/refs.txt")" "$(sha256_of "$w/leg-wrong/aarch64/refs.txt")")" "2 2 2"
+check "(the message names the ref it wants)" out_has "is not app/$app_id/aarch64/stable, the only ref a release exports for aarch64"
+rm -rf "$w/leg-swap"
+mkdir "$w/leg-swap"
+cp -a "$w/commits/aarch64" "$w/leg-swap/x86_64"
+cp -a "$w/commits/x86_64" "$w/leg-swap"/aarch64
+check "the folders of the two arches swapped, with their own pins: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/leg-swap" "$(sha256_of "$w/leg-swap/x86_64/refs.txt")" "$(sha256_of "$w/leg-swap/aarch64/refs.txt")")" "2 2 2"
+check "(the message names the ref it wants)" out_has "is not app/$app_id/x86_64/stable, the only ref a release exports for x86_64"
+# an archive of aarch64 that carries the x86_64 commit: its refs.txt is the pinned one, so only the content of the archive is wrong
+cp -a "$w/commits" "$w/leg-tar"
+cp "$w/commits/x86_64/flatpak-commits.tar" "$w/leg-tar/aarch64/flatpak-commits.tar"
+run env EXPECT_COMMITS_SHA256_AARCH64="$(sha256_of "$w/leg-tar/aarch64/flatpak-commits.tar")" "$rel/prepare-flatpak-repo.sh" "$w/leg-tar" "$w/prepared-x"
+check "prepare refuses an aarch64 archive that is the x86_64 one (a hash mismatch, exit 1)" rc_is 1
+check "(the message names the refs.txt of the aarch64 build)" out_has "the refs.txt of the aarch64 build is not the one the earlier job produced"
+# the same with the refs.txt of aarch64 in it, so that the pins hold: only the commits are of the wrong arch
+rm -rf "$w/x"
+mkdir "$w/x"
+tar -xf "$w/commits/x86_64/flatpak-commits.tar" -C "$w/x"
+cp "$w/commits/aarch64/refs.txt" "$w/x/refs.txt"
+tar --sort=name --owner=0 --group=0 --numeric-owner -C "$w/x" -cf "$w/leg-tar/aarch64/flatpak-commits.tar" repo refs.txt
+run env EXPECT_COMMITS_SHA256_AARCH64="$(sha256_of "$w/leg-tar/aarch64/flatpak-commits.tar")" "$rel/prepare-flatpak-repo.sh" "$w/leg-tar" "$w/prepared-x"
+check "prepare refuses an aarch64 archive whose repository has the x86_64 commit under the aarch64 refs.txt" rc_fails
+check "nothing was prepared" not test -e "$w/prepared-x/prepared.tar"
+check "nothing was signed by the refusals" not test -e "$w/signed-x/site.tar"
+end_case "wrong arch: an aarch64 refs.txt naming the x86_64 ref, swapped folders and an aarch64 archive with the x86_64 commit are refused, nothing is signed"
+
+# ---- 19e. legs on different bases ----
+make_world 94
+build_jobs
+job_verify
+job_sign
+check "the honest run passes" rc_is 0
+git clone -q "file://$origin" "$w/other"
+git -C "$w/other" checkout -q gh-pages
+echo other > "$w/other/other.txt"
+git -C "$w/other" add -A
+git -C "$w/other" commit -q -m "Another release"
+git -C "$w/other" push -q origin gh-pages
+build_leg aarch64
+refs_pins
+commits_pins
+check "the aarch64 leg started from another gh-pages commit than the x86_64 leg" not same "$(sed -n 's/^base\t//p' "$w/commits/aarch64/refs.txt")" "$(sed -n 's/^base\t//p' "$w/commits/x86_64/refs.txt")"
+check "--check, --unpack and finish exit 3" same "$(rcs_with_dir "$w/commits")" "3 3 3"
+check "(the message says the legs saw different gh-pages)" out_has "they saw different gh-pages"
+run "$rel/prepare-flatpak-repo.sh" "$w/commits" "$w/prepared-x"
+check "prepare exits 3" rc_is 3
+check "(the message says so)" out_has "they saw different gh-pages"
+end_case "legs on different gh-pages bases: prepare, --check, --unpack and finish exit 3"
+
+# ---- 19f. an arch outside the release on the sign list or among the heads ----
+make_world 95
+build_jobs
+job_verify
+job_sign
+check "the honest run passes" rc_is 0
+printf 'appstream/riscv64\t%064d\n' 0 >> "$w/checked/sign-list.txt"
+unpack_pinned "$(out_of "$w/check.gho" checked_sha256)" "$(sha256_of "$w/checked/sign-list.txt")"
+check "--unpack refuses appstream/riscv64 on the sign list, with the list re-pinned" rc_is 2
+check "(the message names the ref)" out_has "sign list: bad ref 'appstream/riscv64'"
+printf 'appstream/riscv64\t%064d\n' 0 >> "$w/prepared/sign-list.txt"
+sed -i '/^signlist_sha256=/d' "$w/prepare.gho"
+echo "signlist_sha256=$(sha256_of "$w/prepared/sign-list.txt")" >> "$w/prepare.gho"
+job_check
+check "finish refuses it too" rc_is 2
+check "(the message names the ref)" out_has "sign list: bad ref 'appstream/riscv64'"
+job_check
+check "--check refuses it too" rc_is 2
+make_world 96
+build_jobs
+rm -rf "$w/prepared.orig"
+cp -a "$w/prepared" "$w/prepared.orig"
+cp "$w/prepare.gho" "$w/prepare.gho.orig"
+app_commit=$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/x86_64/refs.txt")
+tamper_prepared "mkdir -p refs/heads/app/$app_id/riscv64; printf '%s\n' $app_commit > refs/heads/app/$app_id/riscv64/stable"
+job_check
+check "--check refuses a head of an app ref of riscv64" rc_is 1
+check "(the message says it is on no sign list)" out_has "not on the sign list"
+rm -rf "$w/prepared"
+cp -a "$w/prepared.orig" "$w/prepared"
+cp "$w/prepare.gho.orig" "$w/prepare.gho"
+tamper_prepared "mkdir -p refs/heads/runtime/$app_id.Locale/aarch64; printf '%s\n' $app_commit > refs/heads/runtime/$app_id.Locale/aarch64/stable"
+job_check
+check "--check refuses a legacy Locale head of aarch64, which gh-pages never had" rc_is 1
+check "(the message says it is on no sign list)" out_has "not on the sign list"
+end_case "an arch outside the release: appstream/riscv64 on the sign list exits 2, an app head of riscv64 and a Locale head of aarch64 exit 1"
+
+# ---- 19g. finish installs the refs of the arches its host runs, and checks the signatures of all ----
+make_world 97
+build_jobs
+job_verify
+: > "$FAKE_FLATPAK_LOG"
+: > "$FAKE_OSTREE_LOG"
+job_sign
+check "finish passes on an x86_64 host" rc_is 0
+check "the client installed the x86_64 ref" file_has "$w/flatpak.log" "^install --user --noninteractive -y --no-deps --no-related --no-deploy verify app/$app_id/x86_64/stable\$"
+check "it did not install the aarch64 ref" not file_has "$w/flatpak.log" "^install .*--no-deploy verify app/$app_id/aarch64/stable"
+check "finish says why" file_has "$w/sign.out" "app/$app_id/aarch64/stable is not installed here: this host does not run aarch64"
+check "the ostree pull with signature checks still covers the aarch64 ref" file_has "$FAKE_OSTREE_LOG" "^pull --untrusted chk .*app/$app_id/aarch64/stable"
+check "(and the x86_64 ref)" file_has "$FAKE_OSTREE_LOG" "^pull --untrusted chk .*app/$app_id/x86_64/stable"
+check "finish still built the bundle of both arches" test -f "$w/signed/KuickShare-x86_64.flatpak" -a -f "$w/signed/KuickShare-aarch64.flatpak"
+: > "$FAKE_FLATPAK_LOG"
+FAKE_FLATPAK_SUPPORTED_ARCHES="x86_64 aarch64"
+export FAKE_FLATPAK_SUPPORTED_ARCHES
+job_finish
+check "finish passes on a host that runs both arches" rc_is 0
+check "it installed the aarch64 ref there" file_has "$w/flatpak.log" "^install --user --noninteractive -y --no-deps --no-related --no-deploy verify app/$app_id/aarch64/stable\$"
+FAKE_FLATPAK_SUPPORTED_ARCHES=riscv64
+export FAKE_FLATPAK_SUPPORTED_ARCHES
+job_finish
+check "finish fails on a host that runs none of the release arches" rc_is 1
+check "(the message says so)" out_has "no app ref was installed: this host runs none of the release arches"
+FAKE_FLATPAK_SUPPORTED_ARCHES=
+export FAKE_FLATPAK_SUPPORTED_ARCHES
+end_case "finish on an x86_64 host installs the x86_64 ref only and still pulls the aarch64 ref with signature checks; on a host of both arches it installs both; on a host of neither it fails"
+
+# ---- 19h. check-bundle with the bundle of the other arch ----
+make_world 98
+build_jobs
+job_verify
+job_sign
+check "the honest run passes" rc_is 0
+cb_arch=aarch64
+job_check_bundle "$w/signed/KuickShare-x86_64.flatpak"
+check "the aarch64 check refuses the x86_64 bundle" rc_is 1
+check "(it names the listed commit)" out_has "not the listed app commit"
+cb_arch=x86_64
+job_check_bundle "$w/signed/KuickShare-aarch64.flatpak"
+check "the x86_64 check refuses the aarch64 bundle" rc_is 1
+cb_arch=aarch64
+job_check_bundle
+check "the aarch64 bundle passes the aarch64 check, on an aarch64 host" rc_is 0
+cb_arch=x86_64
+end_case "check-bundle: the bundle of the other arch is refused, each bundle passes its own arch's check"
+
+# ---- 19i. a missing or wrong aarch64 bundle ----
+make_world 99
+build_jobs
+job_verify
+job_sign
+check "the honest run passes" rc_is 0
+rm "$w/assets/KuickShare-aarch64.flatpak"
+rm -f "$w/assets/SHA256SUMS"
+run "$rel/verify-assets.sh" "$w/assets"
+check "verify refuses a release without the aarch64 bundle" rc_is 1
+check "(the message says the set is wrong)" out_has "wrong set of files"
+cp "$w/dist/KuickShare-aarch64.flatpak" "$w/assets/"
+cp "$w/dist/KuickShare-x86_64.flatpak" "$w/assets/KuickShare-aarch64.flatpak"
+run "$rel/verify-assets.sh" "$w/assets"
+check "verify refuses an aarch64 bundle that is not the one finish reported" rc_is 1
+check "(the message names the file)" out_has "KuickShare-aarch64.flatpak has SHA-256"
+cp "$w/dist/KuickShare-aarch64.flatpak" "$w/assets/"
+run "$rel/verify-assets.sh" "$w/assets"
+check "verify passes again with the right bundle" rc_is 0
+rm "$w/assets/KuickShare-aarch64.flatpak"
+job_publish
+check "publish refuses a set without the aarch64 bundle" rc_fails
+check "and made no call to GitHub" gh_calls
+cp "$w/dist/KuickShare-x86_64.flatpak" "$w/assets/KuickShare-aarch64.flatpak"
+job_publish
+check "publish refuses a wrong aarch64 bundle" rc_fails
+check "(SHA256SUMS no longer matches)" out_has "does not match"
+check "and made no call to GitHub" gh_calls
+end_case "a missing or wrong aarch64 bundle: verify exits 1, publish refuses before any call to GitHub"
 
 # ---- 18. no secret anywhere ----
 leaks=$keys/leaks

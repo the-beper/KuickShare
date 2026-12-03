@@ -20,7 +20,7 @@
 #   - no file of the signed repository differs from the prepared one except the summary files and the signatures of the
 #     listed commits (no other object, no stray file, no config change);
 #   - a client that has only signing-key.asc accepts the summary and every listed commit (flatpak remote-add, remote-ls,
-#     install --no-deploy for every app ref; for every listed ref an ostree pull with commit and summary signatures checked);
+#     install --no-deploy for every app ref of an arch the host runs; for every listed ref an ostree pull with commit and summary signatures checked);
 #   - the GPGKey of the .flatpakrepo and the .flatpakref is exactly that key;
 #   - the bundle of every arch is built from the signed repository with that key embedded (flatpak build-bundle, runtime repository
 #     Flathub), and building them changes no file of the repository. Installing it is check-flatpak-bundle.sh, in a job of its own.
@@ -154,10 +154,22 @@ export FLATPAK_USER_DIR
 mkdir "$FLATPAK_USER_DIR"
 flatpak remote-add --user --gpg-import="$tmp/public.gpg" verify "file://$new"
 flatpak remote-ls --user verify > /dev/null
+# Only the refs of the arches this host runs are installed: flatpak may refuse another arch's ref (inferred), and a release must not depend
+# on it. Those refs still get the signature-checked ostree pull below, and check-bundle and post-publish install every arch natively.
+supported=$(flatpak --supported-arches) || bad_input "flatpak --supported-arches failed"
+installed=0
 while read -r ref; do
+    ref_arch=$(printf '%s\n' "$ref" | cut -d/ -f3)
+    if ! printf '%s\n' "$supported" | grep -qxF "$ref_arch"; then
+        echo "$me: $ref is not installed here: this host does not run $ref_arch; its signatures are checked by the pull below"
+        continue
+    fi
     # Not the loop's input: a client that reads stdin would end the loop.
     flatpak install --user --noninteractive -y --no-deps --no-related --no-deploy verify "$ref" < /dev/null
+    installed=$((installed + 1))
 done < "$tmp/ref.names"
+# A host that runs none of the release arches would skip the client's install altogether.
+[ "$installed" -gt 0 ] || fail "no app ref was installed: this host runs none of the release arches (it runs: $(printf '%s ' $supported))"
 # Flatpak does not refuse an unsigned appstream commit when it updates the appstream data (tried), so every listed head, the
 # appstream ones too, is also pulled the way ostree does with signature checks on (commits and summary).
 ostree --repo="$tmp/chk" init --mode=archive

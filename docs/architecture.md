@@ -499,7 +499,7 @@ flowchart LR
     D -->|"release.yml: prepare, sign, finish; publish-repo.sh"| E["GitHub Pages: repo/, .flatpakrepo, .flatpakref"]
 ```
 
-- **Arches.** The build is for the host's arch, x86_64 or aarch64, each with its own pinned SDK, runtime and Rust commits (Flathub builds the arches separately). CI builds and smoke-tests both on native runners; the release publishes the x86_64 Flatpak only.
+- **Arches.** The build is for the host's arch, x86_64 or aarch64, each with its own pinned SDK, runtime and Rust commits (Flathub builds the arches separately). CI and the release build and smoke-test both on native runners, and the release publishes both in one signed repository, with one bundle per arch.
 - **Build environment.** The container runs in rootless podman (the scripts refuse a rootful one) with `--security-opt unmask=ALL --cap-add SYS_ADMIN --cap-add NET_ADMIN` instead of `--privileged`: bwrap needs `/proc` unmasked to mount its own and those two capabilities to create namespaces (they hold inside the container's user namespace only). Runtimes and the build cache live in the podman volume `kuickshare-flatpak`, not on the host.
 - **Sandbox holes.** The permissions are listed in the [usage guide](usage.md#flatpak). The shell must own `org.kde.kuickshare` (`KDBusService`; the app does not start without it). The tray item registers with its connection name, so it needs no name of its own (tested against a fake watcher).
 - **Paths.** Inside the sandbox `XDG_*` point to `~/.var/app/<id>`, so `src/shell/launcher.h` finds the host's folder for the Dolphin entry in `/proc/self/mountinfo`.

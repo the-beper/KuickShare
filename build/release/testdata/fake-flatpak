@@ -6,7 +6,7 @@ up the way it would for a client:
   build-sign        signs the commit of a ref (objects/<id>.commitmeta, a detached signature of <id>.commit)
   build-update-repo with --generate-static-deltas refuses a ref whose commit is not signed (the real tool embeds the
                     commit metadata in the deltas, so signing must come first); unless --no-update-appstream it adds
-                    the appstream refs (a new commit, signed only with --gpg-sign); it writes summary and summary.idx,
+                    the appstream refs of every arch the repository has a ref of (a new commit, signed only with --gpg-sign); it writes summary and summary.idx,
                     and their .sig files with --gpg-sign (without it the old ones go, as ostree does)
   remote-add        imports the --gpg-import key into a keyring of its own, under $FLATPAK_USER_DIR
   remote-ls         verifies summary.sig with that keyring
@@ -18,6 +18,7 @@ up the way it would for a client:
                     is imported; `install` from it checks the commit as above and "installs" the metainfo of the commit
   info --show-location  where the app of a remote install was "deployed" (its metainfo is there)
   --default-arch    prints x86_64, or $FAKE_FLATPAK_DEFAULT_ARCH
+  --supported-arches  prints the default arch and its compatibility arch (x86_64: i386, aarch64: arm), or the words of $FAKE_FLATPAK_SUPPORTED_ARCHES
   FAKE_FLATPAK_FAIL=build-bundle   the command exits 1
   FAKE_FLATPAK_TAMPER=build-bundle build-bundle also changes a file of the repository (its config)
   FAKE_FLATPAK_VERSION=X.Y.Z       the version a remote install "deploys", instead of the one of the commit
@@ -71,7 +72,10 @@ def read(path):
         return f.read().strip()
 
 
-APPSTREAM_REFS = ("appstream/x86_64", "appstream2/x86_64")
+def appstream_refs(repo):
+    """appstream/<arch> and appstream2/<arch> for every arch of an app or runtime ref of the repository."""
+    arches = sorted({ref.split("/")[2] for ref, _ in refs_of(repo)})
+    return ["%s/%s" % (kind, arch) for arch in arches for kind in ("appstream", "appstream2")]
 
 
 def refs_of(repo, prefixes=("app/", "runtime/")):
@@ -88,7 +92,7 @@ def refs_of(repo, prefixes=("app/", "runtime/")):
 def add_appstream(repo, key, home):
     """What the real tool does for the appstream refs: a new commit when the data changed, signed with --gpg-sign."""
     body = "appstream of " + " ".join("%s=%s" % pair for pair in refs_of(repo))
-    for ref in APPSTREAM_REFS:
+    for ref in appstream_refs(repo):
         path = os.path.join(repo, "refs", "heads", ref)
         parent = read(path) if os.path.isfile(path) else "-"
         if parent != "-":
@@ -237,6 +241,10 @@ def main():
         die(command + " failed on request")
     if command == "--default-arch":  # the arch of the host, x86_64 unless a case says otherwise
         print(os.environ.get("FAKE_FLATPAK_DEFAULT_ARCH") or "x86_64")
+    elif command == "--supported-arches":
+        default = os.environ.get("FAKE_FLATPAK_DEFAULT_ARCH") or "x86_64"
+        compat = {"x86_64": "i386", "aarch64": "arm"}.get(default)
+        print("\n".join((os.environ.get("FAKE_FLATPAK_SUPPORTED_ARCHES") or " ".join([default] + ([compat] if compat else []))).split()))
     elif command == "build-bundle":
         build_bundle(opts, positional)
     elif command == "info" and "show-location" in opts:

@@ -32,7 +32,9 @@ flatpak remote-add --user --if-not-exists kuickshare https://the-beper.github.io
 flatpak install --user kuickshare io.github.the_beper.KuickShare
 ```
 
-The software center can add the repository from the same `.flatpakrepo` file. Updates come with `flatpak update` or the software center. A `.flatpak` bundle is also attached to each release (`flatpak install --user KuickShare-x86_64.flatpak`).
+The software center can add the repository from the same `.flatpakrepo` file. Updates come with `flatpak update` or the software center. A `.flatpak` bundle per arch is also attached to each release (`flatpak install --user KuickShare-x86_64.flatpak`, or `KuickShare-aarch64.flatpak`).
+
+The same commands install the aarch64 build on a 64-bit ARM machine. It is built, smoke-tested and installed on GitHub's ARM runners, but nobody has run it on ARM hardware: Wi-Fi Direct, the hotspot and Bluetooth are untried there.
 
 | Command | Effect |
 |---|---|
@@ -147,7 +149,7 @@ Version 2.0.0 no longer ships the rpm, deb and Arch packages. Remove the package
 
 ## Verify a download
 
-Each release has five files: the AppImage, its `.zsync`, the tarball, the Flatpak bundle and `SHA256SUMS`. The workflow attests all five (a Sigstore build attestation tied to the commit and tag), and the commit inside the bundle is signed with the Flatpak repository key, fingerprint `716F76876E67220B72383C99D141D5EC71EE9E68` (the public key is [`build/flatpak/signing-key.asc`](../build/flatpak/signing-key.asc)).
+Each release has six files: the AppImage, its `.zsync`, the tarball, the Flatpak bundle of each arch (x86_64 and aarch64) and `SHA256SUMS`. The workflow attests all six (a Sigstore build attestation tied to the commit and tag), and the commit inside the bundle is signed with the Flatpak repository key, fingerprint `716F76876E67220B72383C99D141D5EC71EE9E68` (the public key is [`build/flatpak/signing-key.asc`](../build/flatpak/signing-key.asc)).
 
 | Check | Command |
 |---|---|

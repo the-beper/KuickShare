@@ -52,7 +52,8 @@ jobs:
   lint:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # build/release/simulate.sh with two release arches takes more than 10 minutes here.
+    timeout-minutes: 25
     permissions:
       contents: read
     env:
@@ -289,16 +290,13 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: build/flatpak/test-flatpak.sh "dist/KuickShare-$ARCH.flatpak"
 
-      # The repository this job built, for the update proof below (a tar: empty directories and modes matter to OSTree). The
-      # release scripts handle the x86_64 repository only so far.
+      # The repository this job built, for the update proof below (a tar: empty directories and modes matter to OSTree).
       - name: Pack the repository
-        if: matrix.arch == 'x86_64'
         run: tar -C dist -cf dist/flatpak-repo.tar flatpak-repo
 
-      - if: matrix.arch == 'x86_64'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: flatpak-repo
+          name: flatpak-repo-${{ matrix.arch }}
           path: dist/flatpak-repo.tar
           if-no-files-found: error
           retention-days: 3
@@ -306,7 +304,8 @@ jobs:
 
   # An installed client must still update to a repository finished the way a release does it. This runs on the same plain,
   # pinned runner image as the release's signing job, with the same apt packages, so the proof is about the tool versions the
-  # releases really use. Ephemeral keys, a local web server, no secret.
+  # releases really use. Ephemeral keys, a local web server, no secret. It finishes the repositories of both arches the way a
+  # release does, on this x86_64 host, and leaves the aarch64 bundle and the signed site for repo-update-arm.
   repo-update:
     needs: [changes, flatpak]
     if: needs.changes.outputs.packaging == 'true'
@@ -330,13 +329,57 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: flatpak-repo
-          path: built
+          name: flatpak-repo-x86_64
+          path: built/x86_64
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flatpak-repo-aarch64
+          path: built/aarch64
 
       - name: Repository update test
         run: |
-          tar -xf built/flatpak-repo.tar -C built
-          build/flatpak/test-repo-update.sh built/flatpak-repo
+          tar -xf built/x86_64/flatpak-repo.tar -C built/x86_64
+          tar -xf built/aarch64/flatpak-repo.tar -C built/aarch64
+          build/flatpak/test-repo-update.sh built/x86_64/flatpak-repo built/aarch64/flatpak-repo repo-update-out
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repo-update-aarch64
+          path: repo-update-out
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  # The aarch64 half of the update proof, natively: the bundle repo-update made installs and its commit is the listed one, signed by the
+  # test key, and the aarch64 ref installs from the signed site, served locally. GitHub's ARM runner is the only aarch64 host that is
+  # tried; nobody has run the app on ARM hardware.
+  repo-update-arm:
+    needs: [changes, repo-update]
+    if: needs.changes.outputs.packaging == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install flatpak and ostree
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak ostree appstream librsvg2-common
+          flatpak --version
+          ostree --version | head -n 2
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: repo-update-aarch64
+          path: repo-update-out
+
+      - name: Repository update test, aarch64 client
+        run: build/flatpak/test-repo-update.sh --client repo-update-out
 
   deny:
     needs: changes
@@ -372,7 +415,7 @@ jobs:
   # cancellation fails it.
   required:
     if: always()
-    needs: [changes, lint, gates, check, appimage, tarball, flatpak, repo-update, deny]
+    needs: [changes, lint, gates, check, appimage, tarball, flatpak, repo-update, repo-update-arm, deny]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -400,6 +443,7 @@ jobs:
               "appimage": "packaging",
               "flatpak": "packaging",
               "repo-update": "packaging",
+              "repo-update-arm": "packaging",
           }
 
           changes = needs.get("changes", {})
@@ -432,8 +476,8 @@ jobs:
                   failed = True
               rows.append((job, result, "yes" if wanted else "no", verdict))
 
-          print("%-10s %-10s %-7s %s" % ("job", "result", "needed", "verdict"))
+          print("%-16s %-10s %-7s %s" % ("job", "result", "needed", "verdict"))
           for row in rows:
-              print("%-10s %-10s %-7s %s" % row)
+              print("%-16s %-10s %-7s %s" % row)
           sys.exit(1 if failed else 0)
           PY
