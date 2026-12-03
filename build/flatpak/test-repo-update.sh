@@ -233,6 +233,10 @@ c2=$(ostree --repo="$work/s2/repo" rev-parse "$ref")
 a2=$(ostree --repo="$work/s2/repo" rev-parse "$aref")
 [ "$(awk -F'\t' -v r="$aref" '$1 == r { print $2 }' "$work/commits/aarch64/refs.txt")" = "$a2" ] || fail "the aarch64 commit of the site is not the one the build listed"
 [ -z "$(ostree --repo="$work/s2/repo" rev-parse "$a2^" 2> /dev/null)" ] || fail "the aarch64 ref is new and has a parent"
+# The appstream data of each arch, which a software center on that arch reads: written by build-update-repo for the arches it finds.
+for appstream in appstream/aarch64 appstream2/aarch64 appstream/x86_64 appstream2/x86_64; do
+    ostree --repo="$work/s2/repo" refs | grep -qxF "$appstream" || fail "the site has no $appstream"
+done
 # What the aarch64 host takes over: the bundle, its refs.txt and pins, the signed site and the public key.
 cp "$work/signed/KuickShare-aarch64.flatpak" "$out/"
 cp "$work/commits/aarch64/refs.txt" "$out/refs.txt"

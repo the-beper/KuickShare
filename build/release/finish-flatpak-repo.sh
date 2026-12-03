@@ -157,6 +157,7 @@ flatpak remote-ls --user verify > /dev/null
 # Only the refs of the arches this host runs are installed: flatpak may refuse another arch's ref (inferred), and a release must not depend
 # on it. Those refs still get the signature-checked ostree pull below, and check-bundle and post-publish install every arch natively.
 supported=$(flatpak --supported-arches) || bad_input "flatpak --supported-arches failed"
+installed=0
 while read -r ref; do
     ref_arch=$(printf '%s\n' "$ref" | cut -d/ -f3)
     if ! printf '%s\n' "$supported" | grep -qxF "$ref_arch"; then
@@ -165,7 +166,10 @@ while read -r ref; do
     fi
     # Not the loop's input: a client that reads stdin would end the loop.
     flatpak install --user --noninteractive -y --no-deps --no-related --no-deploy verify "$ref" < /dev/null
+    installed=$((installed + 1))
 done < "$tmp/ref.names"
+# A host that runs none of the release arches would skip the client's install altogether.
+[ "$installed" -gt 0 ] || fail "no app ref was installed: this host runs none of the release arches (it runs: $(printf '%s ' $supported))"
 # Flatpak does not refuse an unsigned appstream commit when it updates the appstream data (tried), so every listed head, the
 # appstream ones too, is also pulled the way ostree does with signature checks on (commits and summary).
 ostree --repo="$tmp/chk" init --mode=archive

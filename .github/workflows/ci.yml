@@ -52,7 +52,8 @@ jobs:
   lint:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # build/release/simulate.sh with two release arches takes more than 10 minutes here.
+    timeout-minutes: 25
     permissions:
       contents: read
     env:

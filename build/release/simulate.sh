@@ -3159,9 +3159,14 @@ export FAKE_FLATPAK_SUPPORTED_ARCHES
 job_finish
 check "finish passes on a host that runs both arches" rc_is 0
 check "it installed the aarch64 ref there" file_has "$w/flatpak.log" "^install --user --noninteractive -y --no-deps --no-related --no-deploy verify app/$app_id/aarch64/stable\$"
+FAKE_FLATPAK_SUPPORTED_ARCHES=riscv64
+export FAKE_FLATPAK_SUPPORTED_ARCHES
+job_finish
+check "finish fails on a host that runs none of the release arches" rc_is 1
+check "(the message says so)" out_has "no app ref was installed: this host runs none of the release arches"
 FAKE_FLATPAK_SUPPORTED_ARCHES=
 export FAKE_FLATPAK_SUPPORTED_ARCHES
-end_case "finish on an x86_64 host installs the x86_64 ref only and still pulls the aarch64 ref with signature checks; on a host of both arches it installs both"
+end_case "finish on an x86_64 host installs the x86_64 ref only and still pulls the aarch64 ref with signature checks; on a host of both arches it installs both; on a host of neither it fails"
 
 # ---- 19h. check-bundle with the bundle of the other arch ----
 make_world 98
