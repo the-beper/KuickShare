@@ -9,11 +9,12 @@
 #      stable release) and checked as publish.sh checked them (verify-assets.sh --recheck: SHA256SUMS, the set of files, the tarball
 #      VERSION, the .zsync header) and for the build attestation of this commit and tag (gh attestation verify, as publish.sh
 #      runs it).
-#   3. The Flatpak repository on Pages: its .flatpakrepo carries the pinned public key byte for byte, and the app installs from
-#      it into an empty user installation (flatpak checks the signature of the commit and summary against that key) at the
-#      version of the tag. No gh call after the first flatpak command: the token is dropped before.
+#   3. The Flatpak repository on Pages: its .flatpakrepo carries the pinned public key byte for byte, and the app of the arch of this
+#      run (KUICKSHARE_FLATPAK_ARCH) installs from it into an empty user installation (flatpak checks the signature of the commit and
+#      summary against that key) at the version of the tag. No gh call after the first flatpak command: the token is dropped before.
 # Environment (nothing from the command line):
 #   RELEASE_TAG, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN (with attestations: read)
+#   KUICKSHARE_FLATPAK_ARCH   the arch whose app is installed from Pages, one of the release arches of flatpak-lib.sh (required, no default)
 #   SITE_URL             where Pages serves the Flatpak repository (a release only: a candidate is on no site and ignores it)
 #   DOWNLOAD_BASE_URL    where the release files are downloaded from, without a trailing slash: the releases/latest/download
 #                        URL of the repository for a release, and .../releases/download/<tag> for a candidate (refused otherwise)
@@ -44,6 +45,8 @@ trap 'exit 130' INT TERM HUP
 . "$tools/build/release/flatpak-lib.sh"
 
 [ $# -eq 0 ] || bad_input "usage: post-publish.sh (everything comes from the environment)"
+need_arch
+need_host_arch
 : "${RELEASE_TAG:?}" "${GITHUB_SHA:?}" "${GITHUB_REPOSITORY:?}" "${GH_TOKEN:?}" "${DOWNLOAD_BASE_URL:?}"
 tag=$RELEASE_TAG
 repo=$GITHUB_REPOSITORY
@@ -76,7 +79,8 @@ gh release verify "$tag" --repo "$repo" > "$tmp/release-verify.log" 2>&1 \
 echo "$me: the tag is the commit of the run and $tag has a valid release attestation"
 
 mkdir "$tmp/assets"
-for name in KuickShare-x86_64.AppImage KuickShare-x86_64.AppImage.zsync KuickShare-x86_64.flatpak KuickShare-x86_64.tar.gz SHA256SUMS; do
+files=$(release_files) || fail "cannot list the release files"
+for name in $files SHA256SUMS; do
     curl -fsSL --retry 3 --retry-all-errors --max-time 600 -o "$tmp/assets/$name" "$download/$name" || fail "cannot download $download/$name"
 done
 "$tools/build/release/verify-assets.sh" --recheck "$tmp/assets" || fail "the downloaded files are not the release files"
@@ -85,7 +89,7 @@ for file in "$tmp/assets"/*; do
         --source-digest "$GITHUB_SHA" --source-ref "refs/tags/$tag" --deny-self-hosted-runners > "$tmp/attest.log" 2>&1 \
         || { sed 's/^/    /' "$tmp/attest.log" >&2; fail "$(basename "$file") as downloaded has no valid attestation for $GITHUB_SHA and $tag"; }
 done
-echo "$me: the five downloaded files match SHA256SUMS and carry the attestation of this commit and tag"
+echo "$me: the downloaded files match SHA256SUMS and carry the attestation of this commit and tag"
 if [ "$branch" = beta ]; then
     # A candidate is a published pre-release and never the latest release (publish.sh made it so; looked at again as a user sees it).
     gh api "repos/$repo/releases/tags/$tag" > "$tmp/release.json" 2> "$tmp/release.err" || { sed 's/^/    /' "$tmp/release.err" >&2; fail "cannot read the release $tag"; }

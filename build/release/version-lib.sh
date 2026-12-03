@@ -1,8 +1,23 @@
 # shellcheck shell=sh
-# Sourced by check-version.sh and version-bump.sh, so that what the bump writes is what the release reads.
+# Sourced by check-version.sh and version-bump.sh, so that what the bump writes is what the release reads, and by verify-assets.sh, publish.sh and post-publish.sh for release_files.
 # A tag is vX.Y.Z (a release, Flatpak branch stable) or vX.Y.Z-rc.N (a release candidate, N from 1 without a leading zero, branch
 # beta). Order: a candidate is below its release and above every earlier release, and candidates of one version go by N. Only the
 # X.Y.Z part is ever given to sort -V (it sorts 2.0.0 before 2.0.0-rc.1: coreutils 9.11), and only for stable tags and cores.
+# release_files: the files of a release that the build jobs make, one per line, in the order of SHA256SUMS (which is not listed): the
+# AppImage, its .zsync, the tarball, then the Flatpak bundle of every release arch (release_arches of flatpak-lib.sh, read in a
+# subshell: flatpak-lib.sh defines fail and bad_input for its own scripts). For the scripts of this folder: the folder is found
+# through $0 when this file is sourced, because they change directory later.
+release_lib_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+# A failure prints nothing and returns 1: a caller takes the list into a variable first, since $(...) inside a command loses the status.
+release_files() {
+    rf_bundles=$(
+        # shellcheck source=build/release/flatpak-lib.sh
+        . "$release_lib_dir/flatpak-lib.sh"
+        for a in $release_arches; do printf 'KuickShare-%s.flatpak\n' "$a"; done
+    ) || return 1
+    [ -n "$rf_bundles" ] || return 1
+    printf '%s\n' KuickShare-x86_64.AppImage KuickShare-x86_64.AppImage.zsync KuickShare-x86_64.tar.gz "$rf_bundles"
+}
 cargo_v() { sed -n 's/^version = "\(.*\)"/\1/p;/^\[dependencies\]/q' "$1" | head -1; }
 cmake_v() { sed -n 's/^project(kuickshare VERSION \([0-9.]*\).*/\1/p' "$1"; }
 meta_v() { sed -n 's/^ *<release version="\([^"]*\)".*/\1/p' "$1" | head -1; }

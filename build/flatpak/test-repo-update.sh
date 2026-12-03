@@ -47,6 +47,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 HOME=$work/home
 export HOME
+export KUICKSHARE_FLATPAK_ARCH=x86_64
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 mkdir -p "$HOME"
@@ -103,7 +104,7 @@ done
 # No sandbox for the icon check: it needs user namespaces, which CI runners may restrict.
 flatpak build-export --disable-sandbox "$work/changed" "$work/tree" stable
 flatpak build-commit-from --src-repo="$work/changed" --src-ref="$ref" --no-update-summary --subject="update test 2" "$work/pages/repo" "$ref"
-"$root/build/release/export-flatpak-commits.sh" "$work/pages" "$work/commits"
+"$root/build/release/export-flatpak-commits.sh" "$work/pages" "$work/commits/x86_64"
 # The checks of the scripts look at HEAD of a checkout: a one-commit repository stands in for it.
 git init -q --initial-branch=main "$work/checkout"
 git -C "$work/checkout" commit -q --allow-empty -m "Release"
@@ -120,27 +121,27 @@ export GITHUB_REPOSITORY=example/KuickShare PATH="$work/bin:$PATH"
 base=$(git -C "$work/origin.git" rev-parse gh-pages)
 mkdir "$work/ci"
 # prepare-flatpak: no key
-EXPECT_COMMITS_SHA256=$(sha256sum "$work/commits/flatpak-commits.tar" | cut -d' ' -f1) EXPECT_REFS_SHA256=$(sha256sum "$work/commits/refs.txt" | cut -d' ' -f1) \
-    GITHUB_OUTPUT=$work/ci/prepare.out "$root/build/release/prepare-flatpak-repo.sh" "$work/commits/flatpak-commits.tar" "$work/prepared"
+EXPECT_COMMITS_SHA256_X86_64=$(sha256sum "$work/commits/x86_64/flatpak-commits.tar" | cut -d' ' -f1) EXPECT_REFS_SHA256_X86_64=$(sha256sum "$work/commits/x86_64/refs.txt" | cut -d' ' -f1) \
+    GITHUB_OUTPUT=$work/ci/prepare.out "$root/build/release/prepare-flatpak-repo.sh" "$work/commits" "$work/prepared"
 EXPECT_PREPARED_SHA256=$(sed -n 's/^prepared_sha256=//p' "$work/ci/prepare.out")
 EXPECT_SIGNLIST_SHA256=$(sed -n 's/^signlist_sha256=//p' "$work/ci/prepare.out")
 # check-flatpak: the checks, without the key, on a machine of their own
 EXPECT_PREPARED_SHA256=$EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256=$EXPECT_SIGNLIST_SHA256 EXPECT_BASE_SHA=$base \
-    EXPECT_REFS_SHA256=$(sha256sum "$work/commits/refs.txt" | cut -d' ' -f1) GITHUB_OUTPUT=$work/ci/check.out EXPECT_HEADS_SHA256=$(sed -n 's/^heads_sha256=//p' "$work/ci/prepare.out") \
-    "$root/build/release/sign-flatpak-repo.sh" --check "$work/prepared/prepared.tar" "$work/prepared/sign-list.txt" "$work/commits/refs.txt" "$work/checked"
+    EXPECT_REFS_SHA256_X86_64=$(sha256sum "$work/commits/x86_64/refs.txt" | cut -d' ' -f1) GITHUB_OUTPUT=$work/ci/check.out EXPECT_HEADS_SHA256=$(sed -n 's/^heads_sha256=//p' "$work/ci/prepare.out") \
+    "$root/build/release/sign-flatpak-repo.sh" --check "$work/prepared/prepared.tar" "$work/prepared/sign-list.txt" "$work/commits" "$work/checked"
 # sign-flatpak: the checked files against the hashes of the check, prepare and build, without the key, then the key in the step that signs
 EXPECT_CHECKED_SHA256=$(sed -n 's/^checked_sha256=//p' "$work/ci/check.out") EXPECT_SIGNLIST_SHA256=$EXPECT_SIGNLIST_SHA256 \
-    EXPECT_REFS_SHA256=$(sha256sum "$work/commits/refs.txt" | cut -d' ' -f1) EXPECT_HEADS_SHA256=$(sed -n 's/^heads_sha256=//p' "$work/ci/prepare.out") \
-    "$root/build/release/sign-flatpak-repo.sh" --unpack "$work/checked/checked-repo.tar" "$work/checked/sign-list.txt" "$work/commits/refs.txt" "$work/signwork"
+    EXPECT_REFS_SHA256_X86_64=$(sha256sum "$work/commits/x86_64/refs.txt" | cut -d' ' -f1) EXPECT_HEADS_SHA256=$(sed -n 's/^heads_sha256=//p' "$work/ci/prepare.out") \
+    "$root/build/release/sign-flatpak-repo.sh" --unpack "$work/checked/checked-repo.tar" "$work/checked/sign-list.txt" "$work/commits" "$work/signwork"
 FLATPAK_GPG_PRIVATE_KEY=$(GNUPGHOME=$work/key-a gpg --batch --pinentry-mode loopback --passphrase '' --armor --export-secret-keys "$fpr_a") \
     GITHUB_OUTPUT=$work/ci/sign.out "$root/build/release/sign-flatpak-repo.sh" --sign "$work/signwork" "$work/signed-repo"
 # finish-flatpak: no key
 EXPECT_PREPARED_SHA256=$EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256=$EXPECT_SIGNLIST_SHA256 EXPECT_BASE_SHA=$base \
-    EXPECT_SIGNED_SHA256=$(sed -n 's/^signed_sha256=//p' "$work/ci/sign.out") EXPECT_REFS_SHA256=$(sha256sum "$work/commits/refs.txt" | cut -d' ' -f1) \
-    "$root/build/release/finish-flatpak-repo.sh" "$work/prepared/prepared.tar" "$work/prepared/sign-list.txt" "$work/signed-repo/signed-repo.tar" "$work/commits/refs.txt" "$work/signed"
+    EXPECT_SIGNED_SHA256=$(sed -n 's/^signed_sha256=//p' "$work/ci/sign.out") EXPECT_REFS_SHA256_X86_64=$(sha256sum "$work/commits/x86_64/refs.txt" | cut -d' ' -f1) \
+    "$root/build/release/finish-flatpak-repo.sh" "$work/prepared/prepared.tar" "$work/prepared/sign-list.txt" "$work/signed-repo/signed-repo.tar" "$work/commits" "$work/signed"
 # check-bundle: installs the bundle finish built (build/release/check-flatpak-bundle.sh) with the real flatpak and ostree
-EXPECT_SHA256_FLATPAK=$(sha256sum "$work/signed/KuickShare-x86_64.flatpak" | cut -d' ' -f1) EXPECT_REFS_SHA256=$(sha256sum "$work/commits/refs.txt" | cut -d' ' -f1) \
-    "$root/build/release/check-flatpak-bundle.sh" "$work/signed/KuickShare-x86_64.flatpak" "$work/commits/refs.txt"
+EXPECT_SHA256_FLATPAK=$(sha256sum "$work/signed/KuickShare-x86_64.flatpak" | cut -d' ' -f1) EXPECT_REFS_SHA256=$(sha256sum "$work/commits/x86_64/refs.txt" | cut -d' ' -f1) \
+    "$root/build/release/check-flatpak-bundle.sh" "$work/signed/KuickShare-x86_64.flatpak" "$work/commits/x86_64/refs.txt"
 mkdir "$work/s2"
 tar -xf "$work/signed/site.tar" -C "$work/s2"
 c2=$(ostree --repo="$work/s2/repo" rev-parse "$ref")
@@ -167,9 +168,9 @@ for variant in unsigned other-key; do
     git clone -q --depth 1 --branch gh-pages "file://$work/origin-$variant.git" "$work/pages-$variant"
     mkdir -p "$work/pages-$variant/repo/refs/heads" "$work/pages-$variant/repo/refs/mirrors" "$work/pages-$variant/repo/refs/remotes" "$work/pages-$variant/repo/tmp"
     flatpak build-commit-from --src-repo="$work/changed" --src-ref="$ref" --no-update-summary --subject="update test 3" "$work/pages-$variant/repo" "$ref"
-    "$root/build/release/export-flatpak-commits.sh" "$work/pages-$variant" "$work/commits-$variant" > /dev/null
-    if EXPECT_COMMITS_SHA256=$(sha256sum "$work/commits-$variant/flatpak-commits.tar" | cut -d' ' -f1) EXPECT_REFS_SHA256=$(sha256sum "$work/commits-$variant/refs.txt" | cut -d' ' -f1) \
-        PAGES_REMOTE=file://$work/origin-$variant.git "$root/build/release/prepare-flatpak-repo.sh" "$work/commits-$variant/flatpak-commits.tar" "$work/prepared-$variant" > "$work/prepare-$variant.log" 2>&1; then
+    "$root/build/release/export-flatpak-commits.sh" "$work/pages-$variant" "$work/commits-$variant/x86_64" > /dev/null
+    if EXPECT_COMMITS_SHA256_X86_64=$(sha256sum "$work/commits-$variant/x86_64/flatpak-commits.tar" | cut -d' ' -f1) EXPECT_REFS_SHA256_X86_64=$(sha256sum "$work/commits-$variant/x86_64/refs.txt" | cut -d' ' -f1) \
+        PAGES_REMOTE=file://$work/origin-$variant.git "$root/build/release/prepare-flatpak-repo.sh" "$work/commits-$variant" "$work/prepared-$variant" > "$work/prepare-$variant.log" 2>&1; then
         cat "$work/prepare-$variant.log"
         fail "prepare accepted a gh-pages whose ref was moved under the signed summary ($variant)"
     fi
@@ -225,23 +226,23 @@ ostree --repo="$work/beta-pages/repo" init --mode=archive-z2
 ostree --repo="$work/beta-pages/repo" pull-local "$work/changed-beta" "$beta_ref"
 (
     export KUICKSHARE_FLATPAK_BRANCH=beta
-    "$root/build/release/export-flatpak-commits.sh" "$work/beta-pages" "$work/beta-commits"
-    beta_refs=$(sha256sum "$work/beta-commits/refs.txt" | cut -d' ' -f1)
-    EXPECT_COMMITS_SHA256=$(sha256sum "$work/beta-commits/flatpak-commits.tar" | cut -d' ' -f1) EXPECT_REFS_SHA256=$beta_refs \
-        GITHUB_OUTPUT=$work/ci/beta-prepare.out "$root/build/release/prepare-flatpak-repo.sh" "$work/beta-commits/flatpak-commits.tar" "$work/beta-prepared"
+    "$root/build/release/export-flatpak-commits.sh" "$work/beta-pages" "$work/beta-commits/x86_64"
+    beta_refs=$(sha256sum "$work/beta-commits/x86_64/refs.txt" | cut -d' ' -f1)
+    EXPECT_COMMITS_SHA256_X86_64=$(sha256sum "$work/beta-commits/x86_64/flatpak-commits.tar" | cut -d' ' -f1) EXPECT_REFS_SHA256_X86_64=$beta_refs \
+        GITHUB_OUTPUT=$work/ci/beta-prepare.out "$root/build/release/prepare-flatpak-repo.sh" "$work/beta-commits" "$work/beta-prepared"
     EXPECT_PREPARED_SHA256=$(sed -n 's/^prepared_sha256=//p' "$work/ci/beta-prepare.out") EXPECT_SIGNLIST_SHA256=$(sed -n 's/^signlist_sha256=//p' "$work/ci/beta-prepare.out") \
-        EXPECT_BASE_SHA=- EXPECT_REFS_SHA256=$beta_refs GITHUB_OUTPUT=$work/ci/beta-check.out EXPECT_HEADS_SHA256=$(sed -n 's/^heads_sha256=//p' "$work/ci/beta-prepare.out") \
-        "$root/build/release/sign-flatpak-repo.sh" --check "$work/beta-prepared/prepared.tar" "$work/beta-prepared/sign-list.txt" "$work/beta-commits/refs.txt" "$work/beta-checked"
+        EXPECT_BASE_SHA=- EXPECT_REFS_SHA256_X86_64=$beta_refs GITHUB_OUTPUT=$work/ci/beta-check.out EXPECT_HEADS_SHA256=$(sed -n 's/^heads_sha256=//p' "$work/ci/beta-prepare.out") \
+        "$root/build/release/sign-flatpak-repo.sh" --check "$work/beta-prepared/prepared.tar" "$work/beta-prepared/sign-list.txt" "$work/beta-commits" "$work/beta-checked"
     EXPECT_CHECKED_SHA256=$(sed -n 's/^checked_sha256=//p' "$work/ci/beta-check.out") EXPECT_SIGNLIST_SHA256=$(sed -n 's/^signlist_sha256=//p' "$work/ci/beta-prepare.out") \
-        EXPECT_REFS_SHA256=$beta_refs EXPECT_HEADS_SHA256=$(sed -n 's/^heads_sha256=//p' "$work/ci/beta-prepare.out") \
-        "$root/build/release/sign-flatpak-repo.sh" --unpack "$work/beta-checked/checked-repo.tar" "$work/beta-checked/sign-list.txt" "$work/beta-commits/refs.txt" "$work/beta-signwork"
+        EXPECT_REFS_SHA256_X86_64=$beta_refs EXPECT_HEADS_SHA256=$(sed -n 's/^heads_sha256=//p' "$work/ci/beta-prepare.out") \
+        "$root/build/release/sign-flatpak-repo.sh" --unpack "$work/beta-checked/checked-repo.tar" "$work/beta-checked/sign-list.txt" "$work/beta-commits" "$work/beta-signwork"
     FLATPAK_GPG_PRIVATE_KEY=$(GNUPGHOME=$work/key-a gpg --batch --pinentry-mode loopback --passphrase '' --armor --export-secret-keys "$fpr_a") \
         GITHUB_OUTPUT=$work/ci/beta-sign.out "$root/build/release/sign-flatpak-repo.sh" --sign "$work/beta-signwork" "$work/beta-signed-repo"
     EXPECT_PREPARED_SHA256=$(sed -n 's/^prepared_sha256=//p' "$work/ci/beta-prepare.out") EXPECT_SIGNLIST_SHA256=$(sed -n 's/^signlist_sha256=//p' "$work/ci/beta-prepare.out") \
-        EXPECT_BASE_SHA=- EXPECT_SIGNED_SHA256=$(sed -n 's/^signed_sha256=//p' "$work/ci/beta-sign.out") EXPECT_REFS_SHA256=$beta_refs \
-        "$root/build/release/finish-flatpak-repo.sh" "$work/beta-prepared/prepared.tar" "$work/beta-prepared/sign-list.txt" "$work/beta-signed-repo/signed-repo.tar" "$work/beta-commits/refs.txt" "$work/beta-signed"
+        EXPECT_BASE_SHA=- EXPECT_SIGNED_SHA256=$(sed -n 's/^signed_sha256=//p' "$work/ci/beta-sign.out") EXPECT_REFS_SHA256_X86_64=$beta_refs \
+        "$root/build/release/finish-flatpak-repo.sh" "$work/beta-prepared/prepared.tar" "$work/beta-prepared/sign-list.txt" "$work/beta-signed-repo/signed-repo.tar" "$work/beta-commits" "$work/beta-signed"
     EXPECT_SHA256_FLATPAK=$(sha256sum "$work/beta-signed/KuickShare-x86_64.flatpak" | cut -d' ' -f1) EXPECT_REFS_SHA256=$beta_refs \
-        "$root/build/release/check-flatpak-bundle.sh" "$work/beta-signed/KuickShare-x86_64.flatpak" "$work/beta-commits/refs.txt"
+        "$root/build/release/check-flatpak-bundle.sh" "$work/beta-signed/KuickShare-x86_64.flatpak" "$work/beta-commits/x86_64/refs.txt"
 )
 [ ! -e "$work/beta-signed/site.tar" ] || fail "a candidate has a site archive"
 flatpak install --user --noninteractive -y --no-deps --no-related --bundle "$work/beta-signed/KuickShare-x86_64.flatpak"

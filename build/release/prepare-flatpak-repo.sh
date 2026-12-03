@@ -3,13 +3,14 @@
 # clone of the published repository, finishes the repository without signing it (build/flatpak/publish-repo.sh: summary,
 # appstream data, .flatpakrepo), and lists what the signing job must sign. This is where the data of the build job is
 # parsed (archive, ostree objects, appstream data), so the signing key is never present. Nothing is pushed.
-#   prepare-flatpak-repo.sh <flatpak-commits.tar> <out-dir>      writes <out-dir>/prepared.tar and <out-dir>/sign-list.txt
+#   prepare-flatpak-repo.sh <commits-dir> <out-dir>      writes <out-dir>/prepared.tar and <out-dir>/sign-list.txt
+# <commits-dir> holds <arch>/flatpak-commits.tar (export-flatpak-commits.sh) for every release arch of flatpak-lib.sh and nothing else.
 # prepared.tar holds site/, the site as it would be published but without .git and repo/tmp, the commits unsigned.
 # sign-list.txt has one `ref <TAB> commit` line for every ref that differs from the published repository: the refs of the
-# build (those of refs.txt, same commits) and the appstream refs that build-update-repo made.
-# Environment:
-#   EXPECT_COMMITS_SHA256    SHA-256 of the tar, as the build job reported it
-#   EXPECT_REFS_SHA256       SHA-256 of the refs.txt inside it, as the build job reported it
+# builds (those of their refs.txt, same commits) and the appstream refs that build-update-repo made.
+# Environment (one pin per release arch, <ARCH> in capitals, as EXPECT_COMMITS_SHA256_X86_64):
+#   EXPECT_COMMITS_SHA256_<ARCH>   SHA-256 of that arch's tar, as its build job reported it
+#   EXPECT_REFS_SHA256_<ARCH>      SHA-256 of the refs.txt inside it, as its build job reported it
 #   SITE_URL                 where Pages serves the site (goes into the .flatpakrepo)
 #   GITHUB_SHA               the commit of the run; HEAD of the checkout must be exactly it
 #   GITHUB_REPOSITORY        owner/name, required, to list the releases; also finds gh-pages unless PAGES_REMOTE (the git URL) is set
@@ -49,12 +50,12 @@ no_secret
 # The token is for gh alone: flatpak, ostree and git never see it.
 gh_token=${GH_TOKEN:-}
 unset GH_TOKEN
-[ $# -eq 2 ] || bad_input "usage: prepare-flatpak-repo.sh <flatpak-commits.tar> <out-dir>"
-: "${GITHUB_SHA:?}" "${EXPECT_COMMITS_SHA256:?}" "${EXPECT_REFS_SHA256:?}" "${SITE_URL:?}"
+[ $# -eq 2 ] || bad_input "usage: prepare-flatpak-repo.sh <commits-dir> <out-dir>"
+: "${GITHUB_SHA:?}" "${SITE_URL:?}"
 remote=${PAGES_REMOTE:-https://github.com/${GITHUB_REPOSITORY:?}.git}
 [ "$(git -C "$root" rev-parse HEAD)" = "$GITHUB_SHA" ] || fail "HEAD is not $GITHUB_SHA"
-[ -f "$1" ] || bad_input "$1 does not exist"
-tarfile=$(readlink -f "$1")
+[ -d "$1" ] || bad_input "$1 does not exist"
+commits_dir=$(cd "$1" && pwd)
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
 mkdir -m 700 "$tmp/gnupg"
@@ -62,14 +63,20 @@ GNUPGHOME=$tmp/gnupg
 export GNUPGHOME
 
 # ---- the commits ----
-check_sha256 "$tarfile" "$EXPECT_COMMITS_SHA256" "the commits archive"
-tar_safe "$tarfile" repo refs.txt
+only_arch_dirs "$commits_dir"
 mkdir "$tmp/commits"
-tar -xf "$tarfile" -C "$tmp/commits" --no-same-owner
-refs=$tmp/commits/refs.txt
-[ -f "$refs" ] || bad_input "the commits archive has no refs.txt"
-check_sha256 "$refs" "$EXPECT_REFS_SHA256" "the refs.txt of the commits archive"
-read_refs "$refs"
+for arch in $release_arches; do
+    tarfile=$commits_dir/$arch/flatpak-commits.tar
+    [ -f "$tarfile" ] || bad_input "$tarfile does not exist"
+    need_pin EXPECT_COMMITS_SHA256 "$arch"
+    check_sha256 "$tarfile" "$pin" "the commits archive of $arch"
+    tar_safe "$tarfile" repo refs.txt
+    mkdir "$tmp/commits/$arch"
+    tar -xf "$tarfile" -C "$tmp/commits/$arch" --no-same-owner
+    [ -f "$tmp/commits/$arch/refs.txt" ] || bad_input "the commits archive of $arch has no refs.txt"
+done
+read_refs_dir "$tmp/commits"
+refs=$tmp/refs.merged
 # shellcheck disable=SC2046 # refs have no spaces (read_refs)
 set -- $(cat "$tmp/ref.names")
 
@@ -173,14 +180,19 @@ if [ "$base" != - ]; then
     # gh-pages must not be older than the last published release: someone who can push only to gh-pages could bring back an
     # older, validly signed state, and a new version would be built on it. The version is read from the signed app head (the
     # first <release> of its metainfo, in the repository that was just pulled and verified), not from anything gh-pages says.
+    # Every arch that gh-pages has an app head for (x86_64 always: it is the one of the first release).
     if [ -n "$published" ]; then
         metainfo=/files/share/metainfo/$app_id.metainfo.xml
-        app_version=$({ ostree --repo="$tmp/verify" cat "published:$app_ref" "$metainfo" 2> /dev/null || ostree --repo="$tmp/verify" cat "$app_ref" "$metainfo" 2> /dev/null; } \
-            | awk '/<release / && !d { v = $0; sub(/.*version="/, "", v); sub(/".*/, "", v); print v; d = 1 }') || app_version=
-        printf '%s\n' "$app_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail "cannot read the version of the signed app head of gh-pages (metainfo, first <release>), and $published is published"
-        [ "$(printf '%s\n%s\n' "v$app_version" "$published" | sort -V | tail -n 1)" = "v$app_version" ] \
-            || fail "the app of gh-pages is at $app_version, but $published is published: gh-pages was rolled back or never updated. Restore it first (CONTRIBUTING.md, Releases, When a run fails)"
-        echo "$me: the signed app of gh-pages is at $app_version, the newest published release is $published"
+        for arch in $release_arches; do
+            pub_ref=$(app_ref_of "$arch")
+            if [ "$arch" != x86_64 ] && ! printf '%s\n' "$published_refs" | grep -qxF "$pub_ref"; then continue; fi
+            app_version=$({ ostree --repo="$tmp/verify" cat "published:$pub_ref" "$metainfo" 2> /dev/null || ostree --repo="$tmp/verify" cat "$pub_ref" "$metainfo" 2> /dev/null; } \
+                | awk '/<release / && !d { v = $0; sub(/.*version="/, "", v); sub(/".*/, "", v); print v; d = 1 }') || app_version=
+            printf '%s\n' "$app_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail "cannot read the version of the signed app head $pub_ref of gh-pages (metainfo, first <release>), and $published is published"
+            [ "$(printf '%s\n%s\n' "v$app_version" "$published" | sort -V | tail -n 1)" = "v$app_version" ] \
+                || fail "$pub_ref: the app of gh-pages is at $app_version, but $published is published: gh-pages was rolled back or never updated. Restore it first (CONTRIBUTING.md, Releases, When a run fails)"
+            echo "$me: $pub_ref: the signed app of gh-pages is at $app_version, the newest published release is $published"
+        done
     fi
 fi
 
@@ -192,7 +204,9 @@ while IFS=$tab read -r ref commit parent; do
 done < "$refs"
 ref_map "$repo" > "$tmp/refs.before"
 # --untrusted: the objects come from a build job, so ostree checks every object against its checksum.
-ostree --repo="$repo" pull-local --untrusted "$tmp/commits/repo" "$@"
+for arch in $release_arches; do
+    ostree --repo="$repo" pull-local --untrusted "$tmp/commits/$arch/repo" "$(app_ref_of "$arch")"
+done
 for ref in "$@"; do
     want=$(awk -F'\t' -v r="$ref" '$1 == r { print $2 }' "$refs")
     [ "$(ostree --repo="$repo" rev-parse "$ref")" = "$want" ] || fail "$ref is not at the exported commit after the pull"
@@ -211,13 +225,10 @@ for ref in $(ostree --repo="$repo" refs | LC_ALL=C sort); do
     new=$(ostree --repo="$repo" rev-parse "$ref")
     old=$(awk -v r="$ref" '$1 == r { print $2 }' "$tmp/refs.before")
     [ "$new" != "$old" ] || continue
-    case $ref in
-        appstream/x86_64 | appstream2/x86_64) ;;
-        *)
-            want=$(awk -F'\t' -v r="$ref" '$1 == r { print $2 }' "$refs")
-            [ "$want" = "$new" ] || fail "$ref changed, and it is neither a ref of the build nor an appstream ref"
-            ;;
-    esac
+    if ! printf '%s\n' "$ref" | grep -Eqx "$appstream_refs_re"; then
+        want=$(awk -F'\t' -v r="$ref" '$1 == r { print $2 }' "$refs")
+        [ "$want" = "$new" ] || fail "$ref changed, and it is neither a ref of the build nor an appstream ref"
+    fi
     printf '%s\t%s\n' "$ref" "$new" >> "$tmp/sign-list.txt"
 done
 for ref in "$@"; do
