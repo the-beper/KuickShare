@@ -10,17 +10,16 @@ commit_future_margin=3600
 fail() { echo "$me: $*" >&2; exit 1; }
 bad_input() { echo "${me:-flatpak-lib}: $*" >&2; exit 2; }
 stale() { echo "$me: stale base: $*" >&2; exit 3; }
-# The only ref of an arch a release exports and signs (besides the appstream refs of a stable release), and the patterns of
-# those of every release arch for grep -E.
+# The only ref of an arch a release exports and signs (besides the appstream refs of a stable release), and the grep -E patterns
+# matching the refs of every release arch.
 # KUICKSHARE_FLATPAK_BRANCH names the branch and every check follows it, so a run of one branch refuses the ref of the other: stable
 # (a release, on gh-pages) or beta (a release candidate: a repository of its own, built on no gh-pages and published nowhere but in
 # the bundle). Unset means stable; set and empty is refused, so a workflow output that got lost cannot turn a candidate into a release.
 # The Locale and Debug extensions that earlier releases signed are still on gh-pages (the Debug head at the 1.11.1 commit): they stay
 # there signed and unchanged (check_pages_base refuses to drop a ref), so check_repo_paths allows their heads (legacy_heads_re).
-# gh-pages never held another arch than x86_64, so that pattern does not follow release_arches.
-# release_arches: the arches a release builds, signs and publishes, one Flatpak bundle each. The matrices of release.yml list the
-# same arches (tests/ci/test_release_workflow.py checks it).
 app_id=io.github.the_beper.KuickShare
+# The arches a release builds, signs and publishes, one Flatpak bundle each. The matrices of release.yml list the same arches
+# (tests/ci/test_release_workflow.py checks it).
 release_arches="x86_64"
 branch=${KUICKSHARE_FLATPAK_BRANCH-stable}
 case $branch in
@@ -31,6 +30,7 @@ app_ref_of() { printf 'app/%s/%s/%s\n' "$app_id" "$1" "$branch"; }
 arches_re=$(printf '%s' "$release_arches" | tr ' ' '|')
 app_refs_re=$(printf '%s' "app/$app_id/($arches_re)/$branch" | sed 's/[.]/\\./g')
 appstream_refs_re="appstream2?/($arches_re)"
+# gh-pages never held another arch than x86_64, so this pattern does not follow release_arches.
 legacy_heads_re=$(printf '%s' "runtime/$app_id.(Locale|Debug)/x86_64/$branch" | sed 's/[.]/\\./g')
 
 # need_arch: the arch of a job that handles one (the export, the check of the bundle, post-publish), from KUICKSHARE_FLATPAK_ARCH:
@@ -45,7 +45,8 @@ need_arch() {
     app_ref=$(app_ref_of "$arch")
 }
 
-# need_host_arch: the host is of the arch need_arch set, for a job that installs that arch's Flatpak natively. flatpak never sees GH_TOKEN, which post-publish still holds when it checks the host.
+# need_host_arch: the host is of the arch need_arch set, for a job that installs that arch's Flatpak natively. GH_TOKEN is unset
+# for flatpak (post-publish still holds it here).
 need_host_arch() {
     nh_host=$(env -u GH_TOKEN flatpak --default-arch) || bad_input "flatpak --default-arch failed"
     [ "$nh_host" = "$arch" ] || bad_input "this host's default arch is $nh_host, not $arch: the bundle must be installed natively"
@@ -123,7 +124,7 @@ read_refs() {
 # read_refs_dir DIR: the refs.txt of every release arch, DIR/<arch>/refs.txt, each against its pin (EXPECT_REFS_SHA256_<ARCH>, 64
 # hex digits) and holding that arch's app ref alone (read_refs). DIR has an entry for every release arch and for nothing else, and
 # the builds must have started from the same gh-pages commit (exit 3 otherwise: one of them saw another gh-pages). Sets $base, writes
-# the refs of all arches to $tmp/ref.names and a refs.txt of the whole release (the shape of one, with the one base) to
+# the refs of all arches to $tmp/ref.names and a refs.txt of the whole release (in the format of a single refs.txt, with the shared base) to
 # $tmp/refs.merged. Only sha256sum and awk, besides the shell: --unpack runs it without ostree.
 read_refs_dir() {
     rd_base=

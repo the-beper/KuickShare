@@ -31,9 +31,9 @@ name: Release
 #
 # The release arches are the ones of release_arches in build/release/flatpak-lib.sh. build-flatpak, check-bundle and post-publish are
 # matrices over them. prepare, check, sign and finish run once and take the commits and refs of every arch by the exact name of its
-# artifact (flatpak-commits-<arch>, flatpak-refs-<arch>, each into <folder>/<arch>/), with the pins of each arch (commits_sha256_<arch>,
-# refs_sha256_<arch>, flatpak_sha256_<arch>: outputs named by arch, which every other leg sets to ''). check-bundle takes its arch's
-# asset-flatpak-<arch>; verify takes every asset-* artifact and refuses any file set but the exact one.
+# artifact (flatpak-commits-<arch>, flatpak-refs-<arch>, each into <folder>/<arch>/), with the pins of each arch. Each build leg sets
+# commits_sha256_<arch> and refs_sha256_<arch> for its own arch and leaves the others empty; finish-flatpak reports flatpak_sha256_<arch>.
+# check-bundle takes its arch's asset-flatpak-<arch>; verify takes every asset-* artifact and refuses any file set but the exact one.
 # tests/ci/test_release_workflow.py checks that the matrices and flatpak-lib.sh list the same arches.
 #
 # A release candidate differs from a release in these places, and in no other job or step:

@@ -3,12 +3,12 @@
 # A tag is vX.Y.Z (a release, Flatpak branch stable) or vX.Y.Z-rc.N (a release candidate, N from 1 without a leading zero, branch
 # beta). Order: a candidate is below its release and above every earlier release, and candidates of one version go by N. Only the
 # X.Y.Z part is ever given to sort -V (it sorts 2.0.0 before 2.0.0-rc.1: coreutils 9.11), and only for stable tags and cores.
-# release_files: the files of a release that the build jobs make, one per line, in the order of SHA256SUMS (which is not listed): the
-# AppImage, its .zsync, the tarball, then the Flatpak bundle of every release arch (release_arches of flatpak-lib.sh, read in a
-# subshell: flatpak-lib.sh defines fail and bad_input for its own scripts). For the scripts of this folder: the folder is found
-# through $0 when this file is sourced, because they change directory later.
+# Only for the scripts in this folder: the folder comes from $0 when this file is sourced, because they change directory later.
 release_lib_dir=$(CDPATH='' cd "$(dirname "$0")" && pwd)
-# A failure prints nothing and returns 1: a caller takes the list into a variable first, since $(...) inside a command loses the status.
+# release_files: the files of a release that the build jobs make, one per line, in the order of SHA256SUMS (SHA256SUMS itself is not in
+# the list): the AppImage, its .zsync, the tarball, then the Flatpak bundle of every release arch (release_arches of flatpak-lib.sh,
+# read in a subshell: flatpak-lib.sh defines fail and bad_input for its own scripts). A failure prints nothing and returns 1: a caller
+# takes the list into a variable first, since $(...) inside a command loses the status.
 release_files() {
     rf_bundles=$(
         # shellcheck source=build/release/flatpak-lib.sh
