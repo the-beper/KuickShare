@@ -5,8 +5,8 @@ usage: release-notes.py METAINFO VERSION [--repo OWNER/NAME]
 
 The notes are "## What's Changed", the items of the lists in the <description> of <release version="VERSION"> as
 bullets and, when --repo is given and an older <release> follows in the metainfo (newest first), a "Full Changelog" link
-that compares the two tags. The introductory <p> is for the software centers and is not used. Exits 1 when the metainfo
-has no such release.
+that compares the two tags, and a last paragraph saying where the AppImage lists the sources of what it bundles. The introductory <p> is for the
+software centers and is not used. Exits 1 when the metainfo has no such release.
 """
 import argparse
 import sys
@@ -42,6 +42,10 @@ def main():
     if args.repo and index + 1 < len(releases):
         previous = releases[index + 1].get("version")
         out += "\n\n**Full Changelog**: https://github.com/%s/compare/v%s...v%s" % (args.repo, previous, args.version)
+    # GPL-3 6(d) asks for directions to the source next to the object code: the release page, where the AppImage is downloaded.
+    out += ("\n\nThe AppImage bundles libraries from Arch Linux under their own licenses. After `--appimage-extract`, "
+            "`share/licenses/io.github.the_beper.KuickShare/bundled/` has their notices, and its `PACKAGES.txt` lists "
+            "their versions and sources, with the written offer of the GPL and LGPL sources.")
     print(out)
     return 0
 

@@ -10,7 +10,8 @@
 #      platform theme plasma-integration, so the app follows the host's Breeze theme) and the few QML modules
 #      the UI imports. strace mode finds what is dlopened.
 #   3. Our .mo catalogs, icons, notifyrc, metainfo, the license files (build/license-files.txt) and the AppRun hook
-#      (build/appimage/anylinux.hook: Breeze theming) are added.
+#      (build/appimage/anylinux.hook: Breeze theming) are added, and build/appimage/bundled_licenses.py adds the notices,
+#      versions and source locations of everything bundled from Arch packages.
 #   4. appimagetool writes the AppImage with update information and the .zsync file.
 # The Podman volume "kuickshare-appimage" caches the cargo registry; "podman volume rm kuickshare-appimage" clears it.
 # Nothing is installed on the host.
@@ -113,6 +114,7 @@ cp /usr/share/icons/breeze-dark/index.theme "$share/icons/breeze-dark/"
 cp -r /usr/share/color-schemes "$share/"
 
 install -m755 build/appimage/anylinux.hook "$APPDIR/bin/00-kuickshare.hook"
+python3 -I build/appimage/bundled_licenses.py "$APPDIR"
 
 mkdir -p dist
 out=KuickShare-$arch.AppImage

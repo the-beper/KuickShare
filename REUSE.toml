@@ -16,6 +16,13 @@ precedence = "override"
 SPDX-FileCopyrightText = ["2026 KuickShare contributors", "Packet contributors"]
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
+# The list of the tools quick-sharun puts into the AppImage (ours), with their MIT notices copied from their repositories.
+[[annotations]]
+path = "build/appimage/appimage-tools.txt"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 KuickShare contributors", "2025 VHSgunzo", "2026 VHSgunzo", "2024 Package Forge (Dev)", "2026 Package Forge (Dev)", "2026 Package Forge"]
+SPDX-License-Identifier = "GPL-3.0-or-later AND MIT"
+
 # The AppStream metadata is CC0, as its metadata_license says.
 [[annotations]]
 path = "data/io.github.the_beper.KuickShare.metainfo.xml"

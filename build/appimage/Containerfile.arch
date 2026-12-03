@@ -7,7 +7,8 @@
 FROM docker.io/library/archlinux:latest
 
 # quick-sharun, pinned by commit and SHA-256. It pins sharun, appimagetool, onelf and cross-libc-dlopen itself and
-# fails on a mismatch (SKIP_INTEGRITY_CHECKS is never set). Bump all of this together, after reading the diff.
+# fails on a mismatch (SKIP_INTEGRITY_CHECKS is never set). Bump all of this together, after reading the diff, and update the versions
+# and copyright lines in build/appimage/appimage-tools.txt.
 ARG QUICK_SHARUN_REV=c28bb80743106fdf08cb10fb27d19d9932eb0865
 ARG QUICK_SHARUN_SHA256=4ce6946b8d6c9d0f472d41ad533e920132de66ec58d1e3445ea4f1d27376eec7
 

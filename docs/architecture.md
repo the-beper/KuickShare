@@ -460,7 +460,7 @@ Built the [Anylinux](https://github.com/pkgforge-dev/Anylinux-AppImages) way, in
 | Runtime | The dynamic loader and libc, Qt 6 and KF6, the Qt and KF6 plugins |
 | QML | Only the modules the UI imports (`DEPLOY_QML=1` would copy about 450 MB) |
 | GPU drivers | None; the host's are used |
-| Size | About 73 MiB |
+| Size | About 75 MiB |
 
 - **Direct run.** The hook `build/appimage/anylinux.hook` (installed as `bin/00-kuickshare.hook`) lets a plain start run the bundled `kuickshare`. It sets `QT_QPA_PLATFORMTHEME=kde` (the bundle holds the Plasma platform theme and Breeze icons) so the app follows the host's theme, read from the host's `~/.config`.
 - **Core.** The shell starts `kuickshared` through its `sharun` link `$APPDIR/bin/kuickshared`, so the core uses the bundled libc. Outside the bundle the shell starts it from its own folder.
@@ -468,10 +468,11 @@ Built the [Anylinux](https://github.com/pkgforge-dev/Anylinux-AppImages) way, in
   - Detection: `APPIMAGE` names an existing file and the program is inside `APPDIR`. A tarball installation started from a terminal that inherited `APPIMAGE` is therefore not taken for the AppImage.
   - Nothing is written by itself: the first start asks once (`src/shell/integration.cpp`, an information box in `Main.qml`), and the Preferences toggles write entries on demand.
 - **Updates.** `appimagetool` embeds `gh-releases-zsync|the-beper|KuickShare|latest|KuickShare-x86_64.AppImage.zsync` (the tag of a release candidate instead of `latest`) and writes the `.zsync` file, which the release publishes.
+- **Notices.** `build/appimage/bundled_licenses.py` traces every file to its Arch package and writes `share/licenses/io.github.the_beper.KuickShare/bundled/` (versions, licenses, notices and Arch packaging sources of about 140 packages, the written offer of the GPL and LGPL sources, and the tools' notices); it fails on a file or a license it cannot account for ([THIRD_PARTY.md](../THIRD_PARTY.md#system-software-and-bundled-libraries)).
 - **Cache.** The Podman volume `kuickshare-appimage` keeps the cargo registry; each build uses a fresh `TMPDIR` because `quick-sharun` does not re-check cached files.
 - **Test.** `build/appimage/test-appimage.sh` runs the AppImage with `--appimage-extract-and-run` (no FUSE):
   - Where: bare Debian, Alpine and `nixos/nix` containers with only `dbus`, plus Ubuntu 22.04 with Xvfb and no Wayland (the main window appears within 10 s).
-  - Checks: the license files are inside (a full `--appimage-extract` into a temporary folder), the core answers on D-Bus, no QML or plugin errors, only its own data is written, and a second launch hands its files over.
+  - Checks: the license files and the notices of the bundled packages are inside (a full `--appimage-extract` into a temporary folder), the core answers on D-Bus, no QML or plugin errors, only its own data is written, and a second launch hands its files over.
 
 ### Tarball
 
