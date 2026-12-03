@@ -88,7 +88,7 @@ same "items, escaped" '<li>First item.</li>|<li>Second "item" with &lt; and &amp
 same "the old entry stays" 2 "$(grep -c '<release ' "$r/$meta")"
 same "the screenshots move from the branch to the tag" "$(shot_at v1.6.0)" "$(shots)"
 if command -v python3 > /dev/null; then
-    same "release-notes.py reads the items" "$(printf '%s\n\n%s\n%s\n\n%s' "## What's Changed" "- First item." "- Second \"item\" with < and &." "**Full Changelog**: https://github.com/o/n/compare/v1.5.0...v1.6.0")" "$(python3 -I "$here/release-notes.py" "$r/$meta" 1.6.0 --repo o/n 2>&1)"
+    same "release-notes.py reads the items" "$(printf '%s\n\n%s\n%s\n\n%s\n\n%s' "## What's Changed" "- First item." "- Second \"item\" with < and &." "**Full Changelog**: https://github.com/o/n/compare/v1.5.0...v1.6.0" "The AppImage bundles libraries from Arch Linux under their own licenses. After \`--appimage-extract\`, \`share/licenses/io.github.the_beper.KuickShare/bundled/\` has their notices, and its \`PACKAGES.txt\` lists their versions and sources, with the written offer of the GPL and LGPL sources.")" "$(python3 -I "$here/release-notes.py" "$r/$meta" 1.6.0 --repo o/n 2>&1)"
 fi
 git -C "$r" -c user.name=t -c user.email=t@t commit -qam bump
 git -C "$r" tag v1.6.0

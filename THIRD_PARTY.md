@@ -67,15 +67,18 @@ The **AppImage ships them**, so their licenses apply to that file too:
 - It bundles Qt 6, KDE Frameworks 6, Kirigami, the Plasma platform theme, the Breeze icons, glibc and the other libraries the two binaries load.
 - They are built from Arch Linux packages by `quick-sharun`, see [`build/build-appimage.sh`](build/build-appimage.sh).
 - Most are LGPL, which allows relinking: the libraries are separate files inside the AppImage and can be replaced after `--appimage-extract`.
-- The full list of bundled files is `find squashfs-root` after extracting.
+- [`build/appimage/bundled_licenses.py`](build/appimage/bundled_licenses.py) traces every bundled file to its Arch package at build time and writes `share/licenses/io.github.the_beper.KuickShare/bundled/` into the AppImage. Its `PACKAGES.txt` lists each package with its version, licenses, upstream and the Arch packaging repository at that version (its PKGBUILD and patches, and the upstream source it names), and carries the written offer of the GPL and LGPL sources for three years from the release, requested through the issue tracker. The license texts and the packages' own notices are beside it.
+- `TOOLS.txt` ([`build/appimage/appimage-tools.txt`](build/appimage/appimage-tools.txt)) covers what quick-sharun adds: sharun, its helper libraries, the AppImage runtime (uruntime) and dash, all MIT but dash (BSD-3-Clause), each with its repository (at the version used, where one is pinned). The crates linked into sharun and uruntime and the static filesystem tools inside uruntime are under their own licenses, in those repositories, and are not listed.
 
-| Software | License |
+| Software | License (as Arch declares it) |
 | --- | --- |
-| Qt 6 (Base, Declarative, SVG) | LGPL-3.0 (modules also available under GPL) |
-| KDE Frameworks 6 (KI18n, KConfig, KCoreAddons, KDBusAddons, KIO, KIconThemes) | mostly LGPL-2.0-or-later / LGPL-2.1-or-later; see each framework |
-| Kirigami | LGPL-2.0-or-later |
-| kirigami-addons | LGPL-2.0-or-later (some parts GPL/MIT; unverified per file) |
-| Breeze icon theme | LGPL-3.0-or-later |
+| Qt 6 (Base, Declarative, SVG) | LGPL-3.0-only, GPL-3.0-only |
+| KDE Frameworks 6 (KI18n, KConfig, KCoreAddons, KDBusAddons, KIO, KIconThemes) | LGPL-2.0-only, LGPL-3.0-only |
+| Kirigami | LGPL-2.0-only, LGPL-3.0-only |
+| kirigami-addons | GPL-2.0-or-later, LGPL-2.1-or-later |
+| Breeze icon theme | LGPL-3.0-or-later, LGPL-2.1-only |
+
+The full list, with the versions of a given AppImage, is its `PACKAGES.txt`.
 
 Icons are referenced by theme name and resolved from the system Breeze theme at run time; none are copied into this repository except KuickShare's own app icon.
 
