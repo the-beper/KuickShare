@@ -6,7 +6,7 @@
 # autostart entry, the tray item registers, the Dolphin entry lands in the host folder, and file
 # forwarding hands a file to the sandbox. Notifications, job progress, the file chooser and Dolphin itself need a
 # real Plasma session.
-# Usage: [KUICKSHARE_EXPECT_VERSION=1.2.3] build/flatpak/test-flatpak.sh dist/KuickShare-x86_64.flatpak
+# Usage: [KUICKSHARE_EXPECT_VERSION=1.2.3] build/flatpak/test-flatpak.sh dist/KuickShare-<arch>.flatpak
 # KUICKSHARE_EXPECT_VERSION (optional): the version `--version` must print. main.cpp has no flag of its own: it comes
 # from KAboutData::setupCommandLine, which prints "kuickshare <version>" (a "kuickshare: <version>" line is accepted too).
 set -eu

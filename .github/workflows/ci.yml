@@ -255,11 +255,20 @@ jobs:
   flatpak:
     needs: changes
     if: needs.changes.outputs.packaging == 'true'
-    # Pinned, as the release's build-flatpak, sign-flatpak and repo-update: the same podman, flatpak and ostree.
-    runs-on: ubuntu-24.04
+    # Pinned, as the release's build-flatpak, sign-flatpak and repo-update: the x86_64 leg has the same podman, flatpak and ostree.
+    # Each arch builds natively; the image is a multi-arch index, so podman pulls the one of the runner.
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -276,13 +285,18 @@ jobs:
         run: build/flatpak/build-flatpak.sh
 
       - name: Smoke test
-        run: build/flatpak/test-flatpak.sh dist/KuickShare-x86_64.flatpak
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: build/flatpak/test-flatpak.sh "dist/KuickShare-$ARCH.flatpak"
 
-      # The repository this job built, for the update proof below (a tar: empty directories and modes matter to OSTree).
+      # The repository this job built, for the update proof below (a tar: empty directories and modes matter to OSTree). The
+      # release scripts handle the x86_64 repository only so far.
       - name: Pack the repository
+        if: matrix.arch == 'x86_64'
         run: tar -C dist -cf dist/flatpak-repo.tar flatpak-repo
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: matrix.arch == 'x86_64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flatpak-repo
           path: dist/flatpak-repo.tar
