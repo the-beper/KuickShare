@@ -17,13 +17,22 @@ on:
 permissions:
   contents: read
 
+# One run at a time: with two jobs, an older run's flatpak-index finishing last would set fedora45 back to older images.
+concurrency:
+  group: images
+  cancel-in-progress: false
+
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+    # Each kuickshare-flatpak leg sets only the output of its own arch; flatpak-index joins the two.
+    outputs:
+      flatpak_amd64: ${{ steps.leg.outputs.amd64 }}
+      flatpak_arm64: ${{ steps.leg.outputs.arm64 }}
     strategy:
       fail-fast: false
       matrix:
@@ -32,14 +41,25 @@ jobs:
             file: build/Containerfile
             context: build
             tag: fedora45
+            runner: ubuntu-24.04
+          # Built natively on each arch, under a tag of its own; flatpak-index publishes the index of the two as fedora45.
           - image: kuickshare-flatpak
             file: build/flatpak/Containerfile
             context: build/flatpak
-            tag: fedora45
+            tag: fedora45-amd64
+            runner: ubuntu-24.04
+            arch: amd64
+          - image: kuickshare-flatpak
+            file: build/flatpak/Containerfile
+            context: build/flatpak
+            tag: fedora45-arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
           - image: kuickshare-appimage
             file: build/appimage/Containerfile.arch
             context: build/appimage
             tag: arch
+            runner: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,10 +83,52 @@ jobs:
           push: ${{ github.ref == 'refs/heads/main' }}
           tags: ghcr.io/the-beper/${{ matrix.image }}:${{ matrix.tag }}
 
-      # The release workflow names these images by digest. This is the line to paste there (CONTRIBUTING.md, Pinned tools).
+      # The release workflow names these images by digest. This is the line to paste there (CONTRIBUTING.md, Pinned tools), except for
+      # kuickshare-flatpak, whose line to paste is the index one of flatpak-index.
       - name: Digest
         if: github.ref == 'refs/heads/main'
         env:
           IMAGE: ghcr.io/the-beper/${{ matrix.image }}:${{ matrix.tag }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: echo "$IMAGE@$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - id: leg
+        if: github.ref == 'refs/heads/main' && matrix.image == 'kuickshare-flatpak'
+        env:
+          ARCH: ${{ matrix.arch }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "$ARCH=$DIGEST" >> "$GITHUB_OUTPUT"
+
+  # One tag and one digest for both arches: podman pulls the image of its host's arch from the index, so CI and the release
+  # name kuickshare-flatpak:fedora45 once. imagetools only writes manifests to the registry, with no emulation.
+  flatpak-index:
+    needs: build
+    # Also when another image failed: the step refuses a missing kuickshare-flatpak leg itself.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Join the kuickshare-flatpak images in one index
+        env:
+          IMAGE: ghcr.io/the-beper/kuickshare-flatpak
+          TAG: fedora45
+          AMD64: ${{ needs.build.outputs.flatpak_amd64 }}
+          ARM64: ${{ needs.build.outputs.flatpak_arm64 }}
+        run: |
+          for digest in "$AMD64" "$ARM64"; do
+            [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "a kuickshare-flatpak leg pushed no image: '$digest'" >&2; exit 1; }
+          done
+          docker buildx imagetools create --tag "$IMAGE:$TAG" "$IMAGE@$AMD64" "$IMAGE@$ARM64"
+          index=$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest}}')
+          # Attestation manifests, if any, have the platform unknown/unknown.
+          arches=$(jq -c '[.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort' <<< "$index")
+          [ "$arches" = '["amd64","arm64"]' ] || { echo "the index has the arches $arches, not amd64 and arm64" >&2; exit 1; }
+          echo "$IMAGE:$TAG@$(jq -r .digest <<< "$index")" >> "$GITHUB_STEP_SUMMARY"
