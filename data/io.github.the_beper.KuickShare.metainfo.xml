@@ -28,19 +28,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Send files to a nearby device</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/main/docs/screenshots/send-files.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.2/docs/screenshots/send-files.png</image>
     </screenshot>
     <screenshot>
       <caption>Pick the device to send to</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/main/docs/screenshots/send.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.2/docs/screenshots/send.png</image>
     </screenshot>
     <screenshot>
       <caption>Transfer history</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/main/docs/screenshots/transfers.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.2/docs/screenshots/transfers.png</image>
     </screenshot>
     <screenshot>
       <caption>Preferences</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/main/docs/screenshots/preferences.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.2/docs/screenshots/preferences.png</image>
     </screenshot>
   </screenshots>
   <keywords>
@@ -76,6 +76,18 @@
     <control>keyboard</control>
   </recommends>
   <releases>
+    <release version="2.0.0-rc.2" date="2026-12-03" type="development">
+      <description>
+        <p>A Flatpak for 64-bit ARM, untested on ARM hardware, and license notices in every package</p>
+        <ul>
+          <li>The Flatpak is also published for 64-bit ARM (aarch64); it is built and tested on GitHub's ARM runners, but nobody has run it on ARM hardware, so Wi-Fi Direct and Bluetooth are untried there</li>
+          <li>Every package carries the license texts and copyright notices of the code it contains, and the AppImage lists the versions and sources of the libraries it bundles, with a written offer of their GPL and LGPL sources</li>
+          <li>In the Flatpak, Start at login goes through the desktop's Background portal, so it needs a portal backend that has one, as Plasma's does</li>
+          <li>A Wi-Fi transfer ends after about 10 s when the phone drops its Wi-Fi Direct group, instead of 30 s for a send and 60 s for a receive</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/the-beper/KuickShare/releases/tag/v2.0.0-rc.2</url>
+    </release>
     <release version="2.0.0-rc.1" date="2026-12-01" type="development">
       <description>
         <p>Drops the rpm, deb and Arch packages, with clearer Wi-Fi join errors and a translated Flatpak bundle</p>
