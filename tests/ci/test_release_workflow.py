@@ -86,6 +86,9 @@ EXPECT_SOURCES = {
     "EXPECT_SHA256_FLATPAK_X86_64": "needs.finish-flatpak.outputs.flatpak_sha256_x86_64",
     "EXPECT_COMMITS_SHA256_X86_64": "needs.build-flatpak.outputs.commits_sha256_x86_64",
     "EXPECT_REFS_SHA256_X86_64": "needs.build-flatpak.outputs.refs_sha256_x86_64",
+    "EXPECT_SHA256_FLATPAK_AARCH64": "needs.finish-flatpak.outputs.flatpak_sha256_aarch64",
+    "EXPECT_COMMITS_SHA256_AARCH64": "needs.build-flatpak.outputs.commits_sha256_aarch64",
+    "EXPECT_REFS_SHA256_AARCH64": "needs.build-flatpak.outputs.refs_sha256_aarch64",
     # a matrix job reads the output of its own arch by name
     "EXPECT_SHA256_FLATPAK": "needs.finish-flatpak.outputs[format('flatpak_sha256_{0}', matrix.arch)]",
     "EXPECT_REFS_SHA256": "needs.build-flatpak.outputs[format('refs_sha256_{0}', matrix.arch)]",
@@ -434,16 +437,19 @@ class ReleaseWorkflow(unittest.TestCase):
                 self.assertEqual(permissions.get("attestations") == "read", name in (WRITE_JOB, POST_JOB))
                 self.assertLessEqual(set(permissions.values()), {"read", "write"})
 
-    def test_attest_has_no_checkout_and_attests_the_five_files_with_a_pinned_action(self) -> None:
+    def test_attest_has_no_checkout_and_attests_the_six_files_with_a_pinned_action(self) -> None:
         job = self.jobs[ATTEST_JOB]
         self.assertNotIn("actions/checkout", job)
         self.assertEqual(job.count("actions/attest@"), 1)
         self.assertRegex(job, r"uses: actions/attest@[0-9a-f]{40} # v\d+\.\d+\.\d+\n")
         subjects = block(normalised([step for step in steps_of(job) if "actions/attest@" in step][0]), "with", 8)
         self.assertEqual(subjects, {"subject-path": "|"})
-        for name in ("KuickShare-x86_64.AppImage", "KuickShare-x86_64.AppImage.zsync", "KuickShare-x86_64.flatpak",
-                     "KuickShare-x86_64.tar.gz", "SHA256SUMS"):
+        names = ("KuickShare-x86_64.AppImage", "KuickShare-x86_64.AppImage.zsync", "KuickShare-aarch64.flatpak", "KuickShare-x86_64.flatpak",
+                 "KuickShare-x86_64.tar.gz", "SHA256SUMS")
+        for name in names:
             self.assertIn(f"release-assets/{name}\n", job)
+        self.assertEqual(len(re.findall(r"^\s+release-assets/\S+$", job, flags=re.M)), len(names), "the subjects of the attestation")
+        self.assertIn(f'-eq {len(names)}', job, "the file count check of attest")
 
     def test_check_bundle_installs_the_bundle_and_hands_nothing_on(self) -> None:
         job = self.jobs[BUNDLE_JOB]
@@ -620,7 +626,7 @@ class ReleaseWorkflow(unittest.TestCase):
         for arch, runner in ci_matrix:
             self.assertIn(arch, RUNNERS, f"CI builds {arch}, which has no runner in RUNNERS")
             self.assertEqual(runner, RUNNERS[arch], f"CI runs {arch} on {runner}")
-        self.assertLessEqual(set(arches), {arch for arch, _ in ci_matrix}, "an arch is released that CI does not build and test")
+        self.assertEqual(sorted(arches), sorted(arch for arch, _ in ci_matrix), "the arches of the release and of CI's Flatpak matrix differ")
         for name in MATRIX_JOBS:
             with self.subTest(job=name):
                 self.assertEqual(matrix_of(self.jobs[name]), [(arch, RUNNERS[arch]) for arch in arches])

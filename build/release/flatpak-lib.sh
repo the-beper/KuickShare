@@ -20,7 +20,7 @@ stale() { echo "$me: stale base: $*" >&2; exit 3; }
 app_id=io.github.the_beper.KuickShare
 # The arches a release builds, signs and publishes, one Flatpak bundle each. The matrices of release.yml list the same arches
 # (tests/ci/test_release_workflow.py checks it).
-release_arches="x86_64"
+release_arches="x86_64 aarch64"
 branch=${KUICKSHARE_FLATPAK_BRANCH-stable}
 case $branch in
     stable | beta) ;;
