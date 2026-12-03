@@ -6,13 +6,14 @@
 # With the key at hand ostree and flatpak still read parts of the repository: the commit objects and their metadata
 # (xa.metadata), the .commitmeta2 files (xa.reachable) and the config. --check therefore reduces what they can meet before
 # the key exists, and --unpack checks it all again on the machine that holds the key.
-#   sign-flatpak-repo.sh --check <prepared.tar> <sign-list.txt> <refs.txt> <out-dir>
+#   sign-flatpak-repo.sh --check <prepared.tar> <sign-list.txt> <refs-dir> <out-dir>
 #       no secret (refused when it is set); writes <out-dir>/checked-repo.tar and <out-dir>/sign-list.txt
-#   sign-flatpak-repo.sh --unpack <checked-repo.tar> <sign-list.txt> <refs.txt> <work-dir>
+#   sign-flatpak-repo.sh --unpack <checked-repo.tar> <sign-list.txt> <refs-dir> <work-dir>
 #       no secret (refused when it is set)
 #   sign-flatpak-repo.sh --sign <work-dir> <out-dir>        the secret; writes <out-dir>/signed-repo.tar
 #   sign-flatpak-repo.sh --cleanup [<work-dir>]             an `if: always()` step
-# --check, on its own machine: the three files against the hashes the earlier jobs reported; gh-pages still where the
+# <refs-dir> holds <arch>/refs.txt, the refs.txt of every release arch's build job (flatpak-lib.sh, read_refs_dir), and nothing else.
+# --check, on its own machine: the files against the hashes the earlier jobs reported; gh-pages still where the
 # build left it (git ls-remote, ref hashes only); the archive holds plain files and directories under site/; the app ref
 # of the list is the one of refs.txt with the commit the build made; the listed heads are those of the
 # repository, they have no signature yet and each says it belongs to its own ref (ostree.ref-binding); the appstream
@@ -28,9 +29,9 @@
 # prepare made, EXPECT_HEADS_SHA256). This machine's own tar writes that tree as repo/ in checked-repo.tar, with a copy
 # of the sign list; the hash of the archive goes to the outputs of the job.
 # --unpack, keyless, with no ostree, gpg, flatpak, git or network (shell utilities only: tar, find, grep, awk, xargs,
-# sha256sum): the three files against pins that do not come from the check job alone (the archive: EXPECT_CHECKED_SHA256
+# sha256sum): the files against pins that do not come from the check job alone (the archive: EXPECT_CHECKED_SHA256
 # of check-flatpak; the sign list and the heads: EXPECT_SIGNLIST_SHA256 and EXPECT_HEADS_SHA256 of prepare-flatpak;
-# refs.txt: EXPECT_REFS_SHA256 of build-flatpak; 64 hex digits, never empty); the archive has only plain files and
+# the refs.txt of each arch: EXPECT_REFS_SHA256_<ARCH> of build-flatpak; 64 hex digits, never empty); the archive has only plain files and
 # directories under repo/; the sign list is the shape of one and agrees with refs.txt; check_tree again, as above; every
 # listed commit has no .commitmeta and refs/heads/<ref> names it. Only then does the archive go into an empty <work-dir>,
 # so a compromised check job alone cannot change what the key signs, or put an unlisted ref, head, commit or .commitmeta2
@@ -44,15 +45,15 @@
 # finish-flatpak-repo.sh compares the contents), and the whole repository is scanned for key material before it is
 # archived; the keyring is deleted, with its agent stopped, however the script ends.
 # Environment of --check:
-#   EXPECT_PREPARED_SHA256, EXPECT_SIGNLIST_SHA256, EXPECT_HEADS_SHA256, EXPECT_REFS_SHA256   as prepare-flatpak and
-#                            build-flatpak reported them
+#   EXPECT_PREPARED_SHA256, EXPECT_SIGNLIST_SHA256, EXPECT_HEADS_SHA256   as prepare-flatpak reported them
+#   EXPECT_REFS_SHA256_<ARCH>  for every release arch (X86_64), as its build-flatpak leg reported it
 #   EXPECT_BASE_SHA          the gh-pages commit the build started from ("-" when there was none)
 #   GITHUB_SHA               the commit of the run; HEAD of the checkout must be exactly it
 #   GITHUB_REPOSITORY        owner/name, to find gh-pages (or PAGES_REMOTE: the git URL)
 # Environment of --unpack:
 #   EXPECT_CHECKED_SHA256    as check-flatpak reported it
 #   EXPECT_SIGNLIST_SHA256   as prepare-flatpak reported it
-#   EXPECT_REFS_SHA256       as build-flatpak reported it
+#   EXPECT_REFS_SHA256_<ARCH>  for every release arch, as its build-flatpak leg reported it
 #   EXPECT_HEADS_SHA256      as prepare-flatpak reported it
 # Environment of all:
 #   KUICKSHARE_FLATPAK_BRANCH  (optional) stable (default) or beta, as in flatpak-lib.sh: the sign list and refs.txt may hold only the
@@ -111,18 +112,18 @@ fi
 if [ "$mode" = --check ]; then
     [ -z "$secret" ] || bad_input "FLATPAK_GPG_PRIVATE_KEY is set: --check reads data from other jobs and must run without the secret"
     unset secret
-    [ $# -eq 4 ] || bad_input "usage: sign-flatpak-repo.sh --check <prepared.tar> <sign-list.txt> <refs.txt> <out-dir>"
-    : "${GITHUB_SHA:?}" "${EXPECT_PREPARED_SHA256:?}" "${EXPECT_SIGNLIST_SHA256:?}" "${EXPECT_REFS_SHA256:?}" "${EXPECT_BASE_SHA:?}" "${EXPECT_HEADS_SHA256:?}"
+    [ $# -eq 4 ] || bad_input "usage: sign-flatpak-repo.sh --check <prepared.tar> <sign-list.txt> <refs-dir> <out-dir>"
+    : "${GITHUB_SHA:?}" "${EXPECT_PREPARED_SHA256:?}" "${EXPECT_SIGNLIST_SHA256:?}" "${EXPECT_BASE_SHA:?}" "${EXPECT_HEADS_SHA256:?}"
     remote=${PAGES_REMOTE:-https://github.com/${GITHUB_REPOSITORY:?}.git}
     [ "$(git -C "$root" rev-parse HEAD)" = "$GITHUB_SHA" ] || fail "HEAD is not $GITHUB_SHA"
-    for f in "$1" "$2" "$3"; do [ -f "$f" ] || bad_input "$f does not exist"; done
+    for f in "$1" "$2"; do [ -f "$f" ] || bad_input "$f does not exist"; done
+    [ -d "$3" ] || bad_input "$3 does not exist"
     prepared=$(readlink -f "$1")
     signlist=$(readlink -f "$2")
-    refs=$(readlink -f "$3")
     check_sha256 "$prepared" "$EXPECT_PREPARED_SHA256" "the prepared site"
     check_sha256 "$signlist" "$EXPECT_SIGNLIST_SHA256" "the sign list"
-    check_sha256 "$refs" "$EXPECT_REFS_SHA256" "refs.txt"
-    read_refs "$refs"
+    read_refs_dir "$3"
+    refs=$tmp/refs.merged
     [ "$base" = "$EXPECT_BASE_SHA" ] || bad_input "refs.txt says the build started from $base, not from $EXPECT_BASE_SHA"
 
     # gh-pages must be where the build left it, before the key is touched (the publish job checks again before it pushes). A candidate
@@ -187,23 +188,22 @@ fi
 if [ "$mode" = --unpack ]; then
     [ -z "$secret" ] || bad_input "FLATPAK_GPG_PRIVATE_KEY is set: --unpack reads data from another job and must run without the secret"
     unset secret
-    [ $# -eq 4 ] || bad_input "usage: sign-flatpak-repo.sh --unpack <checked-repo.tar> <sign-list.txt> <refs.txt> <work-dir>"
+    [ $# -eq 4 ] || bad_input "usage: sign-flatpak-repo.sh --unpack <checked-repo.tar> <sign-list.txt> <refs-dir> <work-dir>"
     pin_checked=${EXPECT_CHECKED_SHA256:-}
     pin_signlist=${EXPECT_SIGNLIST_SHA256:-}
-    pin_refs=${EXPECT_REFS_SHA256:-}
     pin_heads=${EXPECT_HEADS_SHA256:-}
-    for pin in "$pin_checked" "$pin_signlist" "$pin_refs" "$pin_heads"; do
-        printf '%s\n' "$pin" | grep -Eq '^[0-9a-f]{64}$' || bad_input "EXPECT_CHECKED_SHA256, EXPECT_SIGNLIST_SHA256, EXPECT_REFS_SHA256 and EXPECT_HEADS_SHA256 must be the hashes the earlier jobs reported (64 hex digits, not empty)"
+    for pin in "$pin_checked" "$pin_signlist" "$pin_heads"; do
+        printf '%s\n' "$pin" | grep -Eq '^[0-9a-f]{64}$' || bad_input "EXPECT_CHECKED_SHA256, EXPECT_SIGNLIST_SHA256 and EXPECT_HEADS_SHA256 must be the hashes the earlier jobs reported (64 hex digits, not empty)"
     done
-    for f in "$1" "$2" "$3"; do [ -f "$f" ] || bad_input "$f does not exist"; done
+    for f in "$1" "$2"; do [ -f "$f" ] || bad_input "$f does not exist"; done
+    [ -d "$3" ] || bad_input "$3 does not exist"
     checked=$(readlink -f "$1")
     signlist=$(readlink -f "$2")
-    refs=$(readlink -f "$3")
     check_sha256 "$checked" "$pin_checked" "the checked repository"
     check_sha256 "$signlist" "$pin_signlist" "the sign list"
-    check_sha256 "$refs" "$pin_refs" "refs.txt"
     tar_safe "$checked" repo
-    read_refs "$refs"
+    read_refs_dir "$3"
+    refs=$tmp/refs.merged
     read_signlist "$signlist" "$refs"
     [ ! -e "$4" ] || [ -z "$(ls -A "$4")" ] || bad_input "$4 is not empty"
     mkdir "$tmp/unpack"

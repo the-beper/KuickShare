@@ -1,16 +1,17 @@
 #!/bin/sh
 # Release gate 2: the files the build jobs produced are exactly the expected ones, are what the build jobs say they
 # are, and describe the version of the tag (the X.Y.Z of a release candidate vX.Y.Z-rc.N: the builds say the core).
-#   verify-assets.sh <dir>             <dir> holds the four built files and nothing else. Their SHA-256 must equal the
+#   verify-assets.sh <dir>             <dir> holds the built files (release_files in version-lib.sh) and nothing else. Their SHA-256 must equal the
 #                                      EXPECT_SHA256_* values (the hashes the build jobs computed), and the tarball and
 #                                      the zsync header describe the version of the tag and the AppImage. Writes
 #                                      <dir>/SHA256SUMS.
-#   verify-assets.sh --recheck <dir>   <dir> holds the five release files: checks them against SHA256SUMS and the
+#   verify-assets.sh --recheck <dir>   <dir> holds the release files and SHA256SUMS: checks them against SHA256SUMS and the
 #                                      structure again (the publish job runs this on what it downloaded).
 # Environment:
 #   RELEASE_TAG   the tag, vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N
 #   GITHUB_SHA    the commit of the run; HEAD must be exactly it
-#   EXPECT_SHA256_APPIMAGE, EXPECT_SHA256_ZSYNC, EXPECT_SHA256_TARBALL, EXPECT_SHA256_FLATPAK   (first mode only)
+#   EXPECT_SHA256_APPIMAGE, EXPECT_SHA256_ZSYNC, EXPECT_SHA256_TARBALL, and EXPECT_SHA256_FLATPAK_<ARCH> (X86_64) for the bundle of
+#                 every release arch   (first mode only)
 #   KUICKSHARE_ROOT  (optional) the checkout whose HEAD is compared, default the one this script is in
 # Needs sh, tar, sha256sum, sha1sum, python3. Exit codes: 0 ok, 1 a check failed, 2 bad input.
 set -eu
@@ -36,34 +37,36 @@ version=$(core_of "$RELEASE_TAG")
 appimage=KuickShare-x86_64.AppImage
 zsync=$appimage.zsync
 tarball=KuickShare-x86_64.tar.gz
-flatpak=KuickShare-x86_64.flatpak
-built_names() { printf '%s\n' "$appimage" "$flatpak" "$tarball" "$zsync"; }
+built=$(release_files) || fail "cannot list the release files"
+built_names() { printf '%s\n' "$built"; }
+nfiles=$(built_names | wc -l)
 
 # The exact set: nothing missing, nothing extra, only regular files.
 want=$(built_names | sort)
 [ "$recheck" = 0 ] || want=$( { built_names; echo SHA256SUMS; } | sort)
 have=$(find "$dir" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
 [ "$have" = "$want" ] || fail "wrong set of files in $dir. Expected: $(echo "$want" | tr '\n' ' ')Found: $(echo "$have" | tr '\n' ' ')"
-for f in "$appimage" "$zsync" "$tarball" "$flatpak"; do
+for f in $(built_names); do
     [ -f "$dir/$f" ] && [ ! -L "$dir/$f" ] || fail "$f is not a regular file"
     [ -s "$dir/$f" ] || fail "$f is empty"
 done
 
 if [ "$recheck" = 0 ]; then
-    for file in "$appimage" "$zsync" "$tarball" "$flatpak"; do
+    for file in $(built_names); do
         case $file in
-            "$appimage") var=EXPECT_SHA256_APPIMAGE expect=${EXPECT_SHA256_APPIMAGE:-} ;;
-            "$zsync") var=EXPECT_SHA256_ZSYNC expect=${EXPECT_SHA256_ZSYNC:-} ;;
-            "$tarball") var=EXPECT_SHA256_TARBALL expect=${EXPECT_SHA256_TARBALL:-} ;;
-            "$flatpak") var=EXPECT_SHA256_FLATPAK expect=${EXPECT_SHA256_FLATPAK:-} ;;
+            "$appimage") var=EXPECT_SHA256_APPIMAGE ;;
+            "$zsync") var=EXPECT_SHA256_ZSYNC ;;
+            "$tarball") var=EXPECT_SHA256_TARBALL ;;
+            KuickShare-*.flatpak) arch=${file#KuickShare-} var=EXPECT_SHA256_FLATPAK_$(printf '%s' "${arch%.flatpak}" | tr 'a-z' 'A-Z') ;;
         esac
+        eval "expect=\${$var:-}"
         [ -n "$expect" ] || { echo "verify-assets: $var is not set" >&2; exit 2; }
         actual=$(sha256sum "$dir/$file" | cut -d' ' -f1)
         [ "$actual" = "$expect" ] || fail "$file has SHA-256 $actual, the build job reported $expect"
     done
 else
     (cd "$dir" && sha256sum --check --strict --quiet SHA256SUMS) || fail "SHA256SUMS does not match the files"
-    [ "$(sed 's/^[0-9a-f]*  //' "$dir/SHA256SUMS" | sort)" = "$(built_names | sort)" ] || fail "SHA256SUMS does not list exactly the four files"
+    [ "$(sed 's/^[0-9a-f]*  //' "$dir/SHA256SUMS" | sort)" = "$(built_names | sort)" ] || fail "SHA256SUMS does not list exactly the built files"
 fi
 
 # Structure.
@@ -106,9 +109,9 @@ if fields.get("Filename") != name:
 PY
 
 if [ "$recheck" = 0 ]; then
-    (cd "$dir" && sha256sum "$appimage" "$zsync" "$tarball" "$flatpak" > SHA256SUMS)
-    echo "verify-assets: $RELEASE_TAG ($GITHUB_SHA): four files verified, SHA256SUMS written"
+    (cd "$dir" && built_names | xargs sha256sum > SHA256SUMS)
+    echo "verify-assets: $RELEASE_TAG ($GITHUB_SHA): $nfiles files verified, SHA256SUMS written"
     (cd "$dir" && cat SHA256SUMS)
 else
-    echo "verify-assets: $RELEASE_TAG: five files verified against SHA256SUMS"
+    echo "verify-assets: $RELEASE_TAG: $((nfiles + 1)) files verified against SHA256SUMS"
 fi

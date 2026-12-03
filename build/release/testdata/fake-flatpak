@@ -17,6 +17,7 @@ up the way it would for a client:
   remote-add URL    a URL under $FAKE_PAGES_URL is a .flatpakrepo served by the gh-pages branch of $FAKE_PAGES_ORIGIN: its GPGKey
                     is imported; `install` from it checks the commit as above and "installs" the metainfo of the commit
   info --show-location  where the app of a remote install was "deployed" (its metainfo is there)
+  --default-arch    prints x86_64, or $FAKE_FLATPAK_DEFAULT_ARCH
   FAKE_FLATPAK_FAIL=build-bundle   the command exits 1
   FAKE_FLATPAK_TAMPER=build-bundle build-bundle also changes a file of the repository (its config)
   FAKE_FLATPAK_VERSION=X.Y.Z       the version a remote install "deploys", instead of the one of the commit
@@ -234,7 +235,9 @@ def main():
     log(" ".join(args))
     if command in os.environ.get("FAKE_FLATPAK_FAIL", "").split(","):
         die(command + " failed on request")
-    if command == "build-bundle":
+    if command == "--default-arch":  # the arch of the host, x86_64 unless a case says otherwise
+        print(os.environ.get("FAKE_FLATPAK_DEFAULT_ARCH") or "x86_64")
+    elif command == "build-bundle":
         build_bundle(opts, positional)
     elif command == "info" and "show-location" in opts:
         base = os.path.join(os.environ["FLATPAK_USER_DIR"], "app", positional[0])

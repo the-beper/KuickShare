@@ -4,11 +4,13 @@
 # --no-deploy (Kinefin's check of this, on flatpak 1.14.6, the version of the ubuntu-24.04 runner, and on 1.16.6 and 1.18.4; not
 # repeated here), and a deployed bundle can run host triggers: that job holds no write permission, no token and no secret and
 # hands nothing on, so that whatever the bundle does when it is deployed cannot choose what a later job trusts.
-#   check-flatpak-bundle.sh <KuickShare-x86_64.flatpak> <refs.txt>
+#   check-flatpak-bundle.sh <KuickShare-<arch>.flatpak> <refs.txt>
 # It installs the bundle into a scratch user installation that has only the key embedded in it, and requires the installed app
-# commit to be the one refs.txt lists for the app ref, and that commit to be signed by the pinned key.
+# commit to be the one refs.txt (the one of the arch) lists for the app ref, and that commit to be signed by the pinned key. The
+# bundle is installed natively: the default arch of the host (flatpak --default-arch) must be the arch of the bundle.
 # Environment:
-#   EXPECT_SHA256_FLATPAK, EXPECT_REFS_SHA256   as finish-flatpak and build-flatpak reported them
+#   KUICKSHARE_FLATPAK_ARCH                     the arch of the bundle, one of the release arches of flatpak-lib.sh (required, no default)
+#   EXPECT_SHA256_FLATPAK, EXPECT_REFS_SHA256   as finish-flatpak and build-flatpak reported them for that arch
 #   GITHUB_SHA                                  the commit of the run; HEAD of the checkout must be exactly it
 #   RUNNER_TEMP                                 (optional) where scratch files go, default $TMPDIR, then /tmp
 #   SIGNING_PUBKEY                              (optional) the public key, default build/flatpak/signing-key.asc
@@ -36,7 +38,9 @@ trap 'exit 130' INT TERM HUP
 . "$tools/build/release/flatpak-lib.sh"
 
 no_secret
-[ $# -eq 2 ] || bad_input "usage: check-flatpak-bundle.sh <KuickShare-x86_64.flatpak> <refs.txt>"
+[ $# -eq 2 ] || bad_input "usage: check-flatpak-bundle.sh <KuickShare-<arch>.flatpak> <refs.txt>"
+need_arch
+need_host_arch
 : "${GITHUB_SHA:?}" "${EXPECT_SHA256_FLATPAK:?}" "${EXPECT_REFS_SHA256:?}"
 for f in "$1" "$2"; do [ -f "$f" ] || bad_input "$f does not exist"; done
 bundle=$(readlink -f "$1")
@@ -45,7 +49,7 @@ refs=$(readlink -f "$2")
 check_sha256 "$bundle" "$EXPECT_SHA256_FLATPAK" "the bundle"
 check_sha256 "$refs" "$EXPECT_REFS_SHA256" "refs.txt"
 [ "$(git -C "$root" rev-parse HEAD)" = "$GITHUB_SHA" ] || fail "HEAD is not $GITHUB_SHA"
-read_refs "$refs"
+read_refs "$refs" "$arch"
 app_commit=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $2 }' "$refs")
 printf '%s\n' "$app_commit" | grep -Eq '^[0-9a-f]{64}$' || bad_input "refs.txt has no commit for $app_ref"
 mkdir -m 700 "$tmp/gnupg"

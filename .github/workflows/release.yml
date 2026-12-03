@@ -9,8 +9,8 @@ name: Release
 #                   Flatpak branch (stable or beta), which the Flatpak jobs get as KUICKSHARE_FLATPAK_BRANCH
 #   ci-gate         the protection of the environment release-signing and no signing key outside it (a push and a manual run),
 #                   then the CI run for that commit, pushed to main, finished green (a tag push only)
-#   build-*         build and test the AppImage, the tarball and the Flatpak. No
-#                   secret, no write permission; the Flatpak commits are exported unsigned
+#   build-*         build and test the AppImage, the tarball and the Flatpak (one leg per release arch, each on a runner of its arch).
+#                   No secret, no write permission; the Flatpak commits are exported unsigned
 #   prepare-flatpak the Flatpak repository on top of gh-pages, unsigned: everything that parses the build's output. No secret
 #   check-flatpak   another keyless machine: checks everything prepare made (and gh-pages), and archives the checked repository.
 #                   No environment, no secret. Its outputs pin what the next job reads
@@ -19,15 +19,22 @@ name: Release
 #                   the listed commits and the summary and makes nothing new. Pushes nothing
 #   finish-flatpak  another machine, no secret: checks the signed repository against the prepared one and as a client with
 #                   only the public key, writes the site archive and builds the bundle of the release from the signed repository
-#   check-bundle    installs that bundle as a user would, on a machine of its own with no permission, token or secret (why:
-#                   build/release/check-flatpak-bundle.sh). No outputs, no upload
+#   check-bundle    installs each bundle as a user would, one leg per arch on a machine of its own with no permission, token or
+#                   secret (why: build/release/check-flatpak-bundle.sh). No outputs, no upload
 #   verify          the exact set of files, their hashes (the bundle is finish-flatpak's), the tarball's VERSION and the .zsync
 #                   header against the AppImage, and SHA256SUMS
 #   attest          the only job that attests: one build attestation (Sigstore) for the five release files
 #   publish         the only job with write permission: checks the attestations, then draft release, assets, gh-pages, then
 #                   publishes the release. It rebuilds nothing and can be run again after a failure
-#   post-publish    after the publication, on a clean runner: the release attestation, the downloads and the Flatpak repository
-#                   as a user gets them. A failure is an alarm, the release is public already
+#   post-publish    after the publication, on a clean runner (one leg per arch): the release attestation, the downloads and the
+#                   Flatpak repository as a user gets them. A failure is an alarm, the release is public already
+#
+# The release arches are the ones of release_arches in build/release/flatpak-lib.sh. build-flatpak, check-bundle and post-publish are
+# matrices over them. prepare, check, sign and finish run once and take the commits and refs of every arch by the exact name of its
+# artifact (flatpak-commits-<arch>, flatpak-refs-<arch>, each into <folder>/<arch>/), with the pins of each arch. Each build leg sets
+# commits_sha256_<arch> and refs_sha256_<arch> for its own arch and leaves the others empty; finish-flatpak reports flatpak_sha256_<arch>.
+# check-bundle takes its arch's asset-flatpak-<arch>; verify takes every asset-* artifact and refuses any file set but the exact one.
+# tests/ci/test_release_workflow.py checks that the matrices and flatpak-lib.sh list the same arches.
 #
 # A release candidate differs from a release in these places, and in no other job or step:
 #   validate        the tag is vX.Y.Z-rc.N and the first <release> of the metainfo is that candidate; the branch output is beta
@@ -273,13 +280,21 @@ jobs:
     # An empty value is refused by every script (flatpak-lib.sh), so a lost output cannot turn a candidate into a release.
     env:
       KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
-    runs-on: ubuntu-24.04
+      KUICKSHARE_FLATPAK_ARCH: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+    # One pair of outputs per arch, each set by the leg of that arch (empty in the others), read by arch name by the jobs that follow.
     outputs:
-      commits_sha256: ${{ steps.hash.outputs.commits }}
-      refs_sha256: ${{ steps.hash.outputs.refs }}
+      commits_sha256_x86_64: ${{ matrix.arch == 'x86_64' && steps.hash.outputs.commits || '' }}
+      refs_sha256_x86_64: ${{ matrix.arch == 'x86_64' && steps.hash.outputs.refs || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -314,7 +329,7 @@ jobs:
       - name: Smoke test
         env:
           KUICKSHARE_EXPECT_VERSION: ${{ needs.validate.outputs.version }}
-        run: build/flatpak/test-flatpak.sh dist/KuickShare-x86_64.flatpak
+        run: build/flatpak/test-flatpak.sh "dist/KuickShare-$KUICKSHARE_FLATPAK_ARCH.flatpak"
 
       # ostree of the runner image, as in prepare-flatpak: the script only copies commits between repositories.
       - name: Export the new commits
@@ -333,7 +348,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: flatpak-commits
+          name: flatpak-commits-${{ matrix.arch }}
           path: dist/flatpak-commits/flatpak-commits.tar
           if-no-files-found: error
           retention-days: 14
@@ -342,7 +357,7 @@ jobs:
       # What the build says it exported, on its own: the signing job checks the sign list against it.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: flatpak-refs
+          name: flatpak-refs-${{ matrix.arch }}
           path: dist/flatpak-commits/refs.txt
           if-no-files-found: error
           retention-days: 14
@@ -380,17 +395,17 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: flatpak-commits
-          path: flatpak-commits
+          name: flatpak-commits-x86_64
+          path: flatpak-commits/x86_64
 
       # GH_TOKEN is the read-only token of the job (contents: read): the script gives it to gh alone, to list the published releases.
       - name: Prepare the Flatpak repository (unsigned)
         id: prepare
         env:
-          EXPECT_COMMITS_SHA256: ${{ needs.build-flatpak.outputs.commits_sha256 }}
-          EXPECT_REFS_SHA256: ${{ needs.build-flatpak.outputs.refs_sha256 }}
+          EXPECT_COMMITS_SHA256_X86_64: ${{ needs.build-flatpak.outputs.commits_sha256_x86_64 }}
+          EXPECT_REFS_SHA256_X86_64: ${{ needs.build-flatpak.outputs.refs_sha256_x86_64 }}
           GH_TOKEN: ${{ github.token }}
-        run: build/release/prepare-flatpak-repo.sh flatpak-commits/flatpak-commits.tar flatpak-prepared
+        run: build/release/prepare-flatpak-repo.sh flatpak-commits flatpak-prepared
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -432,8 +447,8 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: flatpak-refs
-          path: flatpak-refs
+          name: flatpak-refs-x86_64
+          path: flatpak-refs/x86_64
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -445,10 +460,10 @@ jobs:
         env:
           EXPECT_PREPARED_SHA256: ${{ needs.prepare-flatpak.outputs.prepared_sha256 }}
           EXPECT_SIGNLIST_SHA256: ${{ needs.prepare-flatpak.outputs.signlist_sha256 }}
-          EXPECT_REFS_SHA256: ${{ needs.build-flatpak.outputs.refs_sha256 }}
+          EXPECT_REFS_SHA256_X86_64: ${{ needs.build-flatpak.outputs.refs_sha256_x86_64 }}
           EXPECT_BASE_SHA: ${{ needs.prepare-flatpak.outputs.base_sha }}
           EXPECT_HEADS_SHA256: ${{ needs.prepare-flatpak.outputs.heads_sha256 }}
-        run: build/release/sign-flatpak-repo.sh --check flatpak-prepared/prepared.tar flatpak-prepared/sign-list.txt flatpak-refs/refs.txt flatpak-checked
+        run: build/release/sign-flatpak-repo.sh --check flatpak-prepared/prepared.tar flatpak-prepared/sign-list.txt flatpak-refs flatpak-checked
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
@@ -510,8 +525,8 @@ jobs:
       # refs.txt of the build, checked against the hash of build-flatpak in the next step.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: flatpak-refs
-          path: flatpak-refs
+          name: flatpak-refs-x86_64
+          path: flatpak-refs/x86_64
 
       # The artifact of check-flatpak by its id, not by a name another job could also have used; its files are checked against
       # hashes in the next step. merge-multiple puts the two files straight into the folder.
@@ -528,9 +543,9 @@ jobs:
         env:
           EXPECT_CHECKED_SHA256: ${{ needs.check-flatpak.outputs.checked_sha256 }}
           EXPECT_SIGNLIST_SHA256: ${{ needs.prepare-flatpak.outputs.signlist_sha256 }}
-          EXPECT_REFS_SHA256: ${{ needs.build-flatpak.outputs.refs_sha256 }}
+          EXPECT_REFS_SHA256_X86_64: ${{ needs.build-flatpak.outputs.refs_sha256_x86_64 }}
           EXPECT_HEADS_SHA256: ${{ needs.prepare-flatpak.outputs.heads_sha256 }}
-        run: build/release/sign-flatpak-repo.sh --unpack flatpak-checked/checked-repo.tar flatpak-checked/sign-list.txt flatpak-refs/refs.txt "$RUNNER_TEMP/flatpak-sign-work"
+        run: build/release/sign-flatpak-repo.sh --unpack flatpak-checked/checked-repo.tar flatpak-checked/sign-list.txt flatpak-refs "$RUNNER_TEMP/flatpak-sign-work"
 
       - name: Sign the Flatpak repository
         id: sign
@@ -552,7 +567,7 @@ jobs:
 
   # No secret, another machine: trusts nothing the signing job returned. It checks that the signed repository is the prepared
   # one plus signatures, that a client with only the public key accepts it, writes the site archive for publish and builds the
-  # bundle of the release from the signed repository (asset-flatpak).
+  # bundle of every arch of the release from the signed repository (asset-flatpak-<arch>).
   finish-flatpak:
     needs: [validate, build-flatpak, prepare-flatpak, sign-flatpak]
     env:
@@ -563,7 +578,7 @@ jobs:
       contents: read
     outputs:
       site_sha256: ${{ steps.finish.outputs.site_sha256 }}
-      flatpak_sha256: ${{ steps.finish.outputs.flatpak_sha256 }}
+      flatpak_sha256_x86_64: ${{ steps.finish.outputs.flatpak_sha256_x86_64 }}
       base_sha: ${{ steps.finish.outputs.base_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -590,8 +605,8 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: flatpak-refs
-          path: flatpak-refs
+          name: flatpak-refs-x86_64
+          path: flatpak-refs/x86_64
 
       - name: Check the signed repository and write the site
         id: finish
@@ -599,9 +614,9 @@ jobs:
           EXPECT_PREPARED_SHA256: ${{ needs.prepare-flatpak.outputs.prepared_sha256 }}
           EXPECT_SIGNLIST_SHA256: ${{ needs.prepare-flatpak.outputs.signlist_sha256 }}
           EXPECT_SIGNED_SHA256: ${{ needs.sign-flatpak.outputs.signed_sha256 }}
-          EXPECT_REFS_SHA256: ${{ needs.build-flatpak.outputs.refs_sha256 }}
+          EXPECT_REFS_SHA256_X86_64: ${{ needs.build-flatpak.outputs.refs_sha256_x86_64 }}
           EXPECT_BASE_SHA: ${{ needs.prepare-flatpak.outputs.base_sha }}
-        run: build/release/finish-flatpak-repo.sh flatpak-prepared/prepared.tar flatpak-prepared/sign-list.txt flatpak-signed/signed-repo.tar flatpak-refs/refs.txt flatpak-site
+        run: build/release/finish-flatpak-repo.sh flatpak-prepared/prepared.tar flatpak-prepared/sign-list.txt flatpak-signed/signed-repo.tar flatpak-refs flatpak-site
 
       # Only a release has a site; a candidate is published as its bundle alone.
       - if: needs.validate.outputs.branch != 'beta'
@@ -615,7 +630,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: asset-flatpak
+          name: asset-flatpak-x86_64
           path: flatpak-site/KuickShare-x86_64.flatpak
           if-no-files-found: error
           retention-days: 14
@@ -628,10 +643,16 @@ jobs:
   # attested or published.
   check-bundle:
     needs: [validate, build-flatpak, finish-flatpak]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -647,20 +668,21 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: asset-flatpak
-          path: asset-flatpak
+          name: asset-flatpak-${{ matrix.arch }}
+          path: asset-flatpak/${{ matrix.arch }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: flatpak-refs
-          path: flatpak-refs
+          name: flatpak-refs-${{ matrix.arch }}
+          path: flatpak-refs/${{ matrix.arch }}
 
       - name: Install the bundle as a user and check what was installed
         env:
-          EXPECT_SHA256_FLATPAK: ${{ needs.finish-flatpak.outputs.flatpak_sha256 }}
-          EXPECT_REFS_SHA256: ${{ needs.build-flatpak.outputs.refs_sha256 }}
+          EXPECT_SHA256_FLATPAK: ${{ needs.finish-flatpak.outputs[format('flatpak_sha256_{0}', matrix.arch)] }}
+          EXPECT_REFS_SHA256: ${{ needs.build-flatpak.outputs[format('refs_sha256_{0}', matrix.arch)] }}
           KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
-        run: build/release/check-flatpak-bundle.sh asset-flatpak/KuickShare-x86_64.flatpak flatpak-refs/refs.txt
+          KUICKSHARE_FLATPAK_ARCH: ${{ matrix.arch }}
+        run: build/release/check-flatpak-bundle.sh "asset-flatpak/$KUICKSHARE_FLATPAK_ARCH/KuickShare-$KUICKSHARE_FLATPAK_ARCH.flatpak" "flatpak-refs/$KUICKSHARE_FLATPAK_ARCH/refs.txt"
 
   # The files the build jobs made and the bundle finish-flatpak made from the signed repository: the exact set, the hashes the
   # jobs reported, the tarball's VERSION, the .zsync header. Runs once the bundle is installed and checked, so what it hashes
@@ -692,7 +714,7 @@ jobs:
           EXPECT_SHA256_APPIMAGE: ${{ needs.build-appimage.outputs.appimage_sha256 }}
           EXPECT_SHA256_ZSYNC: ${{ needs.build-appimage.outputs.zsync_sha256 }}
           EXPECT_SHA256_TARBALL: ${{ needs.build-tarball.outputs.tarball_sha256 }}
-          EXPECT_SHA256_FLATPAK: ${{ needs.finish-flatpak.outputs.flatpak_sha256 }}
+          EXPECT_SHA256_FLATPAK_X86_64: ${{ needs.finish-flatpak.outputs.flatpak_sha256_x86_64 }}
         run: |
           build/release/verify-assets.sh release-assets
           echo "sums=$(sha256sum release-assets/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -801,11 +823,18 @@ jobs:
     needs: [validate, publish]
     env:
       KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
-    runs-on: ubuntu-24.04
+      KUICKSHARE_FLATPAK_ARCH: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
       contents: read
       attestations: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

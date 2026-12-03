@@ -2,11 +2,12 @@
 # Release gate 3c, keyless, on a machine of its own. Trusts nothing the signing job returned: it checks, with the public key
 # only, that the signed repository is the prepared one plus signatures, and then writes the site as a tar archive for
 # publish.sh, and the bundle of the release made from the signed repository. Nothing is pushed.
-#   finish-flatpak-repo.sh <prepared.tar> <sign-list.txt> <signed-repo.tar> <refs.txt> <out-dir>
-#                          writes <out-dir>/KuickShare-x86_64.flatpak and, for the branch stable, <out-dir>/site.tar (a candidate has no site)
+#   finish-flatpak-repo.sh <prepared.tar> <sign-list.txt> <signed-repo.tar> <refs-dir> <out-dir>
+#                          writes <out-dir>/KuickShare-<arch>.flatpak for every release arch and, for the branch stable, <out-dir>/site.tar (a
+#                          candidate has no site); <refs-dir> holds <arch>/refs.txt for every release arch (flatpak-lib.sh, read_refs_dir)
 # What it checks:
-#   - the four files against the hashes the earlier jobs reported; plain files and directories only; the sign list against
-#     the refs.txt of the build;
+#   - the files against the hashes the earlier jobs reported; plain files and directories only; the sign list against
+#     the refs.txt of the builds;
 #   - the signed repository has the same refs as the prepared one, with the same commits (so exactly the commits of the list
 #     were signed, and no ref or commit was added, moved or dropped), and the sign list is on it;
 #   - against gh-pages itself (a read-only clone at the base the build started from, which the prepare job is not
@@ -19,13 +20,13 @@
 #   - no file of the signed repository differs from the prepared one except the summary files and the signatures of the
 #     listed commits (no other object, no stray file, no config change);
 #   - a client that has only signing-key.asc accepts the summary and every listed commit (flatpak remote-add, remote-ls,
-#     install --no-deploy for the app ref; for every listed ref an ostree pull with commit and summary signatures checked);
+#     install --no-deploy for every app ref; for every listed ref an ostree pull with commit and summary signatures checked);
 #   - the GPGKey of the .flatpakrepo and the .flatpakref is exactly that key;
-#   - the bundle is built from the signed repository with that key embedded (flatpak build-bundle, runtime repository Flathub),
-#     and building it changes no file of the repository. Installing it is check-flatpak-bundle.sh, in a job of its own.
+#   - the bundle of every arch is built from the signed repository with that key embedded (flatpak build-bundle, runtime repository
+#     Flathub), and building them changes no file of the repository. Installing it is check-flatpak-bundle.sh, in a job of its own.
 # Environment:
-#   EXPECT_PREPARED_SHA256, EXPECT_SIGNLIST_SHA256, EXPECT_SIGNED_SHA256, EXPECT_REFS_SHA256   as prepare-flatpak, sign-flatpak
-#                            and build-flatpak reported them
+#   EXPECT_PREPARED_SHA256, EXPECT_SIGNLIST_SHA256, EXPECT_SIGNED_SHA256   as prepare-flatpak and sign-flatpak reported them
+#   EXPECT_REFS_SHA256_<ARCH>  for every release arch (X86_64), as its build-flatpak leg reported it
 #   SITE_URL                 where Pages serves the site (the files outside repo/ are compared with what is written for it)
 #   GITHUB_REPOSITORY        owner/name, to find gh-pages (or PAGES_REMOTE: the git URL)
 #   EXPECT_BASE_SHA          the gh-pages commit the build started from ("-" when there was none); passed on to the output
@@ -35,7 +36,7 @@
 #   KUICKSHARE_ROOT          (optional) the checkout whose HEAD is compared
 #   KUICKSHARE_FLATPAK_BRANCH  (optional) stable (default) or beta, as in flatpak-lib.sh: the ref of the build and of the sign list must be
 #                            of that branch, the bundle is made for it, and a candidate (beta) reads no gh-pages and writes no site archive
-# Refuses to run when FLATPAK_GPG_PRIVATE_KEY is set. Writes site_sha256= (stable only), flatpak_sha256= and base_sha= to $GITHUB_OUTPUT when it is set.
+# Refuses to run when FLATPAK_GPG_PRIVATE_KEY is set. Writes site_sha256= (stable only), flatpak_sha256_<arch>= for every release arch and base_sha= to $GITHUB_OUTPUT when it is set.
 # Needs flatpak, ostree, gpg 2.2+, git, tar, base64, diff. Exit codes: 0 ok, 1 a check failed, 2 bad input or the secret is
 # set, 3 gh-pages is not at the base of the build.
 set -eu
@@ -56,17 +57,18 @@ trap 'exit 130' INT TERM HUP
 . "$tools/build/release/flatpak-lib.sh"
 
 no_secret
-[ $# -eq 5 ] || bad_input "usage: finish-flatpak-repo.sh <prepared.tar> <sign-list.txt> <signed-repo.tar> <refs.txt> <out-dir>"
-: "${GITHUB_SHA:?}" "${EXPECT_PREPARED_SHA256:?}" "${EXPECT_SIGNLIST_SHA256:?}" "${EXPECT_SIGNED_SHA256:?}" "${EXPECT_REFS_SHA256:?}" "${EXPECT_BASE_SHA:?}"
+[ $# -eq 5 ] || bad_input "usage: finish-flatpak-repo.sh <prepared.tar> <sign-list.txt> <signed-repo.tar> <refs-dir> <out-dir>"
+: "${GITHUB_SHA:?}" "${EXPECT_PREPARED_SHA256:?}" "${EXPECT_SIGNLIST_SHA256:?}" "${EXPECT_SIGNED_SHA256:?}" "${EXPECT_BASE_SHA:?}"
 : "${SITE_URL:?}"
 remote=${PAGES_REMOTE:-https://github.com/${GITHUB_REPOSITORY:?}.git}
 printf '%s\n' "$EXPECT_BASE_SHA" | grep -Eq '^(-|[0-9a-f]{40})$' || bad_input "EXPECT_BASE_SHA is not a commit or -"
 [ "$(git -C "$root" rev-parse HEAD)" = "$GITHUB_SHA" ] || fail "HEAD is not $GITHUB_SHA"
-for f in "$1" "$2" "$3" "$4"; do [ -f "$f" ] || bad_input "$f does not exist"; done
+for f in "$1" "$2" "$3"; do [ -f "$f" ] || bad_input "$f does not exist"; done
+[ -d "$4" ] || bad_input "$4 does not exist"
 prepared=$(readlink -f "$1")
 signlist=$(readlink -f "$2")
 signed=$(readlink -f "$3")
-refs=$(readlink -f "$4")
+refs_dir=$(readlink -f "$4")
 mkdir -p "$5"
 out=$(cd "$5" && pwd)
 mkdir -m 700 "$tmp/gnupg"
@@ -77,8 +79,8 @@ export GNUPGHOME
 check_sha256 "$prepared" "$EXPECT_PREPARED_SHA256" "the prepared site"
 check_sha256 "$signlist" "$EXPECT_SIGNLIST_SHA256" "the sign list"
 check_sha256 "$signed" "$EXPECT_SIGNED_SHA256" "the signed repository"
-check_sha256 "$refs" "$EXPECT_REFS_SHA256" "refs.txt"
-read_refs "$refs"
+read_refs_dir "$refs_dir"
+refs=$tmp/refs.merged
 [ "$base" = "$EXPECT_BASE_SHA" ] || bad_input "refs.txt says the build started from $base, not from $EXPECT_BASE_SHA"
 tar_safe "$prepared" site
 tar_safe "$signed" repo
@@ -152,7 +154,10 @@ export FLATPAK_USER_DIR
 mkdir "$FLATPAK_USER_DIR"
 flatpak remote-add --user --gpg-import="$tmp/public.gpg" verify "file://$new"
 flatpak remote-ls --user verify > /dev/null
-flatpak install --user --noninteractive -y --no-deps --no-related --no-deploy verify "$app_ref"
+while read -r ref; do
+    # Not the loop's input: a client that reads stdin would end the loop.
+    flatpak install --user --noninteractive -y --no-deps --no-related --no-deploy verify "$ref" < /dev/null
+done < "$tmp/ref.names"
 # Flatpak does not refuse an unsigned appstream commit when it updates the appstream data (tried), so every listed head, the
 # appstream ones too, is also pulled the way ostree does with signature checks on (commits and summary).
 ostree --repo="$tmp/chk" init --mode=archive
@@ -170,32 +175,39 @@ mkdir "$old/tmp"
 # The bundle carries the public key (--gpg-keys) and the Flathub runtime repository, so that installing it without Flathub
 # configured offers to add Flathub (inferred). It is made in scratch space until the repository has been checked again below.
 mkdir "$tmp/bundle-out"
-bundle=$tmp/bundle-out/KuickShare-x86_64.flatpak
 (cd "$old" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > "$tmp/files.pre-bundle")
-flatpak build-bundle --arch=x86_64 --gpg-keys="$tmp/public.gpg" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$old" "$bundle" "$app_id" "$branch" \
-    > "$tmp/bundle.log" 2>&1 || { sed 's/^/    /' "$tmp/bundle.log" >&2; fail "flatpak build-bundle failed"; }
+for arch in $release_arches; do
+    flatpak build-bundle --arch="$arch" --gpg-keys="$tmp/public.gpg" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$old" "$tmp/bundle-out/KuickShare-$arch.flatpak" "$app_id" "$branch" \
+        > "$tmp/bundle.log" 2>&1 || { sed 's/^/    /' "$tmp/bundle.log" >&2; fail "flatpak build-bundle failed for $arch"; }
+done
 rm -rf "$old/tmp"
 no_deltas "$old"
 check_repo_entries "$old"
 check_repo_paths "$old"
 (cd "$old" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > "$tmp/files.post-bundle")
-# Building the bundle only reads the repository: no file may differ.
+# Building the bundles only reads the repository: no file may differ.
 cmp -s "$tmp/files.pre-bundle" "$tmp/files.post-bundle" || fail "flatpak build-bundle changed the repository"
-mv "$bundle" "$out/KuickShare-x86_64.flatpak"
-flatpak_sha=$(sha256sum "$out/KuickShare-x86_64.flatpak" | cut -d' ' -f1)
-# Only the site of a release goes to gh-pages: a candidate is published as its bundle alone.
+bundles=
+: > "$tmp/flatpak.sums"
+for arch in $release_arches; do
+    mv "$tmp/bundle-out/KuickShare-$arch.flatpak" "$out/KuickShare-$arch.flatpak"
+    flatpak_sha=$(sha256sum "$out/KuickShare-$arch.flatpak" | cut -d' ' -f1)
+    bundles="${bundles:+$bundles, }KuickShare-$arch.flatpak $flatpak_sha"
+    echo "flatpak_sha256_$arch=$flatpak_sha" >> "$tmp/flatpak.sums"
+done
+# Only the site of a release goes to gh-pages: a candidate is published as its bundles alone.
 site_sha=
 if [ "$branch" = stable ]; then
     tar --sort=name --owner=0 --group=0 --numeric-owner --exclude=./.git -C "$site" -cf "$out/site.tar" .
     site_sha=$(sha256sum "$out/site.tar" | cut -d' ' -f1)
-    echo "$me: site.tar $site_sha, built on gh-pages $EXPECT_BASE_SHA; KuickShare-x86_64.flatpak $flatpak_sha"
+    echo "$me: site.tar $site_sha, built on gh-pages $EXPECT_BASE_SHA; $bundles"
 else
-    echo "$me: KuickShare-x86_64.flatpak $flatpak_sha, for the branch $branch (no site archive)"
+    echo "$me: $bundles, for the branch $branch (no site archive)"
 fi
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
     {
         if [ -n "$site_sha" ]; then echo "site_sha256=$site_sha"; fi
-        echo "flatpak_sha256=$flatpak_sha"
+        cat "$tmp/flatpak.sums"
         echo "base_sha=$EXPECT_BASE_SHA"
     } >> "$GITHUB_OUTPUT"
 fi

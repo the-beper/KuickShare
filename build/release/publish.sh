@@ -2,7 +2,7 @@
 # Release gate 4, the only step that writes: publishes verified files, never rebuilds anything. It can be run again
 # after any failure; each step looks at what is already there and does only what is missing.
 #
-#   1. Checks again what it was given: the five assets against SHA256SUMS, the site archive against the hash the sign
+#   1. Checks again what it was given: the assets against SHA256SUMS, the site archive against the hash the sign
 #      job reported, that the tag still points to the commit of the run, and that every asset has a valid attestation of
 #      the release workflow for this commit and tag (gh attestation verify), before anything is written.
 #   2. Finds the release for the tag (drafts included). Creates a DRAFT when there is none, then uploads the assets that
@@ -16,7 +16,7 @@
 #      acknowledgement was lost) and the run goes on; exit 3 if either branch moved to something else, exit 1 if not.
 #   4. (a release only) Waits until Pages serves the new repo/summary and repo/summary.sig.
 #   5. Looks at the tag and at the release once more, then publishes the draft (--latest), looks at the tag a last time and
-#      checks the release again: exactly the five assets, each with its SHA-256.
+#      checks the release again: exactly the assets, each with its SHA-256.
 # The release stays a draft until the Flatpak repository is live, so a release that people can see is never incomplete.
 # A release candidate (tag vX.Y.Z-rc.N) has no site: no gh-pages push (steps 3 and 4 are skipped, and the site inputs below must be unset:
 # exit 2), the draft is created with --prerelease and published with --prerelease --latest=false, and the latest release must still be another
@@ -24,7 +24,7 @@
 #
 # Environment (nothing from the command line):
 #   RELEASE_TAG, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN (with attestations: read for gh attestation verify)
-#   ASSETS_DIR           the five release files
+#   ASSETS_DIR           the release files (release_files in version-lib.sh) and SHA256SUMS
 #   EXPECT_SUMS_SHA256   SHA-256 of SHA256SUMS, as reported by the verify job
 #   SITE_TAR             the site archive from the finish job, EXPECT_SITE_SHA256 its SHA-256 (a release only; unset for a candidate)
 #   SITE_BASE_SHA        the gh-pages commit the site was built on ("-" when there was none) (a release only; unset for a candidate)
@@ -115,9 +115,10 @@ if [ -n "${GH_TOKEN:-}" ]; then
     esac
 fi
 
-# The five assets, SHA256SUMS last: a release without it is visibly unfinished.
-set -- KuickShare-x86_64.AppImage KuickShare-x86_64.AppImage.zsync KuickShare-x86_64.flatpak KuickShare-x86_64.tar.gz \
-    SHA256SUMS
+# The assets, SHA256SUMS last: a release without it is visibly unfinished.
+files=$(release_files) || fail "cannot list the release files"
+# shellcheck disable=SC2086 # file names have no spaces
+set -- $files SHA256SUMS
 
 # ---- 1. what we were given ----
 "$tools/build/release/verify-assets.sh" --recheck "$ASSETS_DIR"
@@ -185,7 +186,7 @@ asset_matches() { # name state digest want
     [ "$(sha256_of "$tmp/dl/$1")" = "$4" ]
 }
 
-# Exactly the five assets, all complete, all equal to the local files.
+# Exactly the assets, all complete, all equal to the local files.
 check_release() {
     info=$(lookup)
     [ "$info" != none ] || fail "release $tag does not exist"

@@ -10,6 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+FLATPAK_LIB = (ROOT / "build/release/flatpak-lib.sh").read_text(encoding="utf-8")
+BUILD_FLATPAK = (ROOT / "build/flatpak/build-flatpak.sh").read_text(encoding="utf-8")
 
 JOBS = [
     "validate", "ci-gate", "build-appimage", "build-tarball", "build-flatpak", "prepare-flatpak", "check-flatpak",
@@ -23,6 +25,10 @@ WRITE_JOB = "publish"
 ATTEST_JOB = "attest"
 BUNDLE_JOB = "check-bundle"
 POST_JOB = "post-publish"
+# The Flatpak jobs that run once per release arch (a matrix), and the ones that run once for all of them.
+MATRIX_JOBS = ("build-flatpak", "check-bundle", "post-publish")
+SINGLE_FLATPAK_JOBS = ("prepare-flatpak", "check-flatpak", "sign-flatpak", "finish-flatpak")
+RUNNERS = {"x86_64": "ubuntu-24.04", "aarch64": "ubuntu-24.04-arm"}
 # The one place besides the sign step that names the secret: ci-gate asks whether a secret of that name exists outside the
 # environment (a boolean, never the value) and fails if it does.
 KEY_CHECK_STEP = "Refuse a signing key outside the environment"
@@ -77,9 +83,12 @@ EXPECT_SOURCES = {
     "EXPECT_SHA256_APPIMAGE": "needs.build-appimage.outputs.appimage_sha256",
     "EXPECT_SHA256_ZSYNC": "needs.build-appimage.outputs.zsync_sha256",
     "EXPECT_SHA256_TARBALL": "needs.build-tarball.outputs.tarball_sha256",
-    "EXPECT_SHA256_FLATPAK": "needs.finish-flatpak.outputs.flatpak_sha256",
-    "EXPECT_COMMITS_SHA256": "needs.build-flatpak.outputs.commits_sha256",
-    "EXPECT_REFS_SHA256": "needs.build-flatpak.outputs.refs_sha256",
+    "EXPECT_SHA256_FLATPAK_X86_64": "needs.finish-flatpak.outputs.flatpak_sha256_x86_64",
+    "EXPECT_COMMITS_SHA256_X86_64": "needs.build-flatpak.outputs.commits_sha256_x86_64",
+    "EXPECT_REFS_SHA256_X86_64": "needs.build-flatpak.outputs.refs_sha256_x86_64",
+    # a matrix job reads the output of its own arch by name
+    "EXPECT_SHA256_FLATPAK": "needs.finish-flatpak.outputs[format('flatpak_sha256_{0}', matrix.arch)]",
+    "EXPECT_REFS_SHA256": "needs.build-flatpak.outputs[format('refs_sha256_{0}', matrix.arch)]",
     "EXPECT_PREPARED_SHA256": "needs.prepare-flatpak.outputs.prepared_sha256",
     "EXPECT_SIGNLIST_SHA256": "needs.prepare-flatpak.outputs.signlist_sha256",
     "EXPECT_HEADS_SHA256": "needs.prepare-flatpak.outputs.heads_sha256",
@@ -99,6 +108,32 @@ PINNED_CHECKOUT = re.compile(r"^\s+uses: actions/checkout@[0-9a-f]{40}(?: #.*)?$
 
 class WorkflowParseError(AssertionError):
     """The workflow is laid out in a way this test does not read."""
+
+
+def release_arches() -> list[str]:
+    found = re.search(r'^release_arches="([a-z0-9_ ]+)"$', FLATPAK_LIB, flags=re.M)
+    if found is None:
+        raise WorkflowParseError("no release_arches=\"...\" line in build/release/flatpak-lib.sh")
+    return found.group(1).split()
+
+
+def build_flatpak_arms() -> set[str]:
+    """The arches the case of build-flatpak.sh knows (the arms before its `*)` fallback)."""
+    body = re.search(r"^case \$arch in\n(.*?)^esac$", BUILD_FLATPAK, flags=re.M | re.S)
+    if body is None:
+        raise WorkflowParseError("no `case $arch in` in build/flatpak/build-flatpak.sh")
+    return set(re.findall(r"^([a-z0-9_]+)\)$", body.group(1), flags=re.M))
+
+
+def matrix_of(job: str) -> list[tuple[str, str]]:
+    """The (arch, runner) pairs of the `include:` list of the matrix of a job."""
+    strategy = re.search(r"^    strategy:\n((?:      .*\n|\n)+)", header_of(job), flags=re.M)
+    if strategy is None:
+        raise WorkflowParseError("a matrix job without `strategy:`")
+    text = strategy.group(1)
+    if "fail-fast: false" not in text:
+        raise WorkflowParseError("a matrix without fail-fast: false")
+    return re.findall(r"^          - arch: (\S+)\n            runner: (\S+)$", text, flags=re.M)
 
 
 def without_comments(text: str) -> str:
@@ -420,15 +455,26 @@ class ReleaseWorkflow(unittest.TestCase):
         self.assertIsNone(key_of(job, "environment"))
         self.assertIsNone(re.search(r"^    env:", header_of(job), flags=re.M))
         runs = [step_run(step).strip() for step in steps_of(job) if "check-flatpak-bundle.sh" in step_run(step)]
-        self.assertEqual(runs, ["build/release/check-flatpak-bundle.sh asset-flatpak/KuickShare-x86_64.flatpak flatpak-refs/refs.txt"])
+        self.assertEqual(
+            runs,
+            ['build/release/check-flatpak-bundle.sh "asset-flatpak/$KUICKSHARE_FLATPAK_ARCH/KuickShare-$KUICKSHARE_FLATPAK_ARCH.flatpak" '
+             '"flatpak-refs/$KUICKSHARE_FLATPAK_ARCH/refs.txt"'],
+        )
+        steps = [step for step in steps_of(job) if "check-flatpak-bundle.sh" in step_run(step)]
+        self.assertEqual(step_env(steps[0]).get("KUICKSHARE_FLATPAK_ARCH"), "${{ matrix.arch }}")
 
     def test_the_release_bundle_is_made_by_finish_flatpak_from_the_signed_repository(self) -> None:
         uploads = {step_with(step).get("name"): step_with(step).get("path") for name, job in self.jobs.items()
                    for step in steps_of(job) if "upload-artifact" in step}
-        self.assertEqual(uploads["asset-flatpak"], "flatpak-site/KuickShare-x86_64.flatpak")
-        self.assertEqual(sum("name: asset-flatpak" in step for step in steps_of(self.jobs["finish-flatpak"]) if "upload-artifact" in step), 1)
-        self.assertEqual("flatpak_sha256" in outputs_of(self.jobs["build-flatpak"]), False)
-        self.assertEqual(outputs_of(self.jobs["finish-flatpak"]), {"site_sha256", "flatpak_sha256", "base_sha"})
+        arches = release_arches()
+        for arch in arches:
+            self.assertEqual(uploads[f"asset-flatpak-{arch}"], f"flatpak-site/KuickShare-{arch}.flatpak")
+        self.assertEqual(sum("name: asset-flatpak-" in step for step in steps_of(self.jobs["finish-flatpak"]) if "upload-artifact" in step), len(arches))
+        self.assertFalse(any(name.startswith("flatpak_sha256") for name in outputs_of(self.jobs["build-flatpak"])))
+        self.assertEqual(
+            outputs_of(self.jobs["finish-flatpak"]),
+            {"site_sha256", "base_sha"} | {f"flatpak_sha256_{arch}" for arch in arches},
+        )
 
     def test_the_protection_of_the_signing_environment_is_checked_before_the_ci_wait_and_before_the_key(self) -> None:
         for name, only_push_after in (("ci-gate", True), (SIGN_JOB, False)):
@@ -554,11 +600,53 @@ class ReleaseWorkflow(unittest.TestCase):
                 for var, value in consumer_pins.items():
                     self.assertIn(var, EXPECT_SOURCES)
                     self.assertEqual(value, "${{ %s }}" % EXPECT_SOURCES[var], var)
-                    _, producer, _, output = EXPECT_SOURCES[var].split(".")
+                    source = re.fullmatch(r"needs\.([a-z-]+)\.outputs(?:\.(\w+)|\[format\('(\w+)_\{0\}', matrix\.arch\)\])", EXPECT_SOURCES[var])
+                    self.assertIsNotNone(source, EXPECT_SOURCES[var])
+                    producer = source.group(1)
+                    # a matrix job reads the output of its own arch: every arch of its matrix must have one
+                    outputs = [source.group(2)] if source.group(2) else [f"{source.group(3)}_{arch}" for arch, _ in matrix_of(job)]
                     self.assertIn(producer, needs_of(job), f"{var} is read from {producer}, which this job does not need")
-                    self.assertIn(output, outputs_of(self.jobs[producer]), f"{producer} has no output {output}")
+                    for output in outputs:
+                        self.assertIn(output, outputs_of(self.jobs[producer]), f"{producer} has no output {output}")
                     used.add(var)
         self.assertEqual(used, set(EXPECT_SOURCES), "a pin in the table that no job reads")
+
+    def test_the_release_arches_agree(self) -> None:
+        arches = release_arches()
+        self.assertTrue(arches)
+        self.assertLessEqual(set(arches), build_flatpak_arms(), "an arch is released that build-flatpak.sh cannot build")
+        ci = without_comments((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+        ci_matrix = re.findall(r"^          - arch: (\S+)\n            runner: (\S+)$", ci, flags=re.M)
+        for arch, runner in ci_matrix:
+            self.assertIn(arch, RUNNERS, f"CI builds {arch}, which has no runner in RUNNERS")
+            self.assertEqual(runner, RUNNERS[arch], f"CI runs {arch} on {runner}")
+        self.assertLessEqual(set(arches), {arch for arch, _ in ci_matrix}, "an arch is released that CI does not build and test")
+        for name in MATRIX_JOBS:
+            with self.subTest(job=name):
+                self.assertEqual(matrix_of(self.jobs[name]), [(arch, RUNNERS[arch]) for arch in arches])
+                self.assertEqual(key_of(self.jobs[name], "runs-on"), "${{ matrix.runner }}")
+        for name in SINGLE_FLATPAK_JOBS:
+            with self.subTest(job=name):
+                self.assertEqual(key_of(self.jobs[name], "runs-on"), "ubuntu-24.04")
+                self.assertNotIn("strategy:", header_of(self.jobs[name]))
+        # every arch has its own artifacts and pins in the jobs that run once
+        for arch in arches:
+            for name, artifact in (("prepare-flatpak", "flatpak-commits"), ("check-flatpak", "flatpak-refs"), (SIGN_JOB, "flatpak-refs"),
+                                   ("finish-flatpak", "flatpak-refs")):
+                downloads = [step_with(step) for step in steps_of(self.jobs[name]) if "download-artifact" in step]
+                self.assertIn({"name": f"{artifact}-{arch}", "path": f"{artifact}/{arch}"}, downloads, f"{name}: {artifact}-{arch}")
+        # each output named by arch takes its value from the leg of that arch, and every arch has both outputs
+        build_outputs = block(header_of(self.jobs["build-flatpak"]), "outputs", 4)
+        self.assertEqual(set(build_outputs), {f"{kind}_sha256_{arch}" for kind in ("commits", "refs") for arch in arches})
+        for name, value in build_outputs.items():
+            arch = name.rsplit("_sha256_", 1)[1]
+            kind = name.split("_sha256_", 1)[0]
+            self.assertEqual(value, "${{ matrix.arch == '%s' && steps.hash.outputs.%s || '' }}" % (arch, kind), name)
+        # no download of the Flatpak files of the arches by a pattern or an id the build did not name
+        for name, job in self.jobs.items():
+            for step in steps_of(job):
+                if "download-artifact" in step and name != "verify":
+                    self.assertNotIn("pattern:", step, f"{name} downloads by a pattern")
 
     def test_every_checkout_is_pinned_and_keeps_no_credentials(self) -> None:
         checkouts = 0

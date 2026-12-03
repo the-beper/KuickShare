@@ -46,13 +46,14 @@ mkdir -m 700 "$GNUPGHOME"
 
 rel=$repo_root/build/release
 app_id=io.github.the_beper.KuickShare
-total=70
+total=72
 n=0
 passed=0
 failed=0
 case_failed=0
 diag=
 rc=0
+zero64=$(printf '%064d' 0)
 
 # ---- test harness ----
 run() { # run a command, keep its output in $work/last.out and in the log of everything, its status in $rc
@@ -218,6 +219,8 @@ XML
     FAKE_FLATPAK_FAIL=
     FAKE_FLATPAK_TAMPER=
     FAKE_FLATPAK_VERSION=
+    FAKE_FLATPAK_DEFAULT_ARCH=
+    KUICKSHARE_FLATPAK_ARCH=x86_64
     FAKE_OSTREE_LOG=$w/ostree.log
     FAKE_OSTREE_ORPHAN=
     FAKE_FLATPAK_LOG=$w/flatpak.log
@@ -225,10 +228,11 @@ XML
     export PAGES_WAIT_SECS PAGES_POLL_INTERVAL LIST_WAIT_SECS LIST_POLL_INTERVAL FAKE_GH_LIST_LAG FAKE_GH_STATE FAKE_GH_LOG FAKE_GH_ORIGIN FAKE_GH_FAIL FAKE_GH_PARTIAL FAKE_GH_NO_DIGEST
     export FAKE_PAGES_ORIGIN FAKE_PAGES_URL FAKE_PAGES_STALE FAKE_OSTREE_LOG FAKE_OSTREE_ORPHAN FAKE_FLATPAK_LOG
     export FAKE_GH_ON_UPLOAD DOWNLOAD_BASE_URL FAKE_DOWNLOAD_URL FAKE_DOWNLOAD_TAG FAKE_PAGES_ON_POLL FAKE_FLATPAK_FAIL FAKE_FLATPAK_TAMPER FAKE_FLATPAK_VERSION
+    export FAKE_FLATPAK_DEFAULT_ARCH KUICKSHARE_FLATPAK_ARCH
     unset FAKE_GH_ATTESTED FAKE_GH_ATTEST_COMMIT FAKE_GH_ATTEST_REF KUICKSHARE_FLATPAK_BRANCH
     : > "$FAKE_GH_LOG"
     echo '{"next_id": 1, "releases": [], "latest": null}' > "$FAKE_GH_STATE"
-    unset EXPECT_SHA256_APPIMAGE EXPECT_SHA256_ZSYNC EXPECT_SHA256_TARBALL EXPECT_SHA256_FLATPAK
+    unset EXPECT_SHA256_APPIMAGE EXPECT_SHA256_ZSYNC EXPECT_SHA256_TARBALL EXPECT_SHA256_FLATPAK_X86_64
     drop_secret
 
     # The published repository (gh-pages): version 1.2.2, signed with key A, as the live one is.
@@ -252,7 +256,7 @@ build_jobs() {
     rm -rf "$w/pages" "$w/commits" "$w/dist"
     git clone -q --depth 1 --branch gh-pages "file://$origin" "$w/pages"
     ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "built 1.2.3" > /dev/null
-    run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits"
+    run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits/x86_64"
     make_assets "$w/dist" 1.2.3
     job_prepare
 }
@@ -260,8 +264,8 @@ hashes_of_dist() {
     EXPECT_SHA256_APPIMAGE=$(sha256_of "$w/dist/KuickShare-x86_64.AppImage")
     EXPECT_SHA256_ZSYNC=$(sha256_of "$w/dist/KuickShare-x86_64.AppImage.zsync")
     EXPECT_SHA256_TARBALL=$(sha256_of "$w/dist/KuickShare-x86_64.tar.gz")
-    EXPECT_SHA256_FLATPAK=$(sha256_of "$w/dist/KuickShare-x86_64.flatpak")
-    export EXPECT_SHA256_APPIMAGE EXPECT_SHA256_ZSYNC EXPECT_SHA256_TARBALL EXPECT_SHA256_FLATPAK
+    EXPECT_SHA256_FLATPAK_X86_64=$(sha256_of "$w/dist/KuickShare-x86_64.flatpak")
+    export EXPECT_SHA256_APPIMAGE EXPECT_SHA256_ZSYNC EXPECT_SHA256_TARBALL EXPECT_SHA256_FLATPAK_X86_64
 }
 
 # The jobs after the build, each leaves its status in $rc.
@@ -275,10 +279,10 @@ job_verify() {
 }
 job_prepare() { # the keyless job that finishes the repository unsigned
     rm -rf "$w/prepared" "$w/prepare.gho"
-    EXPECT_COMMITS_SHA256=$(sha256_of "$w/commits/flatpak-commits.tar")
-    EXPECT_REFS_SHA256=$(sha256_of "$w/commits/refs.txt")
-    export EXPECT_COMMITS_SHA256 EXPECT_REFS_SHA256
-    run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits/flatpak-commits.tar" "$w/prepared"
+    EXPECT_COMMITS_SHA256_X86_64=$(sha256_of "$w/commits/x86_64/flatpak-commits.tar")
+    EXPECT_REFS_SHA256_X86_64=$(sha256_of "$w/commits/x86_64/refs.txt")
+    export EXPECT_COMMITS_SHA256_X86_64 EXPECT_REFS_SHA256_X86_64
+    run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits" "$w/prepared"
     cp "$work/last.out" "$w/prepare.out"
 }
 # The jobs check-flatpak (--check, no secret, from the files of prepare and the hashes it reported), sign-flatpak (--unpack
@@ -289,20 +293,20 @@ job_check() {
     rm -rf "$w/checked" "$w/signwork" "$w/signed-repo" "$w/signed" "$w/check.gho" "$w/sign.gho"
     EXPECT_PREPARED_SHA256=$(out_of "$w/prepare.gho" prepared_sha256)
     EXPECT_SIGNLIST_SHA256=$(out_of "$w/prepare.gho" signlist_sha256)
-    EXPECT_REFS_SHA256=$(sha256_of "$w/commits/refs.txt")
+    EXPECT_REFS_SHA256_X86_64=$(sha256_of "$w/commits/x86_64/refs.txt")
     EXPECT_BASE_SHA=$(out_of "$w/prepare.gho" base_sha)
     EXPECT_HEADS_SHA256=$(out_of "$w/prepare.gho" heads_sha256)
-    export EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256 EXPECT_REFS_SHA256 EXPECT_BASE_SHA EXPECT_HEADS_SHA256
-    run env GITHUB_OUTPUT="$w/check.gho" "$rel/sign-flatpak-repo.sh" --check "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/commits/refs.txt" "$w/checked"
+    export EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256 EXPECT_REFS_SHA256_X86_64 EXPECT_BASE_SHA EXPECT_HEADS_SHA256
+    run env GITHUB_OUTPUT="$w/check.gho" "$rel/sign-flatpak-repo.sh" --check "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/commits" "$w/checked"
 }
 # What the sign job has: the artifact of the check job with the hash of its output, the build's refs.txt, and the hashes that
 # prepare-flatpak and build-flatpak reported for the sign list and refs.txt; not the prepared site, not the environment of the check.
 sign_side() { run env -u EXPECT_PREPARED_SHA256 -u EXPECT_BASE_SHA "$@"; }
 unpack_pinned() { # <checked-repo.tar hash> <sign list hash> [<refs.txt hash> [<heads hash>]]: the keyless step of the sign job, with the pins it was given
     rm -rf "$w/signwork"
-    sign_side EXPECT_CHECKED_SHA256="$1" EXPECT_SIGNLIST_SHA256="$2" EXPECT_REFS_SHA256="${3-$(sha256_of "$w/commits/refs.txt")}" \
+    sign_side EXPECT_CHECKED_SHA256="$1" EXPECT_SIGNLIST_SHA256="$2" EXPECT_REFS_SHA256_X86_64="${3-$(sha256_of "$w/commits/x86_64/refs.txt")}" \
         EXPECT_HEADS_SHA256="${4-$(out_of "$w/prepare.gho" heads_sha256)}" \
-        "$rel/sign-flatpak-repo.sh" --unpack "$w/checked/checked-repo.tar" "$w/checked/sign-list.txt" "$w/commits/refs.txt" "$w/signwork"
+        "$rel/sign-flatpak-repo.sh" --unpack "$w/checked/checked-repo.tar" "$w/checked/sign-list.txt" "$w/commits" "$w/signwork"
 }
 job_unpack() { unpack_pinned "$(out_of "$w/check.gho" checked_sha256)" "$(out_of "$w/prepare.gho" signlist_sha256)"; }
 job_sign_step() { # <key name>: the step with the secret
@@ -318,20 +322,20 @@ job_finish() {
     EXPECT_PREPARED_SHA256=$(out_of "$w/prepare.gho" prepared_sha256)
     EXPECT_SIGNLIST_SHA256=$(out_of "$w/prepare.gho" signlist_sha256)
     EXPECT_SIGNED_SHA256=$(out_of "$w/sign.gho" signed_sha256)
-    EXPECT_REFS_SHA256=$(sha256_of "$w/commits/refs.txt")
+    EXPECT_REFS_SHA256_X86_64=$(sha256_of "$w/commits/x86_64/refs.txt")
     EXPECT_BASE_SHA=$(out_of "$w/prepare.gho" base_sha)
-    export EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256 EXPECT_SIGNED_SHA256 EXPECT_REFS_SHA256 EXPECT_BASE_SHA
-    run env GITHUB_OUTPUT="$w/finish.gho" "$rel/finish-flatpak-repo.sh" "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/signed-repo/signed-repo.tar" "$w/commits/refs.txt" "$w/signed"
+    export EXPECT_PREPARED_SHA256 EXPECT_SIGNLIST_SHA256 EXPECT_SIGNED_SHA256 EXPECT_REFS_SHA256_X86_64 EXPECT_BASE_SHA
+    run env GITHUB_OUTPUT="$w/finish.gho" "$rel/finish-flatpak-repo.sh" "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/signed-repo/signed-repo.tar" "$w/commits" "$w/signed"
 }
 job_check_bundle() { # [<bundle> [<refs.txt>]]: the check-bundle job, with the hashes finish-flatpak and build-flatpak reported
     cb_bundle=${1:-$w/signed/KuickShare-x86_64.flatpak}
-    cb_refs=${2:-$w/commits/refs.txt}
+    cb_refs=${2:-$w/commits/x86_64/refs.txt}
     cb_hash=$(sha256_of "$cb_bundle")
-    [ -n "${1-}" ] || cb_hash=$(out_of "$w/finish.gho" flatpak_sha256 | tail -n 1)
+    [ -n "${1-}" ] || cb_hash=$(out_of "$w/finish.gho" flatpak_sha256_x86_64 | tail -n 1)
     run env EXPECT_SHA256_FLATPAK="$cb_hash" EXPECT_REFS_SHA256="$(sha256_of "$cb_refs")" "$rel/check-flatpak-bundle.sh" "$cb_bundle" "$cb_refs"
 }
 job_after_finish() { # check-bundle, then verify, which runs last in the release: the bundle of the release is the one finish built
-    check "finish reported the hash of the bundle it built (flatpak_sha256)" same "$(out_of "$w/finish.gho" flatpak_sha256 | tail -n 1)" "$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")"
+    check "finish reported the hash of the bundle it built (flatpak_sha256)" same "$(out_of "$w/finish.gho" flatpak_sha256_x86_64 | tail -n 1)" "$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")"
     job_check_bundle
     if [ "$rc" -eq 0 ] && [ -d "$w/assets" ]; then
         cp "$w/signed/KuickShare-x86_64.flatpak" "$w/dist/KuickShare-x86_64.flatpak"
@@ -394,7 +398,7 @@ check "the AppImage was uploaded once" same "$(gh_count 'upload KuickShare-x86_6
 check "gh-pages is the new site" same "$(pages_file repo/summary)" "$(tar -xOf "$w/signed/site.tar" ./repo/summary)"
 check "the old gh-pages is kept as gh-pages-previous" same "$(git -C "$origin" rev-parse refs/heads/gh-pages-previous)" "$base_sha"
 check "prepare kept the GPGKey of the published repository" file_has "$w/prepare.out" "the GPGKey is the published one"
-check "the new app commit sits on the published one" same "$(awk -F'\t' '$1 ~ /^app\// { print $3 }' "$w/commits/refs.txt")" "$(ostree --repo="$site/repo" rev-parse "app/$app_id/x86_64/stable")"
+check "the new app commit sits on the published one" same "$(awk -F'\t' '$1 ~ /^app\// { print $3 }' "$w/commits/x86_64/refs.txt")" "$(ostree --repo="$site/repo" rev-parse "app/$app_id/x86_64/stable")"
 check "the published legacy Locale ref is unchanged on gh-pages" same "$(pages_file "repo/refs/heads/runtime/$app_id.Locale/x86_64/stable")" "$(ostree --repo="$site/repo" rev-parse "runtime/$app_id.Locale/x86_64/stable")"
 check "(and the new summary still lists it)" same "$(pages_file repo/summary | grep -c "^runtime/$app_id.Locale/x86_64/stable ")" 1
 check "finish built the bundle from the signed repository, with the key and the Flathub runtime repository" file_has "$w/flatpak.log" "^build-bundle --arch=x86_64 --gpg-keys=[^ ]* --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo [^ ]* [^ ]* $app_id stable\$"
@@ -417,7 +421,7 @@ mkdir "$w/assets"
 cp "$w/dist"/* "$w/assets/"
 ASSETS_DIR=$w/assets
 EXPECT_SUMS_SHA256=0
-SITE_TAR=$w/commits/flatpak-commits.tar
+SITE_TAR=$w/commits/x86_64/flatpak-commits.tar
 EXPECT_SITE_SHA256=0
 SITE_BASE_SHA=$base_sha
 export ASSETS_DIR EXPECT_SUMS_SHA256 SITE_TAR EXPECT_SITE_SHA256 SITE_BASE_SHA
@@ -831,7 +835,7 @@ check "the legacy Locale is not on the sign list" not file_has "$w/prepared/sign
 cp -a "$w/prepared" "$w/prepared.orig"
 cp "$w/prepare.gho" "$w/prepare.gho.orig"
 app_ref=app/$app_id/x86_64/stable
-app_commit=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $2 }' "$w/commits/refs.txt")
+app_commit=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $2 }' "$w/commits/x86_64/refs.txt")
 restore_prepared() { rm -rf "$w/prepared"; cp -a "$w/prepared.orig" "$w/prepared"; cp "$w/prepare.gho.orig" "$w/prepare.gho"; }
 objfile() { printf 'objects/%s/%s.commit' "$(printf '%s' "$1" | cut -c1-2)" "${1#??}"; }
 
@@ -1245,7 +1249,7 @@ git -C "$origin" update-ref -d refs/heads/gh-pages
 rm -rf "$w/pages" "$w/commits" "$w/dist"
 mkdir "$w/pages"
 ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "first 1.2.3" > /dev/null
-run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits"
+run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits/x86_64"
 fake_release v1.2.2 false KuickShare-x86_64.flatpak
 job_prepare
 check "prepare refuses a first publication when a release with the bundle exists" rc_is 1
@@ -1314,8 +1318,8 @@ check "an honest run goes through" rc_is 0
 mkdir "$w/keep"
 cp -a "$w/checked" "$w/signed-repo" "$w/check.gho" "$w/sign.gho" "$w/keep/"
 # a refs.txt that lists a runtime ref as well (the hash of the crafted file is the one every job is given)
-cp "$w/commits/refs.txt" "$w/refs.honest"
-printf 'runtime/org.kde.Platform/x86_64/6.11\t%s\t-\n' "$(printf runtime | sha256sum | cut -d' ' -f1)" >> "$w/commits/refs.txt"
+cp "$w/commits/x86_64/refs.txt" "$w/refs.honest"
+printf 'runtime/org.kde.Platform/x86_64/6.11\t%s\t-\n' "$(printf runtime | sha256sum | cut -d' ' -f1)" >> "$w/commits/x86_64/refs.txt"
 job_check
 check "--check refuses a refs.txt with a runtime ref" rc_is 2
 check "(the message names the only ref)" out_has "is not app/$app_id/x86_64/stable"
@@ -1330,9 +1334,9 @@ check "finish refuses it" rc_is 2
 check "(the message says so)" out_has "is not app/$app_id/x86_64/stable"
 rm -rf "$w/x"
 mkdir "$w/x"
-tar -xf "$w/commits/flatpak-commits.tar" -C "$w/x"
-cp "$w/commits/refs.txt" "$w/x/refs.txt"
-tar -C "$w/x" -cf "$w/commits/flatpak-commits.tar" repo refs.txt
+tar -xf "$w/commits/x86_64/flatpak-commits.tar" -C "$w/x"
+cp "$w/commits/x86_64/refs.txt" "$w/x/refs.txt"
+tar -C "$w/x" -cf "$w/commits/x86_64/flatpak-commits.tar" repo refs.txt
 job_prepare
 check "prepare refuses it" rc_is 2
 check "(the message says so)" out_has "is not app/$app_id/x86_64/stable"
@@ -1399,20 +1403,20 @@ check "it reports the hashes and the base" file_has "$w/prepare.gho" "^prepared_
 check "(the hash of the list too)" file_has "$w/prepare.gho" "^signlist_sha256=$(sha256_of "$w/prepared/sign-list.txt")$"
 check "(and the base)" file_has "$w/prepare.gho" "^base_sha=$base_sha$"
 check "the list has the app ref of the build and the two appstream refs, not the legacy Locale ref" same "$(cut -f1 "$w/prepared/sign-list.txt" | tr '\n' ' ')" "app/$app_id/x86_64/stable appstream/x86_64 appstream2/x86_64 "
-check "the commits of the build are the listed ones" same "$(grep -c "^app/.*	$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/refs.txt")$" "$w/prepared/sign-list.txt")" 1
+check "the commits of the build are the listed ones" same "$(grep -c "^app/.*	$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/x86_64/refs.txt")$" "$w/prepared/sign-list.txt")" 1
 check "the prepared site has the repository and the files users add it with" prepared_has "site/repo/summary"
 check "(the .flatpakref too)" prepared_has "site/kuickshare.flatpakref"
 check "the git metadata of the clone is not in it" not prepared_has "site/.git/HEAD"
 check "the summary is not signed yet" not prepared_has "site/repo/summary.sig"
 check "the .flatpakrepo names the default branch" same "$(prepared_file site/kuickshare.flatpakrepo | sed -n 's/^DefaultBranch=//p')" stable
 check "the .flatpakref has the branch and the fields of the .flatpakrepo" same "$(for k in Branch Homepage Comment Description Icon; do prepared_file site/kuickshare.flatpakref | sed -n "s/^$k=//p"; done)" "$(for k in Branch Homepage Comment Description Icon; do if [ "$k" = Branch ]; then echo stable; else prepared_file site/kuickshare.flatpakrepo | sed -n "s/^$k=//p"; fi; done)"
-check "the new commits are not signed" not prepared_has "site/repo/objects/$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/refs.txt").commitmeta"
+check "the new commits are not signed" not prepared_has "site/repo/objects/$(awk -F'\t' '$1 ~ /^app\// { print $2 }' "$w/commits/x86_64/refs.txt").commitmeta"
 check "the GPGKey is byte-identical to the published one" same "$(prepared_file site/kuickshare.flatpakrepo | sed -n 's/^GPGKey=//p')" "$(sed -n 's/^GPGKey=//p' "$site/kuickshare.flatpakrepo")"
 check "(the log says so)" out_has "the GPGKey is the published one"
 # a secret in the environment: refused before anything is read
 use_secret a
 rm -rf "$w/prepared"
-run "$rel/prepare-flatpak-repo.sh" "$w/commits/flatpak-commits.tar" "$w/prepared"
+run "$rel/prepare-flatpak-repo.sh" "$w/commits" "$w/prepared"
 drop_secret
 check "prepare refuses to run with the secret in its environment" rc_is 2
 check "(the message says so)" out_has "must run without the secret"
@@ -1420,33 +1424,33 @@ check "(nothing was written)" not test -e "$w/prepared/prepared.tar"
 check "(no scratch directory is left)" no_leftovers
 # changed inputs
 job_prepare
-saved=$EXPECT_COMMITS_SHA256
-EXPECT_COMMITS_SHA256=0
-run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits/flatpak-commits.tar" "$w/prepared2"
+saved=$EXPECT_COMMITS_SHA256_X86_64
+EXPECT_COMMITS_SHA256_X86_64=$zero64
+run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits" "$w/prepared2"
 check "prepare refuses commits that are not the ones the build job reported" rc_is 1
-EXPECT_COMMITS_SHA256=$saved
-EXPECT_REFS_SHA256=0
-run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits/flatpak-commits.tar" "$w/prepared2"
+EXPECT_COMMITS_SHA256_X86_64=$saved
+EXPECT_REFS_SHA256_X86_64=$zero64
+run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits" "$w/prepared2"
 check "prepare refuses a refs.txt that is not the one the build job reported" rc_is 1
-check "(the message names it)" out_has "refs.txt of the commits archive"
-EXPECT_REFS_SHA256=$(sha256_of "$w/commits/refs.txt")
-mkdir "$w/evil"
-tar -xf "$w/commits/flatpak-commits.tar" -C "$w/evil"
+check "(the message names it)" out_has "the refs.txt of the x86_64 build"
+EXPECT_REFS_SHA256_X86_64=$(sha256_of "$w/commits/x86_64/refs.txt")
+mkdir -p "$w/evil" "$w/commits-evil/x86_64"
+tar -xf "$w/commits/x86_64/flatpak-commits.tar" -C "$w/evil"
 ln -s /etc/passwd "$w/evil/repo/objects/link"
-tar -C "$w/evil" -cf "$w/commits-evil.tar" repo refs.txt
-EXPECT_COMMITS_SHA256=$(sha256_of "$w/commits-evil.tar")
-run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits-evil.tar" "$w/prepared2"
+tar -C "$w/evil" -cf "$w/commits-evil/x86_64/flatpak-commits.tar" repo refs.txt
+EXPECT_COMMITS_SHA256_X86_64=$(sha256_of "$w/commits-evil/x86_64/flatpak-commits.tar")
+run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits-evil" "$w/prepared2"
 check "prepare refuses a commits archive with a symlink" rc_is 2
 check "(the message says plain files)" out_has "not a plain file"
 rm -f "$w/evil/repo/objects/link"
 echo surprise > "$w/evil/notes.txt"
-tar -C "$w/evil" -cf "$w/commits-evil.tar" repo refs.txt notes.txt
-EXPECT_COMMITS_SHA256=$(sha256_of "$w/commits-evil.tar")
-run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits-evil.tar" "$w/prepared2"
+tar -C "$w/evil" -cf "$w/commits-evil/x86_64/flatpak-commits.tar" repo refs.txt notes.txt
+EXPECT_COMMITS_SHA256_X86_64=$(sha256_of "$w/commits-evil/x86_64/flatpak-commits.tar")
+run env GITHUB_OUTPUT="$w/prepare.gho" "$rel/prepare-flatpak-repo.sh" "$w/commits-evil" "$w/prepared2"
 check "prepare refuses a commits archive with other files" rc_is 2
 check "(no scratch directory is left)" no_leftovers
-EXPECT_COMMITS_SHA256=$saved
-export EXPECT_COMMITS_SHA256 EXPECT_REFS_SHA256
+EXPECT_COMMITS_SHA256_X86_64=$saved
+export EXPECT_COMMITS_SHA256_X86_64 EXPECT_REFS_SHA256_X86_64
 SIGNING_PUBKEY=$keys/b/pub.asc
 job_prepare
 SIGNING_PUBKEY=$keys/a/pub.asc
@@ -1470,7 +1474,7 @@ git -C "$origin" update-ref -d refs/heads/gh-pages
 rm -rf "$w/pages" "$w/commits" "$w/dist"
 mkdir "$w/pages"
 ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "first 1.2.3" > /dev/null
-run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits"
+run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits/x86_64"
 job_prepare
 check "prepare accepts the first release" rc_is 0
 check "(and reports no base)" file_has "$w/prepare.gho" "^base_sha=-$"
@@ -1492,8 +1496,8 @@ rehash_prepared() { # a compromised prepare job would report the hashes of what 
 unpack_prepared() { rm -rf "$w/x"; mkdir "$w/x"; tar -xf "$w/prepared.orig/prepared.tar" -C "$w/x"; }
 pack_prepared() { tar -C "$w/x" -cf "$w/prepared/prepared.tar" site; }
 app_ref=app/$app_id/x86_64/stable
-app_commit=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $2 }' "$w/commits/refs.txt")
-old_commit=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $3 }' "$w/commits/refs.txt") # the published app head: another commit of the repository
+app_commit=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $2 }' "$w/commits/x86_64/refs.txt")
+old_commit=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $3 }' "$w/commits/x86_64/refs.txt") # the published app head: another commit of the repository
 
 # the secret in the environment of the steps that read data of other jobs
 use_secret a
@@ -1594,8 +1598,8 @@ job_check
 check "sign refuses a base that is not the one refs.txt records" rc_is 2
 restore_prepared
 job_check
-EXPECT_REFS_SHA256=0
-run "$rel/sign-flatpak-repo.sh" --check "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/commits/refs.txt" "$w/checked"
+EXPECT_REFS_SHA256_X86_64=$zero64
+run "$rel/sign-flatpak-repo.sh" --check "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/commits" "$w/checked"
 check "sign refuses a refs.txt that is not the one the build job reported" rc_is 1
 
 # a signed repository that is not the prepared one plus signatures
@@ -1715,7 +1719,7 @@ cp -a "$w/checked" "$w/checked.orig"
 cp "$w/check.gho" "$w/check.gho.orig"
 orig_pin=$(out_of "$w/check.gho" checked_sha256)
 list_pin=$(out_of "$w/prepare.gho" signlist_sha256)
-refs_pin=$(sha256_of "$w/commits/refs.txt")
+refs_pin=$(sha256_of "$w/commits/x86_64/refs.txt")
 heads_pin=$(out_of "$w/prepare.gho" heads_sha256)
 rt=$work/shim3
 mkdir -p "$rt/bin"
@@ -1727,7 +1731,7 @@ for t in flatpak gpg ostree git curl tar; do
 done
 # The sign job has the files and hashes named above and nothing else: no prepared site, no commits archive, no gh-pages.
 mv "$w/prepared" "$w/prepared.away"
-mv "$w/commits/flatpak-commits.tar" "$w/flatpak-commits.tar.away"
+mv "$w/commits/x86_64/flatpak-commits.tar" "$w/flatpak-commits.tar.away"
 saved_remote=$PAGES_REMOTE
 PAGES_REMOTE=file://$w/no-such-remote.git
 export PAGES_REMOTE
@@ -1750,7 +1754,7 @@ check "(no keyring is left)" no_leftovers
 PAGES_REMOTE=$saved_remote
 export PAGES_REMOTE
 mv "$w/prepared.away" "$w/prepared"
-mv "$w/flatpak-commits.tar.away" "$w/commits/flatpak-commits.tar"
+mv "$w/flatpak-commits.tar.away" "$w/commits/x86_64/flatpak-commits.tar"
 job_finish
 check "finish, pinned to prepare and sign as before, accepts what the sign job made" rc_is 0
 
@@ -1776,11 +1780,11 @@ cp "$w/checked.orig/sign-list.txt" "$w/checked/sign-list.txt"
 
 # the artifact of prepare given to unpack
 : > "$rt/calls"
-with_shims sign_side EXPECT_CHECKED_SHA256="$orig_pin" EXPECT_SIGNLIST_SHA256="$list_pin" EXPECT_REFS_SHA256="$refs_pin" EXPECT_HEADS_SHA256="$heads_pin" "$rel/sign-flatpak-repo.sh" --unpack "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/commits/refs.txt" "$w/signwork"
+with_shims sign_side EXPECT_CHECKED_SHA256="$orig_pin" EXPECT_SIGNLIST_SHA256="$list_pin" EXPECT_REFS_SHA256_X86_64="$refs_pin" EXPECT_HEADS_SHA256="$heads_pin" "$rel/sign-flatpak-repo.sh" --unpack "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/commits" "$w/signwork"
 check "unpack refuses the prepared site in place of the checked repository" rc_is 1
 check "(the message says so)" out_has "not the one the earlier job produced"
 check "(nothing was extracted)" not test -e "$w/signwork"
-sign_side EXPECT_CHECKED_SHA256="$(sha256_of "$w/prepared/prepared.tar")" EXPECT_SIGNLIST_SHA256="$list_pin" EXPECT_REFS_SHA256="$refs_pin" EXPECT_HEADS_SHA256="$heads_pin" "$rel/sign-flatpak-repo.sh" --unpack "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/commits/refs.txt" "$w/signwork"
+sign_side EXPECT_CHECKED_SHA256="$(sha256_of "$w/prepared/prepared.tar")" EXPECT_SIGNLIST_SHA256="$list_pin" EXPECT_REFS_SHA256_X86_64="$refs_pin" EXPECT_HEADS_SHA256="$heads_pin" "$rel/sign-flatpak-repo.sh" --unpack "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/commits" "$w/signwork"
 check "unpack refuses the prepared site even under its own hash (it holds site/, not repo/)" rc_is 2
 check "(the message names the folder)" out_has "other than repo/"
 check "(nothing was extracted)" not test -e "$w/signwork"
@@ -1792,7 +1796,7 @@ check "(nothing was extracted)" not test -e "$w/signwork"
 unpack_pinned "$orig_pin" ""
 check "unpack refuses an empty pin of the sign list" rc_is 2
 check "(nothing was extracted)" not test -e "$w/signwork"
-sign_side -u EXPECT_CHECKED_SHA256 -u EXPECT_SIGNLIST_SHA256 -u EXPECT_REFS_SHA256 -u EXPECT_HEADS_SHA256 "$rel/sign-flatpak-repo.sh" --unpack "$w/checked/checked-repo.tar" "$w/checked/sign-list.txt" "$w/commits/refs.txt" "$w/signwork"
+sign_side -u EXPECT_CHECKED_SHA256 -u EXPECT_SIGNLIST_SHA256 -u EXPECT_REFS_SHA256_X86_64 -u EXPECT_HEADS_SHA256 "$rel/sign-flatpak-repo.sh" --unpack "$w/checked/checked-repo.tar" "$w/checked/sign-list.txt" "$w/commits" "$w/signwork"
 check "unpack refuses pins that are not set" rc_is 2
 check "(nothing was extracted)" not test -e "$w/signwork"
 unpack_pinned "$orig_pin" "$list_pin" ""
@@ -1820,8 +1824,8 @@ refused_unpack() { # <what> <exit code> <message>: the tree in $w/y goes back as
 }
 fresh_y() { rm -rf "$w/y"; mkdir "$w/y"; tar -xf "$w/checked.orig/checked-repo.tar" -C "$w/y"; }
 app_ref=app/$app_id/x86_64/stable
-app_c=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $2 }' "$w/commits/refs.txt")
-old_c=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $3 }' "$w/commits/refs.txt")
+app_c=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $2 }' "$w/commits/x86_64/refs.txt")
+old_c=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $3 }' "$w/commits/x86_64/refs.txt")
 evil_c=$(printf evil | sha256sum | cut -d' ' -f1)
 fresh_y
 awk -F'\t' -v c="$app_c" -v e="$evil_c" 'BEGIN { OFS = "\t" } $2 == c { $2 = e } { print }' "$w/checked.orig/sign-list.txt" > "$w/checked/sign-list.txt"
@@ -1853,7 +1857,7 @@ mkdir -p "$w/y/repo/refs/heads/app/evil.app/x86_64"
 printf '%s\n' "$app_c" > "$w/y/repo/refs/heads/app/evil.app/x86_64/stable"
 refused_unpack "a ref that is not the app, an appstream ref or the legacy Locale (the path check comes before the list of heads)" 1 "not the files of an ostree repository"
 fresh_y
-app_parent=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $3 }' "$w/commits/refs.txt")
+app_parent=$(awk -F'\t' -v r="$app_ref" '$1 == r { print $3 }' "$w/commits/x86_64/refs.txt")
 echo '# changed' >> "$w/y/repo/$(objfile "$app_parent")"
 refused_unpack "an unlisted commit object that does not hash to its name" 1 "do not hash to their names"
 fresh_y
@@ -1967,7 +1971,7 @@ FAKE_GH_PARTIAL=1
 export FAKE_GH_FAIL FAKE_GH_PARTIAL
 job_publish
 check "publish fails when an upload fails" rc_fails
-check "the release is still a draft" state_is "draft 3 -"
+check "the release is still a draft" state_is "draft 4 -"
 check "gh-pages was not touched" same "$(pages_head)" "$base_sha"
 FAKE_GH_FAIL=
 FAKE_GH_PARTIAL=
@@ -2234,8 +2238,8 @@ base_sha=-
 rm -rf "$w/pages" "$w/commits" "$w/dist"
 mkdir "$w/pages"
 ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/stable" "first 1.2.3" > /dev/null
-run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits"
-check "the export records no base" file_has "$w/commits/refs.txt" "^base	-$"
+run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits/x86_64"
+check "the export records no base" file_has "$w/commits/x86_64/refs.txt" "^base	-$"
 make_assets "$w/dist" 1.2.3
 job_prepare
 job_verify
@@ -2283,7 +2287,7 @@ app_ref=app/$app_id/x86_64/stable
 app_commit=$(ostree --repo="$w/bx/repo" rev-parse "$app_ref")
 # the refs.txt of another build: it lists another commit for the app ref
 other=$(echo other | sha256sum | cut -d' ' -f1)
-awk -F'\t' -v OFS='\t' -v r="$app_ref" -v c="$other" '$1 == r { $2 = c } 1' "$w/commits/refs.txt" > "$w/bx/refs-other.txt"
+awk -F'\t' -v OFS='\t' -v r="$app_ref" -v c="$other" '$1 == r { $2 = c } 1' "$w/commits/x86_64/refs.txt" > "$w/bx/refs-other.txt"
 job_check_bundle "$w/signed/KuickShare-x86_64.flatpak" "$w/bx/refs-other.txt"
 check "check-bundle refuses a bundle whose commit is not the listed app commit" rc_is 1
 check "(it names the commit)" out_has "not the listed app commit $other"
@@ -2302,15 +2306,102 @@ job_check_bundle "$w/bx/other-key.flatpak"
 check "check-bundle refuses a commit signed by another key, though the bundle installs" rc_is 1
 check "(the pinned key did not sign it)" out_has "not signed by the pinned key"
 # a bundle that is not the one finish reported
-run env EXPECT_SHA256_FLATPAK="$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")" EXPECT_REFS_SHA256="$(sha256_of "$w/commits/refs.txt")" \
-    "$rel/check-flatpak-bundle.sh" "$w/bx/other-key.flatpak" "$w/commits/refs.txt"
+run env EXPECT_SHA256_FLATPAK="$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")" EXPECT_REFS_SHA256="$(sha256_of "$w/commits/x86_64/refs.txt")" \
+    "$rel/check-flatpak-bundle.sh" "$w/bx/other-key.flatpak" "$w/commits/x86_64/refs.txt"
 check "check-bundle refuses a bundle with another hash" rc_is 1
 check "(before it installs anything)" out_has "the bundle is not the one the earlier job produced"
 use_secret a
-run "$rel/check-flatpak-bundle.sh" "$w/signed/KuickShare-x86_64.flatpak" "$w/commits/refs.txt"
+run "$rel/check-flatpak-bundle.sh" "$w/signed/KuickShare-x86_64.flatpak" "$w/commits/x86_64/refs.txt"
 drop_secret
 check "check-bundle refuses to run with the signing key" rc_is 2
 end_case "check-bundle: wrong commit, no signature, another key, wrong hash, the secret"
+
+# ---- 17e. the arch of a release: one folder and one pin per release arch and nothing else ----
+make_world 87
+build_jobs
+job_verify
+job_sign
+check "the honest run passes" rc_is 0
+rcs_with_dir() { # <refs folder> [<pin of the x86_64 refs.txt>]: the exit status of --check, --unpack and finish with that folder
+    rd_dir=$1
+    rd_pin=${2-$(sha256_of "$w/commits/x86_64/refs.txt")}
+    rm -rf "$w/checked-x" "$w/signwork-x" "$w/signed-x"
+    run env EXPECT_REFS_SHA256_X86_64="$rd_pin" "$rel/sign-flatpak-repo.sh" --check "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$rd_dir" "$w/checked-x"
+    rd_a=$rc
+    sign_side EXPECT_CHECKED_SHA256="$(out_of "$w/check.gho" checked_sha256)" EXPECT_SIGNLIST_SHA256="$(out_of "$w/prepare.gho" signlist_sha256)" \
+        EXPECT_REFS_SHA256_X86_64="$rd_pin" EXPECT_HEADS_SHA256="$(out_of "$w/prepare.gho" heads_sha256)" \
+        "$rel/sign-flatpak-repo.sh" --unpack "$w/checked/checked-repo.tar" "$w/checked/sign-list.txt" "$rd_dir" "$w/signwork-x"
+    rd_b=$rc
+    run env EXPECT_REFS_SHA256_X86_64="$rd_pin" "$rel/finish-flatpak-repo.sh" "$w/prepared/prepared.tar" "$w/prepared/sign-list.txt" "$w/signed-repo/signed-repo.tar" "$rd_dir" "$w/signed-x"
+    rd_c=$rc
+    echo "$rd_a $rd_b $rd_c"
+}
+check "the folder of the build passes --check, --unpack and finish" same "$(rcs_with_dir "$w/commits")" "0 0 0"
+mkdir "$w/arch-empty"
+check "a missing arch folder: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/arch-empty")" "2 2 2"
+check "(the message names the release arches)" out_has "not exactly the release arches 'x86_64'"
+check "a missing pin: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/commits" "")" "2 2 2"
+check "(the message names the variable)" out_has "EXPECT_REFS_SHA256_X86_64 must be the hash"
+cp -a "$w/commits" "$w/arch-extra"
+mkdir "$w/arch-extra/aarch64"
+check "an extra arch folder: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/arch-extra")" "2 2 2"
+# a refs.txt that names the ref of another arch, with the pin of the file as it is
+cp -a "$w/commits" "$w/arch-wrong"
+sed -i 's|/x86_64/|/aarch64/|' "$w/arch-wrong/x86_64/refs.txt"
+check "a refs.txt that lists another arch's ref: --check, --unpack and finish exit 2" same "$(rcs_with_dir "$w/arch-wrong" "$(sha256_of "$w/arch-wrong/x86_64/refs.txt")")" "2 2 2"
+check "(the message names the ref it wants)" out_has "is not app/$app_id/x86_64/stable, the only ref a release exports for x86_64"
+# prepare: the same refusals
+run "$rel/prepare-flatpak-repo.sh" "$w/arch-empty" "$w/prepared-x"
+check "prepare refuses a folder without the arch" rc_is 2
+run "$rel/prepare-flatpak-repo.sh" "$w/arch-extra" "$w/prepared-x"
+check "prepare refuses a folder with an extra arch" rc_is 2
+run env -u EXPECT_COMMITS_SHA256_X86_64 "$rel/prepare-flatpak-repo.sh" "$w/commits" "$w/prepared-x"
+check "prepare refuses a missing pin of the commits archive" rc_is 2
+check "nothing was prepared by the refusals" not test -e "$w/prepared-x/prepared.tar"
+end_case "arch inputs: a missing or extra arch folder and a missing pin exit 2 in prepare, check, unpack and finish; another arch's ref exits 2 in check, unpack and finish"
+
+# ---- 17f. the arch of a job: no default, and a bundle is installed on a host of its own arch only ----
+run env -u KUICKSHARE_FLATPAK_ARCH "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits-na"
+check "export refuses an unset arch" rc_is 2
+check "(the message names the variable)" out_has "KUICKSHARE_FLATPAK_ARCH is not set"
+run env KUICKSHARE_FLATPAK_ARCH= "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits-na"
+check "export refuses an empty arch" rc_is 2
+run env KUICKSHARE_FLATPAK_ARCH=riscv64 "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits-na"
+check "export refuses an unknown arch" rc_is 2
+check "(the message lists the release arches)" out_has "not one of: x86_64"
+check "export wrote nothing" not test -e "$w/commits-na"
+cb_hash=$(sha256_of "$w/signed/KuickShare-x86_64.flatpak")
+cb_pin=$(sha256_of "$w/commits/x86_64/refs.txt")
+run env -u KUICKSHARE_FLATPAK_ARCH EXPECT_SHA256_FLATPAK="$cb_hash" EXPECT_REFS_SHA256="$cb_pin" "$rel/check-flatpak-bundle.sh" "$w/signed/KuickShare-x86_64.flatpak" "$w/commits/x86_64/refs.txt"
+check "check-bundle refuses an unset arch" rc_is 2
+run env KUICKSHARE_FLATPAK_ARCH= EXPECT_SHA256_FLATPAK="$cb_hash" EXPECT_REFS_SHA256="$cb_pin" "$rel/check-flatpak-bundle.sh" "$w/signed/KuickShare-x86_64.flatpak" "$w/commits/x86_64/refs.txt"
+check "check-bundle refuses an empty arch" rc_is 2
+run env KUICKSHARE_FLATPAK_ARCH=riscv64 EXPECT_SHA256_FLATPAK="$cb_hash" EXPECT_REFS_SHA256="$cb_pin" "$rel/check-flatpak-bundle.sh" "$w/signed/KuickShare-x86_64.flatpak" "$w/commits/x86_64/refs.txt"
+check "check-bundle refuses an unknown arch" rc_is 2
+FAKE_FLATPAK_DEFAULT_ARCH=aarch64
+export FAKE_FLATPAK_DEFAULT_ARCH
+job_check_bundle
+check "check-bundle refuses a host whose default arch is another one" rc_is 2
+check "(the message says so)" out_has "default arch is aarch64, not x86_64"
+run env -u KUICKSHARE_FLATPAK_ARCH "$rel/post-publish.sh"
+check "post-publish refuses an unset arch" rc_is 2
+run env KUICKSHARE_FLATPAK_ARCH=riscv64 "$rel/post-publish.sh"
+check "post-publish refuses an unknown arch" rc_is 2
+run "$rel/post-publish.sh"
+check "post-publish refuses a host whose default arch is another one" rc_is 2
+check "(the message says so)" out_has "default arch is aarch64, not x86_64"
+FAKE_FLATPAK_DEFAULT_ARCH=
+export FAKE_FLATPAK_DEFAULT_ARCH
+job_check_bundle
+check "and passes on a host of its arch" rc_is 0
+rm -f "$w/assets/SHA256SUMS"
+run env -u EXPECT_SHA256_FLATPAK_X86_64 "$rel/verify-assets.sh" "$w/assets"
+check "verify refuses a missing pin of the bundle of an arch" rc_is 2
+check "(the message names the variable)" out_has "EXPECT_SHA256_FLATPAK_X86_64 is not set"
+job_verify
+check "verify passes with the pins" rc_is 0
+check "SHA256SUMS lists the AppImage, the zsync, the tarball, then the bundle of each arch" same "$(awk '{ print $2 }' "$w/assets/SHA256SUMS" | paste -sd' ')" "KuickShare-x86_64.AppImage KuickShare-x86_64.AppImage.zsync KuickShare-x86_64.tar.gz KuickShare-x86_64.flatpak"
+end_case "arch of a job: export, check-bundle and post-publish have no default and refuse an unknown arch, check-bundle and post-publish a host of another arch, verify a missing pin; SHA256SUMS order"
 
 # ---- 17d. attestations: a file without one, an attestation of another commit ----
 make_world 71
@@ -2476,7 +2567,7 @@ build_jobs_beta() { # the build jobs of a candidate: an empty folder instead of 
     rm -rf "$w/pages" "$w/commits" "$w/dist"
     mkdir "$w/pages"
     ostree --repo="$w/pages/repo" fake-commit "app/$app_id/x86_64/beta" "built $rc_core-rc.$rc_n" > /dev/null
-    run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits"
+    run "$rel/export-flatpak-commits.sh" "$w/pages" "$w/commits/x86_64"
     make_assets "$w/dist" "$rc_core"
     job_prepare
 }
@@ -2670,7 +2761,7 @@ end_case "promotion gate in tag mode (the validate job): release scripts unchang
 # ---- a candidate end to end on beta: no gh-pages, no Pages, a pre-release that is not the latest ----
 candidate_world 80
 build_jobs_beta
-check "the build exported the beta app ref and no base" same "$(cut -f1 "$w/commits/refs.txt" | paste -sd' ')" "base app/$app_id/x86_64/beta"
+check "the build exported the beta app ref and no base" same "$(cut -f1 "$w/commits/x86_64/refs.txt" | paste -sd' ')" "base app/$app_id/x86_64/beta"
 check "prepare passes, made on an empty repository" rc_is 0
 check "(prepare read no gh-pages and listed no release: no call to GitHub)" gh_calls
 check "the key is asked to sign the app ref alone" same "$(cut -f1 "$w/prepared/sign-list.txt")" "app/$app_id/x86_64/beta"
@@ -2735,12 +2826,12 @@ check "a candidate built on a clone of gh-pages is refused at the export" rc_is 
 check "(the message says it is a clone)" out_has "is a clone of gh-pages: a release candidate is built on an empty directory"
 rm -rf "$w/x"
 mkdir "$w/x"
-tar -xf "$w/commits/flatpak-commits.tar" -C "$w/x"
+tar -xf "$w/commits/x86_64/flatpak-commits.tar" -C "$w/x"
 printf 'base\t%s\n' "$base_sha" > "$w/x/refs.txt.new"
 sed 1d "$w/x/refs.txt" >> "$w/x/refs.txt.new"
 mv "$w/x/refs.txt.new" "$w/x/refs.txt"
-tar --sort=name --owner=0 --group=0 --numeric-owner -C "$w/x" -cf "$w/commits/flatpak-commits.tar" repo refs.txt
-cp "$w/x/refs.txt" "$w/commits/refs.txt"
+tar --sort=name --owner=0 --group=0 --numeric-owner -C "$w/x" -cf "$w/commits/x86_64/flatpak-commits.tar" repo refs.txt
+cp "$w/x/refs.txt" "$w/commits/x86_64/refs.txt"
 job_prepare
 check "a refs.txt with a base is refused for a candidate" rc_is 2
 check "(the message says so)" out_has "refs.txt has a base: a release candidate is built on no published repository"

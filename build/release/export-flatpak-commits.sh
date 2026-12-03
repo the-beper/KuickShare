@@ -4,8 +4,9 @@
 #   export-flatpak-commits.sh <pages-dir> <out-dir>
 # <pages-dir> is a clone of the gh-pages branch (or an empty directory for the first release, and always for a release candidate) that
 # build-flatpak.sh exported its build into (KUICKSHARE_FLATPAK_REPO=<pages-dir>/repo). KUICKSHARE_FLATPAK_BRANCH (optional, stable by
-# default, or beta) names the branch of the ref to export (flatpak-lib.sh); a candidate is built on no clone of gh-pages. If the commit of the app ref
-# ($app_ref, flatpak-lib.sh) is not the published one, it is copied (ostree pull-local, so its checksum does not change) into a
+# default, or beta) names the branch of the ref to export (flatpak-lib.sh); a candidate is built on no clone of gh-pages.
+# KUICKSHARE_FLATPAK_ARCH (required, one of the release arches of flatpak-lib.sh) names the arch: only its app ref ($app_ref) is
+# exported. If the commit of that ref is not the published one, it is copied (ostree pull-local, so its checksum does not change) into a
 # fresh repository <out-dir>/repo, and <out-dir>/refs.txt records what was done; the other refs of the build (the Debug and
 # Locale extensions) are left out:
 #   base <TAB> <commit of gh-pages the build started from, or - when there was none>
@@ -20,6 +21,7 @@ me=export-flatpak-commits
 # shellcheck source=build/release/flatpak-lib.sh
 . "$tools/build/release/flatpak-lib.sh"
 [ $# -eq 2 ] || { echo "usage: export-flatpak-commits.sh <pages-dir> <out-dir>" >&2; exit 2; }
+need_arch
 [ -d "$1/repo" ] || { echo "export-flatpak-commits: $1/repo does not exist" >&2; exit 2; }
 pages=$(cd "$1" && pwd)
 mkdir -p "$2"
