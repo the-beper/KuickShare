@@ -28,19 +28,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Send files to a nearby device</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.2/docs/screenshots/send-files.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.3/docs/screenshots/send-files.png</image>
     </screenshot>
     <screenshot>
       <caption>Pick the device to send to</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.2/docs/screenshots/send.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.3/docs/screenshots/send.png</image>
     </screenshot>
     <screenshot>
       <caption>Transfer history</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.2/docs/screenshots/transfers.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.3/docs/screenshots/transfers.png</image>
     </screenshot>
     <screenshot>
       <caption>Preferences</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.2/docs/screenshots/preferences.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0-rc.3/docs/screenshots/preferences.png</image>
     </screenshot>
   </screenshots>
   <keywords>
@@ -76,6 +76,20 @@
     <control>keyboard</control>
   </recommends>
   <releases>
+    <release version="2.0.0-rc.3" date="2026-12-04" type="development">
+      <description>
+        <p>Sends to Quick Share for Windows deliver every file, and empty files no longer stall a transfer</p>
+        <ul>
+          <li>Sending several files to Quick Share for Windows delivers all of them, not only one</li>
+          <li>Sending to a receiver that closes the connection itself, such as Quick Share for Windows, is shown as failed if the receiver cancels a file or has not closed after 60 s, instead of as finished</li>
+          <li>Sending an empty file no longer leaves the receiver waiting for it</li>
+          <li>Message boxes keep their icon next to the text when the button wraps below it</li>
+          <li>The Send page's box saying sending is paused no longer has a Show Transfers button</li>
+          <li>Preferences and Help have a fixed title bar with a Back button that returns to the tab shown last</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/the-beper/KuickShare/releases/tag/v2.0.0-rc.3</url>
+    </release>
     <release version="2.0.0-rc.2" date="2026-12-03" type="development">
       <description>
         <p>A Flatpak for 64-bit ARM, untested on ARM hardware, and license notices in every package</p>
