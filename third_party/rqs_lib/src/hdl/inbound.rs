@@ -3964,6 +3964,28 @@ mod tests {
         assert_eq!(saved, expected);
     }
 
+    /// An empty file comes as its last chunk alone, as upstream's sender and ours send it: it
+    /// is published empty, and the transfer goes on to the next file.
+    #[tokio::test]
+    async fn an_empty_file_comes_as_its_last_chunk_alone() {
+        let tmp = TempDir::new("empty-file");
+        let mut s = Session::new(&tmp.0);
+        s.offer(
+            vec![file_meta("empty.txt", 1, 0), file_meta("b.txt", 2, 2)],
+            vec![],
+        )
+        .await
+        .unwrap();
+        s.deliver(TransferAction::ConsentAccept).await.unwrap();
+        s.file_chunk(1, 0, 0, 1, b"").await.unwrap();
+        assert_eq!(std::fs::read(tmp.0.join("empty.txt")).unwrap(), b"");
+        s.file_chunk(2, 2, 0, 0, b"yo").await.unwrap();
+        let ended = s.last_chunk_and_close(2, 2, 2).await;
+        assert!(is_end_of_session(&ended), "{ended:?}");
+        assert_eq!(std::fs::read(tmp.0.join("b.txt")).unwrap(), b"yo");
+        assert_eq!(s.req.state.state, TransferState::Finished);
+    }
+
     /// A name taken while the transfer runs is not replaced: the file is numbered when it is
     /// published, and `Finished` carries the paths really written.
     #[tokio::test]

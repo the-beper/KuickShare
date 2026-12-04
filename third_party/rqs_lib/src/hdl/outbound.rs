@@ -1345,24 +1345,15 @@ impl OutboundRequest {
                     };
 
                     trace!("> Currently sending file {}", current);
-                    if curr_state.bytes_transferred == curr_state.total_size {
-                        debug!("File {current} finished");
-                        self.update_state(
-                            |e| {
-                                e.transferred_files.remove(&current);
-                            },
-                            false,
-                        )
-                        .await;
-                        break;
-                    }
-
                     if curr_state.file.is_none() {
                         warn!("File {current} is none");
                         break;
                     }
 
-                    let mut buffer = vec![0u8; 512 * 1024];
+                    // Never past the offered size: a file that grew since the offer sends
+                    // what it declared.
+                    let left = curr_state.total_size - curr_state.bytes_transferred;
+                    let mut buffer = vec![0u8; usize::try_from(left.min(512 * 1024)).unwrap_or(0)];
                     let bytes_read = curr_state.file.as_ref().unwrap().read(&mut buffer)?;
 
                     (
@@ -1378,6 +1369,18 @@ impl OutboundRequest {
                     )
                 };
 
+                let left = curr_state.total_size - curr_state.bytes_transferred;
+                if bytes_read == 0 && left > 0 {
+                    // The peer is told that the session is over, as after a decline; upstream
+                    // fails only that payload, with a CONTROL PAYLOAD_ERROR.
+                    match tokio::time::timeout(CANCEL_TIMEOUT, self.disconnection()).await {
+                        Ok(Ok(())) => self.close_after_request().await,
+                        _ => debug!("Our Disconnection was not sent"),
+                    }
+                    return Err(anyhow!(
+                        "file {current} to send shrank: {left} of its offered bytes are missing"
+                    ));
+                }
                 let sending_buffer = buffer[..bytes_read].to_vec();
                 trace!(
                     "> File ready: {bytes_read} bytes && {} && left to send: {} with current offset: {}",
@@ -1398,53 +1401,58 @@ impl OutboundRequest {
                     ..Default::default()
                 };
 
-                let wrapper = location_nearby_connections::OfflineFrame {
-                    version: Some(location_nearby_connections::offline_frame::Version::V1.into()),
-                    v1: Some(location_nearby_connections::V1Frame {
-                        r#type: Some(
-                            location_nearby_connections::v1_frame::FrameType::PayloadTransfer
-                                .into(),
+                // An empty file has no data chunk, only the last one (upstream sends the same).
+                if bytes_read > 0 {
+                    let wrapper = location_nearby_connections::OfflineFrame {
+                        version: Some(
+                            location_nearby_connections::offline_frame::Version::V1.into(),
                         ),
-                        payload_transfer: Some(PayloadTransferFrame {
-                            packet_type: Some(PacketType::Data.into()),
-                            payload_chunk: Some(PayloadChunk {
-                                offset: Some(curr_state.bytes_transferred),
-                                flags: Some(0),
-                                body: Some(buffer[..bytes_read].to_vec()),
-                                index: Some(chunk_index),
+                        v1: Some(location_nearby_connections::V1Frame {
+                            r#type: Some(
+                                location_nearby_connections::v1_frame::FrameType::PayloadTransfer
+                                    .into(),
+                            ),
+                            payload_transfer: Some(PayloadTransferFrame {
+                                packet_type: Some(PacketType::Data.into()),
+                                payload_chunk: Some(PayloadChunk {
+                                    offset: Some(curr_state.bytes_transferred),
+                                    flags: Some(0),
+                                    body: Some(buffer[..bytes_read].to_vec()),
+                                    index: Some(chunk_index),
+                                }),
+                                payload_header: Some(payload_header.clone()),
+                                ..Default::default()
                             }),
-                            payload_header: Some(payload_header.clone()),
                             ..Default::default()
                         }),
-                        ..Default::default()
-                    }),
-                };
+                    };
 
-                if !self
-                    .send_unless_cancelled(
-                        &wrapper,
-                        &mut cancel_rx,
-                        &transfer_id,
-                        SEND_STALL_TIMEOUT,
+                    if !self
+                        .send_unless_cancelled(
+                            &wrapper,
+                            &mut cancel_rx,
+                            &transfer_id,
+                            SEND_STALL_TIMEOUT,
+                        )
+                        .await?
+                    {
+                        break 'send_all_files;
+                    }
+                    chunk_index += 1;
+                    self.update_state(
+                        |e| {
+                            if let Some(mu) = e.transferred_files.get_mut(&current) {
+                                mu.bytes_transferred += bytes_read as i64;
+                            }
+
+                            if let Some(tmd) = e.transfer_metadata.as_mut() {
+                                tmd.ack_bytes += bytes_read as u64;
+                            }
+                        },
+                        true,
                     )
-                    .await?
-                {
-                    break 'send_all_files;
+                    .await;
                 }
-                chunk_index += 1;
-                self.update_state(
-                    |e| {
-                        if let Some(mu) = e.transferred_files.get_mut(&current) {
-                            mu.bytes_transferred += bytes_read as i64;
-                        }
-
-                        if let Some(tmd) = e.transfer_metadata.as_mut() {
-                            tmd.ack_bytes += bytes_read as u64;
-                        }
-                    },
-                    true,
-                )
-                .await;
 
                 // If we just sent the last bytes of the file, mark it as finished
                 if curr_state.bytes_transferred + bytes_read as i64 == curr_state.total_size {
@@ -4277,6 +4285,158 @@ mod tests {
         // The chunks carry the payload ids the session keeps, which the offer names.
         let sent: HashSet<i64> = req.state.transferred_files.keys().copied().collect();
         assert_eq!(ids, sent);
+    }
+
+    /// The chunks the peer reads until our Disconnection, by payload id, in order.
+    /// A send that writes frames without end fails at 64 of them, or within 5 s.
+    async fn chunks_until_close(
+        peer: &mut tokio::io::DuplexStream,
+    ) -> HashMap<i64, Vec<PayloadChunk>> {
+        let mut chunks: HashMap<i64, Vec<PayloadChunk>> = HashMap::new();
+        for _ in 0..64 {
+            let frame = tokio::time::timeout(Duration::from_secs(5), read_plain_frame(peer))
+                .await
+                .expect("no frame and no close within 5 s")
+                .expect("the stream ended");
+            if is_disconnection(frame.clone()) {
+                return chunks;
+            }
+            let transfer = frame.v1.unwrap().payload_transfer.unwrap();
+            chunks
+                .entry(transfer.payload_header.unwrap().id())
+                .or_default()
+                .push(transfer.payload_chunk.unwrap());
+        }
+        panic!("64 frames and no close: the send does not end");
+    }
+
+    /// An empty file goes out as its last chunk alone (offset 0, index 0, no body), as
+    /// upstream sends one: a receiver that waits for every offered file never sees it
+    /// otherwise.
+    #[tokio::test]
+    async fn an_empty_file_is_sent_as_its_last_chunk() {
+        let tmp = TempDir::new("empty-file");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4, 0, 6]);
+        req.state.peer_disconnect_version = 4;
+        let task = tokio::spawn(async move {
+            let result = req.send_payloads().await;
+            (result, req.state.state)
+        });
+        let chunks = chunks_until_close(&mut peer).await;
+        let empty = &chunks[&2];
+        assert_eq!(empty.len(), 1, "{empty:?}");
+        assert_eq!(
+            (empty[0].offset, empty[0].index, empty[0].flags),
+            (Some(0), Some(0), Some(1))
+        );
+        assert!(empty[0].body().is_empty());
+        assert_eq!((chunks[&1].len(), chunks[&3].len()), (2, 2));
+        let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the send never ended")
+            .unwrap();
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(state, TransferState::Finished);
+    }
+
+    /// A peer that acks the files owes an ack for an empty one too: the send finishes on
+    /// it, and fails when the peer goes away without it.
+    #[tokio::test]
+    async fn an_empty_file_is_acked_like_any_other() {
+        for acked in [true, false] {
+            let tmp = TempDir::new(&format!("empty-ack-{acked}"));
+            let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[0]);
+            req.state.peer_disconnect_version = 6;
+            let task = tokio::spawn(async move {
+                let result = req.send_payloads().await;
+                (result, req.state.state)
+            });
+            read_plain_frame(&mut peer).await.expect("the last chunk");
+            if acked {
+                write_plain_frame(&mut peer, &payload_ack_frame(1)).await;
+                assert!(is_disconnection(read_plain_frame(&mut peer).await.unwrap()));
+            } else {
+                drop(peer);
+            }
+            let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
+                .await
+                .expect("the ack of the empty file was not awaited")
+                .unwrap();
+            if acked {
+                assert!(result.is_ok(), "{result:?}");
+                assert_eq!(state, TransferState::Finished);
+            } else {
+                let err = result.expect_err("an unacked empty file finished the send");
+                assert!(
+                    err.to_string()
+                        .contains("disconnected before acknowledging"),
+                    "{err}"
+                );
+                assert_eq!(state, TransferState::SendingFiles);
+            }
+        }
+    }
+
+    /// A file that shrinks after the offer fails the send instead of sending empty chunks
+    /// for ever.
+    #[tokio::test]
+    async fn a_file_that_shrinks_while_sent_fails_the_send() {
+        let tmp = TempDir::new("shrunk");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[600_000]);
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(tmp.0.join("f0.bin"))
+            .unwrap()
+            .set_len(100)
+            .unwrap();
+        let task = tokio::spawn(async move { req.send_payloads().await });
+        let reader = tokio::spawn(async move {
+            let mut last = None;
+            while let Some(frame) = read_plain_frame(&mut peer).await {
+                last = Some(frame);
+            }
+            last
+        });
+        let err = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the shrunk file was sent for ever")
+            .unwrap()
+            .expect_err("a shrunk file finished the send");
+        assert!(err.to_string().contains("shrank"), "{err}");
+        let last = tokio::time::timeout(Duration::from_secs(5), reader)
+            .await
+            .expect("the stream was not closed")
+            .unwrap();
+        assert!(
+            is_disconnection(last.expect("no frame")),
+            "the peer was not told"
+        );
+    }
+
+    /// A file that grew after the offer sends the size it declared, not more.
+    #[tokio::test]
+    async fn a_file_that_grew_since_the_offer_sends_its_offered_size() {
+        use std::io::Write as _;
+        let tmp = TempDir::new("grown");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4]);
+        req.state.peer_disconnect_version = 4;
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(tmp.0.join("f0.bin"))
+            .unwrap()
+            .write_all(&[1u8; 10])
+            .unwrap();
+        let task = tokio::spawn(async move { req.send_payloads().await });
+        let chunks = chunks_until_close(&mut peer).await;
+        let file = &chunks[&1];
+        assert_eq!(file.len(), 2, "{file:?}");
+        assert_eq!(file[0].body().len(), 4);
+        assert_eq!((file[1].offset, file[1].flags), (Some(4), Some(1)));
+        let result = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the send never ended")
+            .unwrap();
+        assert!(result.is_ok(), "{result:?}");
     }
 
     /// A CONTROL frame that stops a payload names it and its event instead of a field it
