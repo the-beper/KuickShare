@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kuickshare 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 17:45+0000\n"
+"POT-Creation-Date: 2026-12-04 16:31+0000\n"
 "PO-Revision-Date: 2026-10-25 22:10+0300\n"
 "Last-Translator: dosulu <eray.ulu@tutamail.com>\n"
 "Language-Team: Turkish\n"
@@ -182,7 +182,7 @@ msgctxt "@title:notification"
 msgid "Wi-Fi Network Joined"
 msgstr "Wi-Fi Ağına Bağlanıldı"
 
-#: src/core/notify.rs:272 src/shell/qml/Main.qml:191
+#: src/core/notify.rs:272 src/shell/qml/Main.qml:196
 msgid "Connected to %1"
 msgstr "%1 ağına bağlanıldı"
 
@@ -273,7 +273,7 @@ msgctxt "@action:inmenu"
 msgid "Visible for 10 minutes"
 msgstr "10 dakika görünür"
 
-#: src/core/tray.rs:195 src/shell/qml/Main.qml:441
+#: src/core/tray.rs:195 src/shell/qml/Main.qml:446
 msgctxt "@action:inmenu"
 msgid "Preferences"
 msgstr "Tercihler"
@@ -360,20 +360,27 @@ msgctxt ""
 "@info reason the desktop's Background portal shows when it asks to allow the "
 "start at login"
 msgid "Starts KuickShare hidden at login, so it can receive files"
-msgstr "KuickShare oturum açıldığında gizli olarak başlar, böylece dosya alabilir"
+msgstr ""
+"KuickShare oturum açıldığında gizli olarak başlar, böylece dosya alabilir"
 
 #: src/shell/corebridge.cpp:139
 msgid ""
 "Start at login needs the desktop’s Background portal (xdg-desktop-portal), "
 "which did not answer. Install or start it, then try again"
-msgstr "Oturum açıldığında başlatma, masaüstünün Background portalını (xdg-desktop-portal) gerektirir ve bu portal yanıt vermedi. Kurun veya başlatın, ardından yeniden deneyin"
+msgstr ""
+"Oturum açıldığında başlatma, masaüstünün Background portalını (xdg-desktop-"
+"portal) gerektirir ve bu portal yanıt vermedi. Kurun veya başlatın, ardından "
+"yeniden deneyin"
 
 #: src/shell/corebridge.cpp:142
 msgid ""
 "Start at login is off: the desktop does not allow KuickShare to run in the "
 "background. Allow it with: flatpak permission-set background background %1 "
 "yes"
-msgstr "Oturum açıldığında başlatma kapalı: masaüstü, KuickShare’in arka planda çalışmasına izin vermiyor. Buna izin vermek için: flatpak permission-set background background %1 yes"
+msgstr ""
+"Oturum açıldığında başlatma kapalı: masaüstü, KuickShare’in arka planda "
+"çalışmasına izin vermiyor. Buna izin vermek için: flatpak permission-set "
+"background background %1 yes"
 
 #: src/shell/corebridge.cpp:145
 msgid "Could not change Start at login. Try again"
@@ -1189,20 +1196,20 @@ msgstr "KDE Frameworks %1"
 msgid "Kirigami, notifications and the other KDE libraries"
 msgstr "Kirigami, bildirimler ve diğer KDE kitaplıkları"
 
-#: src/shell/qml/HelpPage.qml:12
+#: src/shell/qml/HelpPage.qml:19
 msgctxt "@title"
 msgid "Help"
 msgstr "Yardım"
 
-#: src/shell/qml/HelpPage.qml:35
+#: src/shell/qml/HelpPage.qml:34
 msgid "Getting Started"
 msgstr "Başlarken"
 
-#: src/shell/qml/HelpPage.qml:41
+#: src/shell/qml/HelpPage.qml:40
 msgid "Send"
 msgstr "Gönder"
 
-#: src/shell/qml/HelpPage.qml:42
+#: src/shell/qml/HelpPage.qml:41
 msgid ""
 "Choose or drop files, or type some text, on the Send page, then pick a "
 "device. On the other device, open Quick Share."
@@ -1210,11 +1217,11 @@ msgstr ""
 "Gönder sayfasında dosya seçin veya bırakın ya da metin yazın, ardından bir "
 "cihaz seçin. Diğer cihazda Quick Share uygulamasını açın."
 
-#: src/shell/qml/HelpPage.qml:46
+#: src/shell/qml/HelpPage.qml:45
 msgid "Be Found"
 msgstr "Bulunabilir ol"
 
-#: src/shell/qml/HelpPage.qml:47
+#: src/shell/qml/HelpPage.qml:46
 msgid ""
 "Keep “Visible to nearby devices” on in Preferences. The other device must be "
 "set to Everyone to be found, and Android sets it back after 10 minutes."
@@ -1223,11 +1230,11 @@ msgstr ""
 "için diğer cihazın “Herkes” olarak ayarlanması gerekir; Android bu ayarı 10 "
 "dakika sonra eski haline döndürür."
 
-#: src/shell/qml/HelpPage.qml:51
+#: src/shell/qml/HelpPage.qml:50
 msgid "Receive"
 msgstr "Al"
 
-#: src/shell/qml/HelpPage.qml:52
+#: src/shell/qml/HelpPage.qml:51
 msgid ""
 "An incoming transfer asks for approval in a notification. Received files go "
 "to the download folder chosen in Preferences."
@@ -1235,15 +1242,15 @@ msgstr ""
 "Gelen bir paylaşım, bir bildirimde onay ister. Alınan dosyalar Tercihler’de "
 "seçilen indirilenler klasörüne gider."
 
-#: src/shell/qml/HelpPage.qml:57
+#: src/shell/qml/HelpPage.qml:56
 msgid "Paired and Trusted Devices"
 msgstr "Eşleştirilmiş ve güvenilen cihazlar"
 
-#: src/shell/qml/HelpPage.qml:63
+#: src/shell/qml/HelpPage.qml:62
 msgid "Paired Devices"
 msgstr "Eşleştirilmiş cihazlar"
 
-#: src/shell/qml/HelpPage.qml:64
+#: src/shell/qml/HelpPage.qml:63
 msgid ""
 "Two systems running KuickShare can pair with an 8-digit code, then send to "
 "each other without asking. The port 47891 must be reachable."
@@ -1252,11 +1259,11 @@ msgstr ""
 "birbirlerine onay istemeden dosya gönderebilir. 47891 numaralı bağlantı "
 "noktasına erişilebilir olmalıdır."
 
-#: src/shell/qml/HelpPage.qml:68
+#: src/shell/qml/HelpPage.qml:67
 msgid "Trusted Devices"
 msgstr "Güvenilen cihazlar"
 
-#: src/shell/qml/HelpPage.qml:69
+#: src/shell/qml/HelpPage.qml:68
 msgid ""
 "“Accept and Trust” on a notification accepts a device without asking from "
 "then on. It is recognised by name and network address, so only on the same "
@@ -1270,15 +1277,15 @@ msgstr ""
 "değildir, onlar her zaman sorar. Aynı ağdaki başka bir cihaz ikisini de "
 "kopyalayabilir; bu yüzden yalnızca her cihaza güvendiğiniz yerlerde kullanın."
 
-#: src/shell/qml/HelpPage.qml:74
+#: src/shell/qml/HelpPage.qml:73
 msgid "Wi-Fi Direct (Experimental)"
 msgstr "Wi-Fi Direct (deneysel)"
 
-#: src/shell/qml/HelpPage.qml:80
+#: src/shell/qml/HelpPage.qml:79
 msgid "Without a Shared Network"
 msgstr "Ortak ağ olmadan"
 
-#: src/shell/qml/HelpPage.qml:81
+#: src/shell/qml/HelpPage.qml:80
 msgid ""
 "The transfer starts over Bluetooth and moves to a temporary Wi-Fi link: this "
 "system hosts a hotspot to receive, and joins the other device’s Wi-Fi Direct "
@@ -1290,11 +1297,11 @@ msgstr ""
 "Direct grubuna katılır. Tercihler’den açın; NetworkManager, dnsmasq paketi "
 "ve Bluetooth gerekir."
 
-#: src/shell/qml/HelpPage.qml:85
+#: src/shell/qml/HelpPage.qml:84
 msgid "On Android"
 msgstr "Android’de"
 
-#: src/shell/qml/HelpPage.qml:86
+#: src/shell/qml/HelpPage.qml:85
 msgid ""
 "Keep Quick Share’s Receive screen open and set to Everyone. A device on the "
 "same network as this system is reached over the network instead."
@@ -1302,11 +1309,11 @@ msgstr ""
 "Quick Share’in alma ekranını açık tutun ve “Herkes” olarak ayarlayın. Bu "
 "sistemle aynı ağdaki bir cihaza bunun yerine ağ üzerinden ulaşılır."
 
-#: src/shell/qml/HelpPage.qml:90
+#: src/shell/qml/HelpPage.qml:89
 msgid "Wi-Fi Connection and Firewall"
 msgstr "Wi-Fi bağlantısı ve güvenlik duvarı"
 
-#: src/shell/qml/HelpPage.qml:91
+#: src/shell/qml/HelpPage.qml:90
 msgid ""
 "With one Wi-Fi card, the normal connection of this system may drop while the "
 "temporary link is active. Without firewalld, the device that joins the "
@@ -1316,15 +1323,15 @@ msgstr ""
 "kopabilir. firewalld olmadan, hotspot’a katılan cihaz bu sistemdeki tüm "
 "hizmetlere erişebilir."
 
-#: src/shell/qml/HelpPage.qml:96
+#: src/shell/qml/HelpPage.qml:95
 msgid "Troubleshooting"
 msgstr "Sorun giderme"
 
-#: src/shell/qml/HelpPage.qml:102
+#: src/shell/qml/HelpPage.qml:101
 msgid "The other device does not see this system"
 msgstr "Diğer cihaz bu sistemi görmüyor"
 
-#: src/shell/qml/HelpPage.qml:103
+#: src/shell/qml/HelpPage.qml:102
 msgid ""
 "Check that “Visible to nearby devices” is on, that Do Not Disturb is off (it "
 "hides this system) and that both are on the same network."
@@ -1333,20 +1340,20 @@ msgstr ""
 "kapalı (çünkü bu sistemi gizler) ve iki cihazın da aynı ağda olduğundan emin "
 "olun."
 
-#: src/shell/qml/HelpPage.qml:107
+#: src/shell/qml/HelpPage.qml:106
 msgid "This system does not see the other device"
 msgstr "Bu sistem diğer cihazı görmüyor"
 
-#: src/shell/qml/HelpPage.qml:108
+#: src/shell/qml/HelpPage.qml:107
 msgid "Set the other device to Everyone and keep its Quick Share screen open."
 msgstr ""
 "Diğer cihazı “Herkes” olarak ayarlayın ve Quick Share ekranını açık tutun."
 
-#: src/shell/qml/HelpPage.qml:112
+#: src/shell/qml/HelpPage.qml:111
 msgid "The other device is not found over Bluetooth"
 msgstr "Diğer cihaz Bluetooth üzerinden bulunamıyor"
 
-#: src/shell/qml/HelpPage.qml:113
+#: src/shell/qml/HelpPage.qml:112
 msgid ""
 "Open Quick Share’s Receive screen on the other device, set it to Everyone "
 "and use the refresh button next to “Send to” on the Send page."
@@ -1354,11 +1361,11 @@ msgstr ""
 "Diğer cihazda Quick Share’in alma ekranını açın, “Herkes” olarak ayarlayın "
 "ve Gönder sayfasında “Alıcı”nın yanındaki yenile düğmesini kullanın."
 
-#: src/shell/qml/HelpPage.qml:117
+#: src/shell/qml/HelpPage.qml:116
 msgid "Firewall"
 msgstr "Güvenlik duvarı"
 
-#: src/shell/qml/HelpPage.qml:118
+#: src/shell/qml/HelpPage.qml:117
 msgid ""
 "Nearby devices are found through announcements on the local network (mDNS). "
 "The transfer port is random unless one is fixed in Preferences: open that "
@@ -1368,24 +1375,24 @@ msgstr ""
 "bağlantı noktası, Tercihler’de sabitlenmedikçe rastgeledir: bu bağlantı "
 "noktasını güvenlik duvarında açın."
 
-#: src/shell/qml/Main.qml:31
+#: src/shell/qml/Main.qml:33
 msgid "KuickShare"
 msgstr "KuickShare"
 
-#: src/shell/qml/Main.qml:129
+#: src/shell/qml/Main.qml:134
 msgid "Quit KuickShare?"
 msgstr "KuickShare'dan çıkılsın mı?"
 
-#: src/shell/qml/Main.qml:130
+#: src/shell/qml/Main.qml:135
 msgid "A transfer is in progress. Quitting stops it"
 msgstr "Bir paylaşım sürüyor. Çıkmak paylaşımı durduracak"
 
-#: src/shell/qml/Main.qml:135
+#: src/shell/qml/Main.qml:140
 msgctxt "@action:button"
 msgid "Quit"
 msgstr "Çık"
 
-#: src/shell/qml/Main.qml:140 src/shell/qml/Main.qml:601
+#: src/shell/qml/Main.qml:145 src/shell/qml/Main.qml:607
 #: src/shell/qml/SettingsPage.qml:536 src/shell/qml/SettingsPage.qml:559
 #: src/shell/qml/SettingsPage.qml:581 src/shell/qml/TransfersPage.qml:147
 #: src/shell/qml/TransfersPage.qml:177 src/shell/qml/TransfersPage.qml:210
@@ -1393,11 +1400,11 @@ msgctxt "@action:button"
 msgid "Cancel"
 msgstr "İptal"
 
-#: src/shell/qml/Main.qml:200
+#: src/shell/qml/Main.qml:205
 msgid "Transfer completed"
 msgstr "Paylaşım tamamlandı"
 
-#: src/shell/qml/Main.qml:207
+#: src/shell/qml/Main.qml:212
 msgid ""
 "The other device declined the transfer or could not receive it. Check its "
 "free space, then try again"
@@ -1405,36 +1412,36 @@ msgstr ""
 "Diğer cihaz aktarımı reddetti ya da alamadı. Boş alanını kontrol edip "
 "yeniden deneyin"
 
-#: src/shell/qml/Main.qml:209
+#: src/shell/qml/Main.qml:214
 msgid "The transfer failed. Keep both devices close and awake, then send again"
 msgstr ""
 "Aktarım başarısız oldu. İki cihazı da yakın ve uyanık tutun, sonra yeniden "
 "gönderin"
 
-#: src/shell/qml/Main.qml:214
+#: src/shell/qml/Main.qml:219
 msgid "The transfer was declined"
 msgstr "Paylaşım reddedildi"
 
-#: src/shell/qml/Main.qml:217
+#: src/shell/qml/Main.qml:222
 msgid "The transfer was cancelled"
 msgstr "Paylaşım iptal edildi"
 
-#: src/shell/qml/Main.qml:282
+#: src/shell/qml/Main.qml:287
 msgctxt "@title:tab"
 msgid "Send"
 msgstr "Gönder"
 
-#: src/shell/qml/Main.qml:289
+#: src/shell/qml/Main.qml:294
 msgctxt "@title:tab"
 msgid "Transfers"
 msgstr "Paylaşımlar"
 
-#: src/shell/qml/Main.qml:307
+#: src/shell/qml/Main.qml:312
 msgctxt "@action:button"
 msgid "More"
 msgstr "Daha fazla"
 
-#: src/shell/qml/Main.qml:346
+#: src/shell/qml/Main.qml:351
 msgid ""
 "The sharing service is not running. Nothing can be sent or received until it "
 "is started"
@@ -1442,21 +1449,21 @@ msgstr ""
 "Paylaşım servisi şuan çalışmıyor. Başlatılana kadar hiçbirşey alınamaz ya da "
 "gönderilemez"
 
-#: src/shell/qml/Main.qml:349
+#: src/shell/qml/Main.qml:354
 msgctxt "@action:button"
 msgid "Start Service"
 msgstr "Servisi başlat"
 
-#: src/shell/qml/Main.qml:361
+#: src/shell/qml/Main.qml:366
 msgid "A new version of KuickShare is installed"
 msgstr "KuickShare’in yeni bir sürümü kuruldu"
 
-#: src/shell/qml/Main.qml:364
+#: src/shell/qml/Main.qml:369
 msgctxt "@action:button"
 msgid "Restart"
 msgstr "Yeniden başlat"
 
-#: src/shell/qml/Main.qml:378
+#: src/shell/qml/Main.qml:383
 msgid ""
 "Trusted devices were removed: they were recognised only by name and network "
 "address, which another device on the same network can copy. Trust a device "
@@ -1466,11 +1473,11 @@ msgstr ""
 "aynı ağdaki başka bir cihaz bunları kopyalayabilir. Bir cihaza bir sonraki "
 "paylaşımında yeniden güvenin"
 
-#: src/shell/qml/Main.qml:381
+#: src/shell/qml/Main.qml:386
 msgid "Dismiss"
 msgstr "Kapat"
 
-#: src/shell/qml/Main.qml:395
+#: src/shell/qml/Main.qml:400
 msgid ""
 "Add KuickShare to the menus? It will appear in the application menu and in "
 "Dolphin’s context menu"
@@ -1478,15 +1485,15 @@ msgstr ""
 "KuickShare menülere eklensin mi? Uygulama menüsünde ve Dolphin’in bağlam "
 "menüsünde görünecek"
 
-#: src/shell/qml/Main.qml:398
+#: src/shell/qml/Main.qml:403
 msgid "Add to Menus"
 msgstr "Menülere ekle"
 
-#: src/shell/qml/Main.qml:406
+#: src/shell/qml/Main.qml:411
 msgid "Not Now"
 msgstr "Şimdi değil"
 
-#: src/shell/qml/Main.qml:425
+#: src/shell/qml/Main.qml:430
 msgid ""
 "No firewall service that KuickShare can open a port in was found. The "
 "transfer continues over Bluetooth, which is very slow"
@@ -1494,7 +1501,7 @@ msgstr ""
 "KuickShare’in bağlantı noktası açabileceği bir güvenlik duvarı hizmeti "
 "bulunamadı. Paylaşım, çok yavaş olan Bluetooth üzerinden devam ediyor"
 
-#: src/shell/qml/Main.qml:425
+#: src/shell/qml/Main.qml:430
 msgid ""
 "The firewall did not allow the Wi-Fi link. The transfer continues over "
 "Bluetooth, which is very slow"
@@ -1502,30 +1509,30 @@ msgstr ""
 "Güvenlik duvarı Wi-Fi bağlantısına izin vermedi. Paylaşım, çok yavaş olan "
 "Bluetooth üzerinden devam ediyor"
 
-#: src/shell/qml/Main.qml:428
+#: src/shell/qml/Main.qml:433
 msgid "Allow for This Session…"
 msgstr "Bu oturum için izin ver…"
 
-#: src/shell/qml/Main.qml:448
+#: src/shell/qml/Main.qml:453
 msgctxt "@action:inmenu"
 msgid "Shortcuts"
 msgstr "Kısayollar"
 
-#: src/shell/qml/Main.qml:455
+#: src/shell/qml/Main.qml:460
 msgctxt "@action:inmenu"
 msgid "Help"
 msgstr "Yardım"
 
-#: src/shell/qml/Main.qml:462
+#: src/shell/qml/Main.qml:467
 msgctxt "@action:inmenu"
 msgid "About"
 msgstr "Hakkında"
 
-#: src/shell/qml/Main.qml:582
+#: src/shell/qml/Main.qml:588
 msgid "Allow the hotspot without a firewall rule?"
 msgstr "Hotspot’a güvenlik duvarı kuralı olmadan izin verilsin mi?"
 
-#: src/shell/qml/Main.qml:583
+#: src/shell/qml/Main.qml:589
 msgid ""
 "Until KuickShare is closed, the device that joins the hotspot can reach "
 "every service on this system. This applies to the next transfer, not to the "
@@ -1535,10 +1542,15 @@ msgstr ""
 "servise erişebilir. Bu, sıradaki paylaşım için geçerlidir, devam eden için "
 "değil"
 
-#: src/shell/qml/Main.qml:589
+#: src/shell/qml/Main.qml:595
 msgctxt "@action:button"
 msgid "Allow"
 msgstr "İzin ver"
+
+#: src/shell/qml/PageHeader.qml:26
+msgctxt "@action:button"
+msgid "Back"
+msgstr "Geri"
 
 #: src/shell/qml/PairDialog.qml:22
 msgctxt "@title:window"
@@ -1607,183 +1619,183 @@ msgstr "Bu cihazlar arasındaki aktarımlar onaysız kabul edilir."
 msgid "Pairing did not complete"
 msgstr "Eşleştirme tamamlanmadı"
 
-#: src/shell/qml/SendPage.qml:45
+#: src/shell/qml/SendPage.qml:44
 msgctxt "@title"
 msgid "Send"
 msgstr "Gönder"
 
-#: src/shell/qml/SendPage.qml:175
+#: src/shell/qml/SendPage.qml:174
 msgctxt "@action:button %1 is a file name"
 msgid "Remove %1"
 msgstr "%1 kaldır"
 
-#: src/shell/qml/SendPage.qml:178
+#: src/shell/qml/SendPage.qml:177
 msgctxt "@info:tooltip"
 msgid "Remove from the list of files to send"
 msgstr "Gönderilecek dosyalar listesinden kaldır"
 
-#: src/shell/qml/SendPage.qml:186
+#: src/shell/qml/SendPage.qml:185
 msgid "Files to Send"
 msgstr "Gönderilecek dosyalar"
 
-#: src/shell/qml/SendPage.qml:226 src/shell/qml/ShortcutsDialog.qml:21
+#: src/shell/qml/SendPage.qml:225 src/shell/qml/ShortcutsDialog.qml:21
 msgid "Choose Files to Send"
 msgstr "Göndermek için dosya seç"
 
-#: src/shell/qml/SendPage.qml:260 src/shell/qml/SendPage.qml:588
+#: src/shell/qml/SendPage.qml:259 src/shell/qml/SendPage.qml:587
 msgctxt "@info:status"
 msgid "Starting…"
 msgstr "Başlatılıyor…"
 
-#: src/shell/qml/SendPage.qml:260
+#: src/shell/qml/SendPage.qml:259
 msgctxt "@info:status"
 msgid "Not running"
 msgstr "Çalışmıyor"
 
-#: src/shell/qml/SendPage.qml:260
+#: src/shell/qml/SendPage.qml:259
 msgctxt "@info:status"
 msgid "Hidden"
 msgstr "Gizli"
 
-#: src/shell/qml/SendPage.qml:260
+#: src/shell/qml/SendPage.qml:259
 msgid "Do Not Disturb"
 msgstr "Rahatsız etme"
 
-#: src/shell/qml/SendPage.qml:260
+#: src/shell/qml/SendPage.qml:259
 msgctxt "@info:status"
 msgid "Ready"
 msgstr "Hazır"
 
-#: src/shell/qml/SendPage.qml:265
+#: src/shell/qml/SendPage.qml:264
 msgid "Turn on visibility in Preferences to receive files"
 msgstr "Dosya alabilmek için tercihlerden görünürlüğü açın"
 
-#: src/shell/qml/SendPage.qml:265
+#: src/shell/qml/SendPage.qml:264
 msgid "Hidden until Do Not Disturb ends"
 msgstr "Rahatsız etme bitene kadar gizli"
 
-#: src/shell/qml/SendPage.qml:265
+#: src/shell/qml/SendPage.qml:264
 msgid "Visible as “%1”"
 msgstr "“%1” olarak görünür"
 
-#: src/shell/qml/SendPage.qml:286
+#: src/shell/qml/SendPage.qml:285
 msgctxt "@action:button accessible name of the drop zone"
 msgid "Add files to send"
 msgstr "Gönderilecek dosyalar ekle"
 
-#: src/shell/qml/SendPage.qml:286 src/shell/qml/SendPage.qml:342
+#: src/shell/qml/SendPage.qml:285 src/shell/qml/SendPage.qml:341
 #: src/shell/qml/TransfersPage.qml:488
 msgid "%1 file"
 msgid_plural "%1 files"
 msgstr[0] "%1 dosya"
 
-#: src/shell/qml/SendPage.qml:312
+#: src/shell/qml/SendPage.qml:311
 msgid "Drop to share"
 msgstr "Paylaşmak için bırak"
 
-#: src/shell/qml/SendPage.qml:312
+#: src/shell/qml/SendPage.qml:311
 msgid "Drop files here"
 msgstr "Paylaşmak için dosyaları sürükle"
 
-#: src/shell/qml/SendPage.qml:318
+#: src/shell/qml/SendPage.qml:317
 msgid "Or click to choose them"
 msgstr "ya da seçmek için tıklayın"
 
-#: src/shell/qml/SendPage.qml:326 src/shell/qml/ShortcutsDialog.qml:22
+#: src/shell/qml/SendPage.qml:325 src/shell/qml/ShortcutsDialog.qml:22
 msgid "Paste from Clipboard"
 msgstr "Panodan yapıştır"
 
-#: src/shell/qml/SendPage.qml:351
+#: src/shell/qml/SendPage.qml:350
 msgctxt "@action:button add files to the list to send"
 msgid "Add"
 msgstr "Ekle"
 
-#: src/shell/qml/SendPage.qml:356
+#: src/shell/qml/SendPage.qml:355
 msgctxt "@action:button remove all files from the list to send"
 msgid "Clear"
 msgstr "Temizle"
 
-#: src/shell/qml/SendPage.qml:375
+#: src/shell/qml/SendPage.qml:374
 msgid "Show All %1 File"
 msgid_plural "Show All %1 Files"
 msgstr[0] "Bütün %1 dosyayı göster"
 
-#: src/shell/qml/SendPage.qml:400
+#: src/shell/qml/SendPage.qml:399
 msgid "Text or Link"
 msgstr "Metin veya bağlantı"
 
-#: src/shell/qml/SendPage.qml:407
+#: src/shell/qml/SendPage.qml:406
 msgctxt "@action:button empty the text box"
 msgid "Clear"
 msgstr "Temizle"
 
-#: src/shell/qml/SendPage.qml:417
+#: src/shell/qml/SendPage.qml:416
 msgctxt "@action:button paste text from the clipboard"
 msgid "Paste"
 msgstr "Yapıştır"
 
-#: src/shell/qml/SendPage.qml:449
+#: src/shell/qml/SendPage.qml:448
 msgid "Type or paste something to send"
 msgstr "Göndermek için bir şey yazın veya yapıştırın…"
 
-#: src/shell/qml/SendPage.qml:498
+#: src/shell/qml/SendPage.qml:497
 msgid "A link is sent as a link only when it is the only content"
 msgstr "Bağlantı, yalnızca tek içerik olduğunda bağlantı olarak gönderilir"
 
-#: src/shell/qml/SendPage.qml:498
+#: src/shell/qml/SendPage.qml:497
 msgid "No valid link"
 msgstr "Geçerli link yok"
 
-#: src/shell/qml/SendPage.qml:500
+#: src/shell/qml/SendPage.qml:499
 msgid "Send as text"
 msgstr "Metin olarak gönder"
 
-#: src/shell/qml/SendPage.qml:526
+#: src/shell/qml/SendPage.qml:525
 msgctxt ""
 "@info:status characters typed out of the most allowed, %1 and %2 are "
 "numbers; no more fit"
 msgid "%1/%2 (limit reached)"
 msgstr "%1/%2 (sınıra ulaşıldı)"
 
-#: src/shell/qml/SendPage.qml:526
+#: src/shell/qml/SendPage.qml:525
 msgctxt ""
 "@info:status characters typed out of the most allowed, %1 and %2 are numbers"
 msgid "%1/%2"
 msgstr "%1/%2"
 
-#: src/shell/qml/SendPage.qml:536
+#: src/shell/qml/SendPage.qml:535
 msgid "Remove the files to send text instead"
 msgstr "Bunun yerine metni göndermek için gönderilecek dosyaları kaldırın"
 
-#: src/shell/qml/SendPage.qml:554
+#: src/shell/qml/SendPage.qml:553
 msgid "Send to"
 msgstr "Alıcı"
 
-#: src/shell/qml/SendPage.qml:563
+#: src/shell/qml/SendPage.qml:562
 msgid "Search Again"
 msgstr "Yeniden ara"
 
-#: src/shell/qml/SendPage.qml:567
+#: src/shell/qml/SendPage.qml:566
 msgid "Look for nearby devices again"
 msgstr "Yakındaki cihazları yeniden ara"
 
-#: src/shell/qml/SendPage.qml:588
+#: src/shell/qml/SendPage.qml:587
 msgid "Device search is not available"
 msgstr "Cihaz arama kullanılamıyor"
 
-#: src/shell/qml/SendPage.qml:588
+#: src/shell/qml/SendPage.qml:587
 msgid "No devices found"
 msgstr "Cihaz bulunamadı"
 
-#: src/shell/qml/SendPage.qml:588
+#: src/shell/qml/SendPage.qml:587
 msgid "Looking for nearby devices…"
 msgstr "Yakındaki cihazlar aranıyor…"
 
-#: src/shell/qml/SendPage.qml:589
+#: src/shell/qml/SendPage.qml:588
 msgid "Try searching again"
 msgstr "Yeniden aramayı deneyin"
 
-#: src/shell/qml/SendPage.qml:600
+#: src/shell/qml/SendPage.qml:599
 msgid "Open Help"
 msgstr "Yardımı aç"
 
@@ -1791,59 +1803,54 @@ msgstr "Yardımı aç"
 msgid "Sending is paused while a transfer is in progress"
 msgstr "Bir aktarım sürerken gönderme duraklatılır"
 
-#: src/shell/qml/SendPage.qml:613
-msgctxt "@action:button"
-msgid "Show Transfers"
-msgstr "Paylaşımları göster"
-
-#: src/shell/qml/SendPage.qml:623
+#: src/shell/qml/SendPage.qml:616
 msgid "Choose or drop something to send, then pick a device"
 msgstr ""
 "Göndermek için bir dosyayı seç yada sürükle, ardından göndereceğin cihazı seç"
 
-#: src/shell/qml/SendPage.qml:643
+#: src/shell/qml/SendPage.qml:636
 msgid "Bluetooth device"
 msgstr "Bluetooth cihazı"
 
-#: src/shell/qml/SendPage.qml:644
+#: src/shell/qml/SendPage.qml:637
 msgctxt "@info kind of device"
 msgid "Tablet"
 msgstr "Tablet"
 
-#: src/shell/qml/SendPage.qml:644
+#: src/shell/qml/SendPage.qml:637
 msgctxt "@info kind of device"
 msgid "Laptop"
 msgstr "Dizüstü bilgisayar"
 
-#: src/shell/qml/SendPage.qml:644
+#: src/shell/qml/SendPage.qml:637
 msgctxt "@info kind of device"
 msgid "Phone"
 msgstr "Telefon"
 
-#: src/shell/qml/SendPage.qml:644
+#: src/shell/qml/SendPage.qml:637
 msgctxt "@info kind of device"
 msgid "Computer"
 msgstr "Bilgisayar"
 
-#: src/shell/qml/SendPage.qml:650
+#: src/shell/qml/SendPage.qml:643
 msgctxt "@info accessible name of a device, %1 is its name and %2 its kind"
 msgid "%1, %2"
 msgstr "%1, %2"
 
-#: src/shell/qml/SendPage.qml:697
+#: src/shell/qml/SendPage.qml:690
 msgid "Bluetooth"
 msgstr "Bluetooth"
 
-#: src/shell/qml/SendPage.qml:710
+#: src/shell/qml/SendPage.qml:703
 msgid "Paired"
 msgstr "Eşleştirilmiş"
 
-#: src/shell/qml/SettingsPage.qml:16
+#: src/shell/qml/SettingsPage.qml:24
 msgctxt "@title"
 msgid "Preferences"
 msgstr "Tercihler"
 
-#: src/shell/qml/SettingsPage.qml:45
+#: src/shell/qml/SettingsPage.qml:53
 msgctxt "@title:window"
 msgid "Choose Download Folder"
 msgstr "İndirilenler klasörünü seç"

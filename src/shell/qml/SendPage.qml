@@ -19,7 +19,6 @@ Kirigami.ScrollablePage {
 
     signal draftEdited(string text)
     signal showHelpRequested
-    signal showTransfersRequested
     signal filesAdded(var urls)
     signal fileRemoved(string path)
     signal filesCleared
@@ -607,14 +606,8 @@ Kirigami.ScrollablePage {
         MessageBox {
             visible: page.core.transferBusy && deviceRepeater.count > 0
             type: Kirigami.MessageType.Information
+            // No button: the Transfers tab at the top of the window already leads to the transfer.
             text: KI18n.i18n("Sending is paused while a transfer is in progress")
-            actions: [
-                Kirigami.Action {
-                    text: KI18n.i18nc("@action:button", "Show Transfers")
-                    icon.name: "folder-sync"
-                    onTriggered: page.showTransfersRequested()
-                }
-            ]
             Layout.fillWidth: true
         }
 

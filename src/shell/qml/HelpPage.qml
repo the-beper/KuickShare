@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 import org.kde.ki18n
@@ -8,6 +7,14 @@ FormCard.FormCardPage {
     id: page
 
     required property var core
+
+    // Not backRequested: Kirigami.Page has a signal of that name.
+    signal backToTabRequested
+
+    header: PageHeader {
+        title: page.title
+        onBackRequested: page.backToTabRequested()
+    }
 
     title: KI18n.i18nc("@title", "Help")
 
@@ -23,14 +30,6 @@ FormCard.FormCardPage {
         descriptionItem.opacity: 0.7
     }
 
-    // Nothing else names this page: it has no tab, and the window title is the app name alone.
-    Kirigami.Heading {
-        level: 1
-        type: Kirigami.Heading.Primary
-        text: page.title
-        Layout.fillWidth: true
-        Layout.leftMargin: Kirigami.Units.largeSpacing
-    }
     SectionTitle {
         text: KI18n.i18n("Getting Started")
     }

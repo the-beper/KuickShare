@@ -74,6 +74,7 @@ qt_add_qml_module(kuickshare
         qml/AboutDialog.qml
         qml/ShortcutsDialog.qml
         qml/SectionTitle.qml
+        qml/PageHeader.qml
         qml/MessageBox.qml
         qml/ToastStack.qml
         qml/PairDialog.qml
@@ -235,6 +236,8 @@ if(BUILD_TESTING)
         PROPERTIES QT_RESOURCE_ALIAS SectionTitle.qml)
     set_source_files_properties(../../src/shell/qml/MessageBox.qml
         PROPERTIES QT_RESOURCE_ALIAS MessageBox.qml)
+    set_source_files_properties(../../src/shell/qml/PageHeader.qml
+        PROPERTIES QT_RESOURCE_ALIAS PageHeader.qml)
     set_source_files_properties(../../src/shell/qml/ToastStack.qml
         PROPERTIES QT_RESOURCE_ALIAS ToastStack.qml)
     qt_add_qml_module(qmlconsumer_test
@@ -245,6 +248,7 @@ if(BUILD_TESTING)
         QML_FILES
             ../../src/shell/qml/SectionTitle.qml
             ../../src/shell/qml/MessageBox.qml
+            ../../src/shell/qml/PageHeader.qml
             ../../src/shell/qml/ToastStack.qml
     )
     add_test(NAME qmlconsumer COMMAND qmlconsumer_test)
