@@ -319,15 +319,13 @@ Kirigami.ApplicationWindow {
                     Kirigami.Action {
                         text: KI18n.i18nc("@title:tab", "Send")
                         icon.name: "document-send"
-                        checked: root.currentPage === "send"
-                        shortcut: "Ctrl+1"
+                        checked: root.currentTab === "send"
                         onTriggered: root.show("send")
                     },
                     Kirigami.Action {
                         text: KI18n.i18nc("@title:tab", "Transfers")
                         icon.name: "folder-sync"
-                        checked: root.currentPage === "transfers"
-                        shortcut: "Ctrl+2"
+                        checked: root.currentTab === "transfers"
                         onTriggered: root.show("transfers")
                     }
                 ]
@@ -413,10 +411,10 @@ Kirigami.ApplicationWindow {
                     Layout.fillWidth: true
                     visible: root.core.trustedDevicesReset && root.core.connected
                     type: Kirigami.MessageType.Information
-                    text: KI18n.i18n("Trusted devices were removed, since another device on the same network could pose as one. Trust a device again from its next transfer")
+                    text: KI18n.i18n("Trusted devices were removed, because another device on the same network could pose as one. Trust a device again from its next transfer")
                     actions: [
                         Kirigami.Action {
-                            text: KI18n.i18n("Dismiss")
+                            text: KI18n.i18nc("@action:button", "Dismiss")
                             icon.name: "dialog-close"
                             onTriggered: root.core.acknowledgeTrustedDevicesReset()
                         }
@@ -578,6 +576,15 @@ Kirigami.ApplicationWindow {
     Shortcut {
         sequence: "F1"
         onActivated: root.show("help")
+    }
+    // Not on the tabs' actions: a checkable action's shortcut toggles it, and an open layer would leave its tab unchecked.
+    Shortcut {
+        sequence: "Ctrl+1"
+        onActivated: root.show("send")
+    }
+    Shortcut {
+        sequence: "Ctrl+2"
+        onActivated: root.show("transfers")
     }
     Shortcut {
         sequence: StandardKey.Open

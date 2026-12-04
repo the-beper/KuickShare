@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kuickshare 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 17:35+0000\n"
+"POT-Creation-Date: 2026-12-04 21:27+0000\n"
 "PO-Revision-Date: 2026-10-20 11:00+0200\n"
 "Last-Translator: Heimen Stoffels <vistausss@fastmail.com>\n"
 "Language-Team: \n"
@@ -277,7 +277,7 @@ msgctxt "@action:inmenu"
 msgid "Visible for 10 minutes"
 msgstr "Zichtbaar gedurende 10 minuten"
 
-#: src/core/tray.rs:195 src/shell/qml/Main.qml:479
+#: src/core/tray.rs:195 src/shell/qml/Main.qml:477
 msgctxt "@action:inmenu"
 msgid "Preferences"
 msgstr "Instellingen"
@@ -1420,7 +1420,7 @@ msgctxt "@action:button"
 msgid "Quit"
 msgstr "Afsluiten"
 
-#: src/shell/qml/Main.qml:178 src/shell/qml/Main.qml:640
+#: src/shell/qml/Main.qml:178 src/shell/qml/Main.qml:647
 #: src/shell/qml/SettingsPage.qml:538 src/shell/qml/SettingsPage.qml:561
 #: src/shell/qml/SettingsPage.qml:583 src/shell/qml/TransfersPage.qml:147
 #: src/shell/qml/TransfersPage.qml:177 src/shell/qml/TransfersPage.qml:210
@@ -1459,17 +1459,17 @@ msgctxt "@title:tab"
 msgid "Send"
 msgstr "Versturen"
 
-#: src/shell/qml/Main.qml:327
+#: src/shell/qml/Main.qml:326
 msgctxt "@title:tab"
 msgid "Transfers"
 msgstr "Overdrachten"
 
-#: src/shell/qml/Main.qml:345
+#: src/shell/qml/Main.qml:343
 msgctxt "@action:button"
 msgid "More"
 msgstr "Meer"
 
-#: src/shell/qml/Main.qml:384
+#: src/shell/qml/Main.qml:382
 msgid ""
 "The sharing service is not running. Nothing can be sent or received until it "
 "is started"
@@ -1477,34 +1477,35 @@ msgstr ""
 "De deeldienst is niet actief. Er kan niets worden verstuurd of ontvangen "
 "totdat de dienst wordt gestart"
 
-#: src/shell/qml/Main.qml:387
+#: src/shell/qml/Main.qml:385
 msgctxt "@action:button"
 msgid "Start Service"
 msgstr "Dienst starten"
 
-#: src/shell/qml/Main.qml:399
+#: src/shell/qml/Main.qml:397
 msgid "A new version of KuickShare is installed"
 msgstr "Er is een nieuwe versie van KuickShare geïnstalleerd"
 
-#: src/shell/qml/Main.qml:402
+#: src/shell/qml/Main.qml:400
 msgctxt "@action:button"
 msgid "Restart"
 msgstr "Herstarten"
 
-#: src/shell/qml/Main.qml:416
+#: src/shell/qml/Main.qml:414
 msgid ""
-"Trusted devices were removed, since another device on the same network could "
-"pose as one. Trust a device again from its next transfer"
+"Trusted devices were removed, because another device on the same network "
+"could pose as one. Trust a device again from its next transfer"
 msgstr ""
 "De vertrouwde apparaten zijn verwijderd, omdat een ander apparaat op "
 "hetzelfde netwerk zich als een van hen zou kunnen voordoen. Vertrouw een "
 "apparaat opnieuw bij de volgende overdracht"
 
-#: src/shell/qml/Main.qml:419
+#: src/shell/qml/Main.qml:417
+msgctxt "@action:button"
 msgid "Dismiss"
-msgstr "Negeren"
+msgstr "Sluiten"
 
-#: src/shell/qml/Main.qml:433
+#: src/shell/qml/Main.qml:431
 msgid ""
 "Add KuickShare to the menus? It will appear in the application menu and in "
 "Dolphin’s context menu"
@@ -1512,15 +1513,15 @@ msgstr ""
 "KuickShare toevoegen aan de menu’s? Het verschijnt in het programmamenu en "
 "in het rechtermuisknopmenu van Dolphin"
 
-#: src/shell/qml/Main.qml:436
+#: src/shell/qml/Main.qml:434
 msgid "Add to Menus"
 msgstr "Aan menu’s toevoegen"
 
-#: src/shell/qml/Main.qml:444
+#: src/shell/qml/Main.qml:442
 msgid "Not Now"
 msgstr "Niet nu"
 
-#: src/shell/qml/Main.qml:463
+#: src/shell/qml/Main.qml:461
 msgid ""
 "No firewall service that KuickShare can open a port in was found. The "
 "transfer continues over Bluetooth, which is very slow"
@@ -1528,7 +1529,7 @@ msgstr ""
 "Er is geen firewallservice gevonden waarin KuickShare een poort kan openen. "
 "De overdracht gaat verder via Bluetooth, wat erg traag is"
 
-#: src/shell/qml/Main.qml:463
+#: src/shell/qml/Main.qml:461
 msgid ""
 "The firewall did not allow the Wi-Fi link. The transfer continues over "
 "Bluetooth, which is very slow"
@@ -1536,30 +1537,30 @@ msgstr ""
 "De firewall heeft de wifi-verbinding niet toegestaan. De overdracht gaat "
 "verder via Bluetooth, wat erg traag is"
 
-#: src/shell/qml/Main.qml:466
+#: src/shell/qml/Main.qml:464
 msgid "Allow for This Session…"
 msgstr "Toestaan voor deze sessie…"
 
-#: src/shell/qml/Main.qml:486
+#: src/shell/qml/Main.qml:484
 msgctxt "@action:inmenu"
 msgid "Shortcuts"
 msgstr "Sneltoetsen"
 
-#: src/shell/qml/Main.qml:493
+#: src/shell/qml/Main.qml:491
 msgctxt "@action:inmenu"
 msgid "Help"
 msgstr "Hulp"
 
-#: src/shell/qml/Main.qml:500
+#: src/shell/qml/Main.qml:498
 msgctxt "@action:inmenu"
 msgid "About"
 msgstr "Over"
 
-#: src/shell/qml/Main.qml:621
+#: src/shell/qml/Main.qml:628
 msgid "Allow the hotspot without a firewall rule?"
 msgstr "De hotspot toestaan zonder firewallregel?"
 
-#: src/shell/qml/Main.qml:622
+#: src/shell/qml/Main.qml:629
 msgid ""
 "Until KuickShare is closed, the device that joins the hotspot can reach "
 "every service on this system. This applies to the next transfer, not to the "
@@ -1569,7 +1570,7 @@ msgstr ""
 "hotspot elke dienst op dit systeem bereiken. Dit geldt voor de volgende "
 "overdracht, niet voor de lopende"
 
-#: src/shell/qml/Main.qml:628
+#: src/shell/qml/Main.qml:635
 msgctxt "@action:button"
 msgid "Allow"
 msgstr "Toestaan"

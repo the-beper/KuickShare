@@ -180,7 +180,7 @@ The tray item exists while the background service runs. It is created when "Keep
 
 With "Keep running in the background" off, closing the window stops the whole app (the service with it). See [Preferences](#preferences).
 
-The tabs are Send and Transfers. The "More" button at their right opens a menu with Preferences, Shortcuts, Help and About; Preferences and Help open over the tab, and their back arrow (or `Alt+Left`) returns to it as it was. Quit is `Ctrl+Q` or the tray menu.
+The tabs are Send and Transfers. The "More" button at their right opens a menu with Preferences, Shortcuts, Help and About; Preferences and Help open over the tab, and their back arrow, `Alt+Left` or the mouse's back button returns to it as it was. Quit is `Ctrl+Q` or the tray menu.
 
 ## Sending
 

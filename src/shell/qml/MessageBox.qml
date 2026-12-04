@@ -9,13 +9,14 @@ Kirigami.InlineMessage {
     Component.onCompleted: {
         const content = contentItem;
         // The icon has a smallSpacing margin of its own at its side and the top; wrapped buttons, at the bottom and the other side (the right, mirrored in right-to-left layouts), get the same.
-        const bottom = bottomPadding;
-        const left = leftPadding;
-        const right = rightPadding;
+        // Kirigami's padding is its background margin plus smallSpacing: the margin is kept, so a later smallSpacing still applies.
+        const bottomMargin = bottomPadding - Kirigami.Units.smallSpacing;
+        const leftMargin = leftPadding - Kirigami.Units.smallSpacing;
+        const rightMargin = rightPadding - Kirigami.Units.smallSpacing;
         const extra = () => content.atBottom === true ? Kirigami.Units.smallSpacing : 0;
-        bottomPadding = Qt.binding(() => bottom + extra());
-        leftPadding = Qt.binding(() => left + (mirrored ? extra() : 0));
-        rightPadding = Qt.binding(() => right + (mirrored ? 0 : extra()));
+        bottomPadding = Qt.binding(() => bottomMargin + Kirigami.Units.smallSpacing + extra());
+        leftPadding = Qt.binding(() => leftMargin + Kirigami.Units.smallSpacing + (mirrored ? extra() : 0));
+        rightPadding = Qt.binding(() => rightMargin + Kirigami.Units.smallSpacing + (mirrored ? 0 : extra()));
         for (const item of content.children) {
             if (item.states && item.states.length === 2 && item.states[0].name === "multi-line")
                 item.states[0].when = Qt.binding(() => content.atBottom === true);
