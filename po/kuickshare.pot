@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kuickshare 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 17:41+0000\n"
+"POT-Creation-Date: 2026-12-04 21:27+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -249,7 +249,7 @@ msgctxt "@action:inmenu"
 msgid "Visible for 10 minutes"
 msgstr ""
 
-#: src/core/tray.rs:195 src/shell/qml/Main.qml:479
+#: src/core/tray.rs:195 src/shell/qml/Main.qml:477
 msgctxt "@action:inmenu"
 msgid "Preferences"
 msgstr ""
@@ -1247,7 +1247,7 @@ msgctxt "@action:button"
 msgid "Quit"
 msgstr ""
 
-#: src/shell/qml/Main.qml:178 src/shell/qml/Main.qml:640
+#: src/shell/qml/Main.qml:178 src/shell/qml/Main.qml:647
 #: src/shell/qml/SettingsPage.qml:538 src/shell/qml/SettingsPage.qml:561
 #: src/shell/qml/SettingsPage.qml:583 src/shell/qml/TransfersPage.qml:147
 #: src/shell/qml/TransfersPage.qml:177 src/shell/qml/TransfersPage.qml:210
@@ -1282,103 +1282,104 @@ msgctxt "@title:tab"
 msgid "Send"
 msgstr ""
 
-#: src/shell/qml/Main.qml:327
+#: src/shell/qml/Main.qml:326
 msgctxt "@title:tab"
 msgid "Transfers"
 msgstr ""
 
-#: src/shell/qml/Main.qml:345
+#: src/shell/qml/Main.qml:343
 msgctxt "@action:button"
 msgid "More"
 msgstr ""
 
-#: src/shell/qml/Main.qml:384
+#: src/shell/qml/Main.qml:382
 msgid ""
 "The sharing service is not running. Nothing can be sent or received until it "
 "is started"
 msgstr ""
 
-#: src/shell/qml/Main.qml:387
+#: src/shell/qml/Main.qml:385
 msgctxt "@action:button"
 msgid "Start Service"
 msgstr ""
 
-#: src/shell/qml/Main.qml:399
+#: src/shell/qml/Main.qml:397
 msgid "A new version of KuickShare is installed"
 msgstr ""
 
-#: src/shell/qml/Main.qml:402
+#: src/shell/qml/Main.qml:400
 msgctxt "@action:button"
 msgid "Restart"
 msgstr ""
 
-#: src/shell/qml/Main.qml:416
+#: src/shell/qml/Main.qml:414
 msgid ""
-"Trusted devices were removed, since another device on the same network could "
-"pose as one. Trust a device again from its next transfer"
+"Trusted devices were removed, because another device on the same network "
+"could pose as one. Trust a device again from its next transfer"
 msgstr ""
 
-#: src/shell/qml/Main.qml:419
+#: src/shell/qml/Main.qml:417
+msgctxt "@action:button"
 msgid "Dismiss"
 msgstr ""
 
-#: src/shell/qml/Main.qml:433
+#: src/shell/qml/Main.qml:431
 msgid ""
 "Add KuickShare to the menus? It will appear in the application menu and in "
 "Dolphin’s context menu"
 msgstr ""
 
-#: src/shell/qml/Main.qml:436
+#: src/shell/qml/Main.qml:434
 msgid "Add to Menus"
 msgstr ""
 
-#: src/shell/qml/Main.qml:444
+#: src/shell/qml/Main.qml:442
 msgid "Not Now"
 msgstr ""
 
-#: src/shell/qml/Main.qml:463
+#: src/shell/qml/Main.qml:461
 msgid ""
 "No firewall service that KuickShare can open a port in was found. The "
 "transfer continues over Bluetooth, which is very slow"
 msgstr ""
 
-#: src/shell/qml/Main.qml:463
+#: src/shell/qml/Main.qml:461
 msgid ""
 "The firewall did not allow the Wi-Fi link. The transfer continues over "
 "Bluetooth, which is very slow"
 msgstr ""
 
-#: src/shell/qml/Main.qml:466
+#: src/shell/qml/Main.qml:464
 msgid "Allow for This Session…"
 msgstr ""
 
-#: src/shell/qml/Main.qml:486
+#: src/shell/qml/Main.qml:484
 msgctxt "@action:inmenu"
 msgid "Shortcuts"
 msgstr ""
 
-#: src/shell/qml/Main.qml:493
+#: src/shell/qml/Main.qml:491
 msgctxt "@action:inmenu"
 msgid "Help"
 msgstr ""
 
-#: src/shell/qml/Main.qml:500
+#: src/shell/qml/Main.qml:498
 msgctxt "@action:inmenu"
 msgid "About"
 msgstr ""
 
-#: src/shell/qml/Main.qml:621
+#: src/shell/qml/Main.qml:628
 msgid "Allow the hotspot without a firewall rule?"
 msgstr ""
 
-#: src/shell/qml/Main.qml:622
+#: src/shell/qml/Main.qml:629
 msgid ""
 "Until KuickShare is closed, the device that joins the hotspot can reach "
 "every service on this system. This applies to the next transfer, not to the "
 "one in progress"
 msgstr ""
 
-#: src/shell/qml/Main.qml:628
+#: src/shell/qml/Main.qml:635
 msgctxt "@action:button"
 msgid "Allow"
 msgstr ""

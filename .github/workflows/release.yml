@@ -282,7 +282,7 @@ jobs:
       KUICKSHARE_FLATPAK_BRANCH: ${{ needs.validate.outputs.branch }}
       KUICKSHARE_FLATPAK_ARCH: ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     strategy:

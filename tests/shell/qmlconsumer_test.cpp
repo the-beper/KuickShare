@@ -238,6 +238,7 @@ ApplicationWindow {
     readonly property alias plain: plain
     readonly property alias withAction: withAction
     readonly property alias mirroredAction: mirroredAction
+    readonly property real gap: Kirigami.Units.smallSpacing
 
     Column {
         width: 320
@@ -309,8 +310,12 @@ ApplicationWindow {
     // The wrapped buttons get, at the bottom and the right, the margin the icon has at the left and top.
     auto *plainBox = QQmlProperty::read(window.get(), QStringLiteral("plain")).value<QQuickItem *>();
     auto *actionBox = QQmlProperty::read(window.get(), QStringLiteral("withAction")).value<QQuickItem *>();
-    QVERIFY(actionBox->property("bottomPadding").toReal() > plainBox->property("bottomPadding").toReal());
-    QVERIFY(actionBox->property("rightPadding").toReal() > plainBox->property("rightPadding").toReal());
+    // Kirigami's own padding is its background margin (1 inline) plus smallSpacing; the wrapped buttons add smallSpacing.
+    const qreal gap = window->property("gap").toReal();
+    QVERIFY(gap > 0);
+    QCOMPARE(plainBox->property("bottomPadding").toReal(), 1 + gap);
+    QCOMPARE(actionBox->property("bottomPadding").toReal(), 1 + 2 * gap);
+    QCOMPARE(actionBox->property("rightPadding").toReal(), plainBox->property("rightPadding").toReal() + gap);
     // Right to left, the buttons are at the left.
     auto *mirroredBox = QQmlProperty::read(window.get(), QStringLiteral("mirroredAction")).value<QQuickItem *>();
     QTRY_VERIFY(mirroredBox->property("leftPadding").toReal() > plainBox->property("leftPadding").toReal());
