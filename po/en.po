@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kuickshare 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 21:27+0000\n"
+"POT-Creation-Date: 2026-12-04 22:18+0000\n"
 "PO-Revision-Date: 2026-10-18 00:00+0000\n"
 "Last-Translator: the-beper <193650145+the-beper@users.noreply.github.com>\n"
 "Language-Team: English\n"
@@ -1458,10 +1458,12 @@ msgstr ""
 "Dolphin’s context menu"
 
 #: src/shell/qml/Main.qml:434
+msgctxt "@action:button"
 msgid "Add to Menus"
 msgstr "Add to Menus"
 
 #: src/shell/qml/Main.qml:442
+msgctxt "@action:button"
 msgid "Not Now"
 msgstr "Not Now"
 
@@ -1482,6 +1484,7 @@ msgstr ""
 "Bluetooth, which is very slow"
 
 #: src/shell/qml/Main.qml:464
+msgctxt "@action:button"
 msgid "Allow for This Session…"
 msgstr "Allow for This Session…"
 

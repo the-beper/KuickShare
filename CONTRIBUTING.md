@@ -409,7 +409,7 @@ These are GitHub settings, and so is the environment of [Set up the environment]
 What they do not show:
 
 - Whether real `gh`, `flatpak`, `ostree` and Pages behave like the fakes. The checks of `finish-flatpak-repo.sh` that name a file set (`summary*`, `summaries/*`, `*.commitmeta`), the metadata keys, subject and body of the appstream commits, the entries at the top of `repo/` and the file names below it are what Flatpak 1.14.6 and ostree 2024.5 produced when tried by hand. A runner image or package update can change them: `repo-update` going red is the warning.
-- The app on ARM hardware. The aarch64 Flatpak is built, smoke-tested and installed on GitHub's ARM runners only; nobody has run it on an ARM device, so Wi-Fi Direct, the hotspot and Bluetooth are untried there.
+- The app on ARM hardware. The aarch64 Flatpak is built, smoke-tested and installed on GitHub's ARM runners; by hand it was run on an ARM device (reported OK); whether it transferred anything, and over which of Wi-Fi Direct, the hotspot and Bluetooth, was not noted.
 - `attest`, step 1 of `publish` and `post-publish` ran only against the fakes *(not verified)*; `--deny-self-hosted-runners` of `gh attestation verify` is untried.
 - The real key and the real release. After the first real release, and after a release that changes the signing or finishing scripts, check by hand: the secret imports and has fingerprint `716F…9E68`; the `GPGKey` of the new `kuickshare.flatpakrepo` is byte-identical to the old one; an existing install updates (`flatpak remote-info --log kuickshare io.github.the_beper.KuickShare` shows the old commit as parent).
 

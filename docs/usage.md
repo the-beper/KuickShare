@@ -34,7 +34,7 @@ flatpak install --user kuickshare io.github.the_beper.KuickShare
 
 The software center can add the repository from the same `.flatpakrepo` file. Updates come with `flatpak update` or the software center. A `.flatpak` bundle per arch is also attached to each release (`flatpak install --user KuickShare-x86_64.flatpak`, or `KuickShare-aarch64.flatpak`).
 
-The same commands install the aarch64 build on a 64-bit ARM machine. It is built, smoke-tested and installed on GitHub's ARM runners, but nobody has run it on ARM hardware: Wi-Fi Direct, the hotspot and Bluetooth are untried there.
+The same commands install the aarch64 build on a 64-bit ARM machine. It is built, smoke-tested and installed on GitHub's ARM runners, and was run by hand on an ARM device (reported OK); whether it transferred anything there, and over which of Wi-Fi Direct, the hotspot and Bluetooth, was not noted.
 
 | Command | Effect |
 |---|---|
