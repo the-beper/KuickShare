@@ -353,7 +353,7 @@ jobs:
 
   # The aarch64 half of the update proof, natively: the bundle repo-update made installs and its commit is the listed one, signed by the
   # test key, and the aarch64 ref installs from the signed site, served locally. GitHub's ARM runner is the only aarch64 host that is
-  # tried; nobody has run the app on ARM hardware.
+  # tried in CI; by hand the app was also run on an ARM device (docs/wifi-direct.md, Verified).
   repo-update-arm:
     needs: [changes, repo-update]
     if: needs.changes.outputs.packaging == 'true'

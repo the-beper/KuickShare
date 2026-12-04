@@ -431,7 +431,7 @@ Kirigami.ApplicationWindow {
                     text: KI18n.i18n("Add KuickShare to the menus? It will appear in the application menu and in Dolphin’s context menu")
                     actions: [
                         Kirigami.Action {
-                            text: KI18n.i18n("Add to Menus")
+                            text: KI18n.i18nc("@action:button", "Add to Menus")
                             icon.name: "list-add"
                             onTriggered: {
                                 integrationBox.visible = false;
@@ -439,7 +439,7 @@ Kirigami.ApplicationWindow {
                             }
                         },
                         Kirigami.Action {
-                            text: KI18n.i18n("Not Now")
+                            text: KI18n.i18nc("@action:button", "Not Now")
                             icon.name: "dialog-cancel"
                             onTriggered: {
                                 integrationBox.visible = false;
@@ -461,7 +461,7 @@ Kirigami.ApplicationWindow {
                     text: root.wifiBlockedReason === "firewall_missing" ? KI18n.i18n("No firewall service that KuickShare can open a port in was found. The transfer continues over Bluetooth, which is very slow") : KI18n.i18n("The firewall did not allow the Wi-Fi link. The transfer continues over Bluetooth, which is very slow")
                     actions: [
                         Kirigami.Action {
-                            text: KI18n.i18n("Allow for This Session…")
+                            text: KI18n.i18nc("@action:button", "Allow for This Session…")
                             icon.name: "security-medium"
                             enabled: root.core.connected
                             onTriggered: wifiConsentDialog.open()

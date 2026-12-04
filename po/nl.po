@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kuickshare 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 21:27+0000\n"
+"POT-Creation-Date: 2026-12-04 22:18+0000\n"
 "PO-Revision-Date: 2026-10-20 11:00+0200\n"
 "Last-Translator: Heimen Stoffels <vistausss@fastmail.com>\n"
 "Language-Team: \n"
@@ -1514,10 +1514,12 @@ msgstr ""
 "in het rechtermuisknopmenu van Dolphin"
 
 #: src/shell/qml/Main.qml:434
+msgctxt "@action:button"
 msgid "Add to Menus"
 msgstr "Aan menu’s toevoegen"
 
 #: src/shell/qml/Main.qml:442
+msgctxt "@action:button"
 msgid "Not Now"
 msgstr "Niet nu"
 
@@ -1538,6 +1540,7 @@ msgstr ""
 "verder via Bluetooth, wat erg traag is"
 
 #: src/shell/qml/Main.qml:464
+msgctxt "@action:button"
 msgid "Allow for This Session…"
 msgstr "Toestaan voor deze sessie…"
 

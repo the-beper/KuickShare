@@ -66,7 +66,7 @@ Three formats, all for KDE Plasma 6:
 
 | Format | For | How |
 |---|---|---|
-| Flatpak | Any distribution, x86_64 and aarch64 (the aarch64 build is untried on ARM hardware) | Install with the command below; updates arrive through the software center |
+| Flatpak | Any distribution, x86_64 and aarch64 (the aarch64 build was hand-tested on an ARM device, details not noted) | Install with the command below; updates arrive through the software center |
 | AppImage | Any distribution | Download [`KuickShare-x86_64.AppImage`](https://github.com/the-beper/KuickShare/releases/latest/download/KuickShare-x86_64.AppImage) (stable link to the latest release), make it executable and run it. It brings its own libraries and installs nothing; use it with an AppImage manager such as [Gear Lever](https://github.com/mijorus/gearlever), [AM / AppMan](https://github.com/ivan-hc/AM) or [soar](https://github.com/pkgforge/soar) |
 | Tarball | Fedora 45; other distributions with Qt 6.11 and KDE Frameworks 6, untested | Download `KuickShare-x86_64.tar.gz`, extract it and run `install.sh`: it installs into `~/.local` and uses the system libraries |
 
