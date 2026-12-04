@@ -59,12 +59,21 @@ aarch64)
     ;;
 *) echo "build-flatpak.sh builds for x86_64 and aarch64, not $arch" >&2; exit 1 ;;
 esac
-pin() { # pin REF COMMIT: installs nothing, moves the installed ref to the commit and checks it
-    flatpak update -y --noninteractive --commit="$2" "$1"
+
+from_flathub() {
+    cmd=$1
+    shift
+    flatpak "$cmd" -y --noninteractive "$@" || {
+        echo "flatpak $cmd failed: trying again without static deltas" >&2
+        flatpak "$cmd" -y --noninteractive --no-static-deltas "$@"
+    }
+}
+pin() {
+    from_flathub update --commit="$2" "$1"
     pinned "$1" "$2"
 }
 pinned() { [ "$(flatpak info --show-commit "$1")" = "$2" ] || { echo "$1 is not at the pinned commit $2" >&2; exit 1; }; }
-flatpak install -y --noninteractive flathub "$sdk" "$platform" "$rust"
+from_flathub install flathub "$sdk" "$platform" "$rust"
 pin "$sdk" "$sdk_commit"
 pin "$platform" "$platform_commit"
 pin "$rust" "$rust_commit"
