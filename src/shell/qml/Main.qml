@@ -17,9 +17,11 @@ Kirigami.ApplicationWindow {
     property bool askIntegration: false
 
     property string currentPage: ""
-    // Where the Back button of Preferences and Help goes.
-    property string lastTab: "send"
-    // Files queued for sending and the text of the Send page's box; both live here because the page is rebuilt on every show.
+    // The tab under Preferences and Help, which open as a layer over it.
+    property string currentTab: ""
+    // While show() closes a layer itself, the layers' depth says nothing about the page.
+    property bool switching: false
+    // Files queued for sending and the text of the Send page's box; both live here because the page is rebuilt whenever the tab changes.
     // The files are filled from the Send page or by dropping onto the window.
     property var outgoingFiles: []
     property string outgoingText: ""
@@ -69,15 +71,46 @@ Kirigami.ApplicationWindow {
         if (name === currentPage) {
             return;
         }
-        currentPage = name;
-        if (name === "send" || name === "transfers") {
-            lastTab = name;
+        // Preferences and Help are a layer over the tab: Back (their button, or Alt+Left through Kirigami's goBack) closes the layer, and the tab under it is as it was, its scroll position included.
+        const layer = name === "help" ? helpPage : name === "settings" ? settingsPage : null;
+        switching = true;
+        // The page row is the layers' first item and stays.
+        while (pageStack.layers.depth > 1) {
+            pageStack.layers.pop();
         }
+        switching = false;
+        if (layer) {
+            if (currentTab === "") {
+                showTab("send");
+            }
+            currentPage = name;
+            pageStack.layers.push(layer);
+        } else {
+            currentPage = name;
+            showTab(name);
+        }
+    }
+
+    function showTab(name) {
+        if (name === currentTab) {
+            return;
+        }
+        currentTab = name;
         pageStack.clear();
-        const page = pageStack.push(name === "help" ? helpPage : name === "settings" ? settingsPage : name === "transfers" ? transfersPage : sendPage);
+        const page = pageStack.push(name === "transfers" ? transfersPage : sendPage);
         if (page) {
             pageFade.target = page;
             pageFade.restart();
+        }
+    }
+
+    // A layer that Kirigami closed by itself (Alt+Left) leaves currentPage naming it while the tab is on screen: point it back at the tab.
+    Connections {
+        target: root.pageStack.layers
+        function onDepthChanged() {
+            if (!root.switching && root.pageStack.layers.depth === 1 && root.currentPage !== root.currentTab) {
+                root.currentPage = root.currentTab;
+            }
         }
     }
 
@@ -380,11 +413,11 @@ Kirigami.ApplicationWindow {
                     Layout.fillWidth: true
                     visible: root.core.trustedDevicesReset && root.core.connected
                     type: Kirigami.MessageType.Information
-                    text: KI18n.i18n("Trusted devices were removed: they were recognised only by name and network address, which another device on the same network can copy. Trust a device again from its next transfer")
+                    text: KI18n.i18n("Trusted devices were removed, since another device on the same network could pose as one. Trust a device again from its next transfer")
                     actions: [
                         Kirigami.Action {
                             text: KI18n.i18n("Dismiss")
-                            icon.name: "dialog-ok-apply"
+                            icon.name: "dialog-close"
                             onTriggered: root.core.acknowledgeTrustedDevicesReset()
                         }
                     ]
@@ -518,7 +551,7 @@ Kirigami.ApplicationWindow {
         id: settingsPage
         SettingsPage {
             core: root.core
-            onBackToTabRequested: root.show(root.lastTab)
+            onBackToTabRequested: root.show(root.currentTab)
         }
     }
     ShortcutsDialog {
@@ -533,7 +566,7 @@ Kirigami.ApplicationWindow {
         id: helpPage
         HelpPage {
             core: root.core
-            onBackToTabRequested: root.show(root.lastTab)
+            onBackToTabRequested: root.show(root.currentTab)
         }
     }
 

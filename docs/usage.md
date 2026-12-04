@@ -180,7 +180,7 @@ The tray item exists while the background service runs. It is created when "Keep
 
 With "Keep running in the background" off, closing the window stops the whole app (the service with it). See [Preferences](#preferences).
 
-The tabs are Send and Transfers. The "More" button at their right opens a menu with Preferences, Shortcuts, Help and About; the back arrow at the top of Preferences and Help returns to the tab shown last. Quit is `Ctrl+Q` or the tray menu.
+The tabs are Send and Transfers. The "More" button at their right opens a menu with Preferences, Shortcuts, Help and About; Preferences and Help open over the tab, and their back arrow (or `Alt+Left`) returns to it as it was. Quit is `Ctrl+Q` or the tray menu.
 
 ## Sending
 
@@ -428,6 +428,7 @@ Also listed in the app under More, Shortcuts.
 | `Ctrl+F` | On the Transfers page: go to the search field |
 | `Ctrl+,` | Preferences |
 | `Ctrl+H`, `F1` | Help |
+| `Alt+Left` | In Preferences or Help: back to the tab under them |
 | `Ctrl+?` | Show the shortcuts |
 | `Ctrl+O` | Choose files to send |
 | `Ctrl+V` | On the Send page: paste files, an image or text from the clipboard |

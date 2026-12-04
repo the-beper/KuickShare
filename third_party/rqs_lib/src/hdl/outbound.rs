@@ -1338,7 +1338,7 @@ impl OutboundRequest {
                 };
 
                 // Workaround to limit scope of the immutable borrow on self
-                let (curr_state, buffer, bytes_read) = {
+                let (curr_state, buffer, bytes_read, read_error) = {
                     let curr_state = match self.state.transferred_files.get(&current) {
                         Some(s) => s,
                         None => break,
@@ -1354,7 +1354,14 @@ impl OutboundRequest {
                     // what it declared.
                     let left = curr_state.total_size - curr_state.bytes_transferred;
                     let mut buffer = vec![0u8; usize::try_from(left.min(512 * 1024)).unwrap_or(0)];
-                    let bytes_read = curr_state.file.as_ref().unwrap().read(&mut buffer)?;
+                    // A read that fails ends the payload as a short one does, below; an interrupted one is tried again.
+                    let (bytes_read, read_error) = loop {
+                        match curr_state.file.as_ref().unwrap().read(&mut buffer) {
+                            Ok(n) => break (n, None),
+                            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                            Err(e) => break (0, Some(e)),
+                        }
+                    };
 
                     (
                         InternalFileInfo {
@@ -1366,16 +1373,36 @@ impl OutboundRequest {
                         },
                         buffer,
                         bytes_read,
+                        read_error,
                     )
                 };
 
                 let left = curr_state.total_size - curr_state.bytes_transferred;
-                if bytes_read == 0 && left > 0 {
-                    // The peer is told that the session is over, as after a decline; upstream
-                    // fails only that payload, with a CONTROL PAYLOAD_ERROR.
-                    match tokio::time::timeout(CANCEL_TIMEOUT, self.disconnection()).await {
+                if read_error.is_some() || (bytes_read == 0 && left > 0) {
+                    // As upstream ends a file it cannot read to its end (shorter than offered, or a
+                    // read that fails): the payload's CONTROL PAYLOAD_ERROR, then the session (its
+                    // sharing layer disconnects at once after a failed payload).
+                    let told = tokio::time::timeout(CANCEL_TIMEOUT, async {
+                        self.encrypt_and_send(&payload_error_frame(
+                            current,
+                            curr_state.total_size,
+                            curr_state.bytes_transferred,
+                        ))
+                        .await?;
+                        self.disconnection().await
+                    })
+                    .await;
+                    match told {
                         Ok(Ok(())) => self.close_after_request().await,
-                        _ => debug!("Our Disconnection was not sent"),
+                        Ok(Err(e)) => debug!("The payload error or our Disconnection failed: {e}"),
+                        Err(_) => {
+                            debug!("The payload error and our Disconnection were not sent in time")
+                        }
+                    }
+                    if let Some(e) = read_error {
+                        return Err(
+                            anyhow!(e).context(format!("file {current} to send could not be read"))
+                        );
                     }
                     return Err(anyhow!(
                         "file {current} to send shrank: {left} of its offered bytes are missing"
@@ -2624,10 +2651,38 @@ const ACK_WAIT: Duration = Duration::from_secs(60);
 /// packets".
 const RECEIVER_CLOSE_WAIT: Duration = Duration::from_secs(60);
 
-/// The payload and event of a CONTROL frame that stops a payload: what an upstream receiver
-/// sends when it fails (`PAYLOAD_ERROR`) or cancels (`PAYLOAD_CANCELED`) one. Its acks are
-/// PAYLOAD_ACK packets, not CONTROL ones.
-fn stopped_payload(offline: &OfflineFrame) -> Option<(i64, ControlEvent)> {
+/// The CONTROL frame by which a sender fails one of its FILE payloads at `offset`, as
+/// upstream's `OutgoingPayloadManager` sends it when a file cannot be read to its end.
+pub(super) fn payload_error_frame(id: i64, total_size: i64, offset: i64) -> OfflineFrame {
+    OfflineFrame {
+        version: Some(location_nearby_connections::offline_frame::Version::V1.into()),
+        v1: Some(location_nearby_connections::V1Frame {
+            r#type: Some(location_nearby_connections::v1_frame::FrameType::PayloadTransfer.into()),
+            payload_transfer: Some(PayloadTransferFrame {
+                packet_type: Some(PacketType::Control.into()),
+                payload_header: Some(PayloadHeader {
+                    id: Some(id),
+                    r#type: Some(payload_header::PayloadType::File.into()),
+                    total_size: Some(total_size),
+                    ..Default::default()
+                }),
+                control_message: Some(
+                    location_nearby_connections::payload_transfer_frame::ControlMessage {
+                        event: Some(ControlEvent::PayloadError.into()),
+                        offset: Some(offset),
+                    },
+                ),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }),
+    }
+}
+
+/// The payload and event of a CONTROL frame that stops a payload: what an upstream peer sends
+/// when it fails (`PAYLOAD_ERROR`) or cancels (`PAYLOAD_CANCELED`) one, the receiver or the
+/// sender. A receiver's acks are PAYLOAD_ACK packets, not CONTROL ones.
+pub(super) fn stopped_payload(offline: &OfflineFrame) -> Option<(i64, ControlEvent)> {
     let transfer = offline.v1.as_ref()?.payload_transfer.as_ref()?;
     if transfer.packet_type() != PacketType::Control {
         return None;
@@ -4391,11 +4446,11 @@ mod tests {
             .unwrap();
         let task = tokio::spawn(async move { req.send_payloads().await });
         let reader = tokio::spawn(async move {
-            let mut last = None;
+            let mut frames = Vec::new();
             while let Some(frame) = read_plain_frame(&mut peer).await {
-                last = Some(frame);
+                frames.push(frame);
             }
-            last
+            frames
         });
         let err = tokio::time::timeout(Duration::from_secs(5), task)
             .await
@@ -4403,14 +4458,68 @@ mod tests {
             .unwrap()
             .expect_err("a shrunk file finished the send");
         assert!(err.to_string().contains("shrank"), "{err}");
-        let last = tokio::time::timeout(Duration::from_secs(5), reader)
+        let mut frames = tokio::time::timeout(Duration::from_secs(5), reader)
             .await
             .expect("the stream was not closed")
             .unwrap();
         assert!(
-            is_disconnection(last.expect("no frame")),
-            "the peer was not told"
+            is_disconnection(frames.pop().expect("no frame")),
+            "the session did not end with our Disconnection"
         );
+        // Before it, the payload error for the file at the offset it got to.
+        let transfer = frames
+            .pop()
+            .and_then(|f| f.v1)
+            .and_then(|v1| v1.payload_transfer)
+            .expect("no frame before the Disconnection");
+        assert_eq!(transfer.packet_type(), PacketType::Control);
+        assert_eq!(transfer.payload_header.unwrap().id(), 1);
+        let control = transfer.control_message.unwrap();
+        assert_eq!(
+            (control.event(), control.offset),
+            (ControlEvent::PayloadError, Some(100))
+        );
+    }
+
+    /// A file whose read fails (here a directory, which reads refuse with EISDIR) ends like a
+    /// shrunk one: its payload error at the offset reached, then our Disconnection.
+    #[tokio::test]
+    async fn a_file_that_cannot_be_read_fails_the_send() {
+        let tmp = TempDir::new("unreadable");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4]);
+        if let Some(file) = req.state.transferred_files.get_mut(&1) {
+            file.file = Some(File::open(&tmp.0).unwrap());
+        }
+        let task = tokio::spawn(async move { req.send_payloads().await });
+        let reader = tokio::spawn(async move {
+            let mut frames = Vec::new();
+            while let Some(frame) = read_plain_frame(&mut peer).await {
+                frames.push(frame);
+            }
+            frames
+        });
+        let err = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the unreadable file was not given up")
+            .unwrap()
+            .expect_err("an unreadable file finished the send");
+        assert!(err.to_string().contains("could not be read"), "{err}");
+        let frames = tokio::time::timeout(Duration::from_secs(5), reader)
+            .await
+            .expect("the stream was not closed")
+            .unwrap();
+        assert_eq!(frames.len(), 2, "{frames:?}");
+        let control = frames[0]
+            .v1
+            .as_ref()
+            .and_then(|v1| v1.payload_transfer.as_ref())
+            .and_then(|t| t.control_message.as_ref())
+            .expect("no payload error first");
+        assert_eq!(
+            (control.event(), control.offset),
+            (ControlEvent::PayloadError, Some(0))
+        );
+        assert!(is_disconnection(frames[1].clone()));
     }
 
     /// A file that grew after the offer sends the size it declared, not more.

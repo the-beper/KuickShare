@@ -48,9 +48,8 @@ Kirigami.ScrollablePage {
     rightPadding: Kirigami.Units.largeSpacing
     bottomPadding: Kirigami.Units.largeSpacing
 
-    // Discovery runs only while this page is open in a visible window; the core keeps it alive
-    // for a short while after that, so quick tab switches don't restart it.
-    readonly property bool wanted: Window.window ? Window.window.visible : false
+    // Discovery runs only while this page is on screen in a visible window (not while Preferences or Help cover it); the core keeps it alive for a short while after that, so quick tab switches don't restart it.
+    readonly property bool wanted: visible && (Window.window ? Window.window.visible : false)
     onWantedChanged: {
         searchTimedOut = false;
         wanted ? core.startDiscovery() : core.stopDiscovery();

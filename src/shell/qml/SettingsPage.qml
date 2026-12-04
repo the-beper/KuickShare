@@ -16,6 +16,8 @@ FormCard.FormCardPage {
     // Not backRequested: Kirigami.Page has a signal of that name.
     signal backToTabRequested
 
+    // Opened as a layer, which Kirigami gives a header of its own: this one replaces it.
+    globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
     header: PageHeader {
         title: page.title
         onBackRequested: page.backToTabRequested()
