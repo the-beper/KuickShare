@@ -180,13 +180,13 @@ The tray item exists while the background service runs. It is created when "Keep
 
 With "Keep running in the background" off, closing the window stops the whole app (the service with it). See [Preferences](#preferences).
 
-The tabs are Send and Transfers. The "More" button at their right opens a menu with Preferences, Shortcuts, Help and About. Quit is `Ctrl+Q` or the tray menu.
+The tabs are Send and Transfers. The "More" button at their right opens a menu with Preferences, Shortcuts, Help and About; the back arrow at the top of Preferences and Help returns to the tab shown last. Quit is `Ctrl+Q` or the tray menu.
 
 ## Sending
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/send.png"><img src="screenshots/send.png" alt="The Send page with a device list"></picture>
 
-The Send page takes files, or text, or a link. Choose what to send, then click a device in the "Send to" list. While a transfer is running (sending or receiving, not one that only waits for your approval) the devices are greyed out and a box says so, with a **Show Transfers** button; you can still queue files and text, and send when it ends. With no device in the list the page shows a progress bar while it looks; after about 20 seconds without any device it says "No devices found", with "Try searching again" and an **Open Help** button. The refresh button next to "Send to" looks for devices again, over Wi-Fi Direct and Bluetooth. When the service is not running there is no progress bar. The status line at the top says whether this computer is ready, hidden or hidden by Do Not Disturb.
+The Send page takes files, or text, or a link. Choose what to send, then click a device in the "Send to" list. While a transfer is running (sending or receiving, not one that only waits for your approval) the devices are greyed out and a box says so; you can still queue files and text, and send when it ends. With no device in the list the page shows a progress bar while it looks; after about 20 seconds without any device it says "No devices found", with "Try searching again" and an **Open Help** button. The refresh button next to "Send to" looks for devices again, over Wi-Fi Direct and Bluetooth. When the service is not running there is no progress bar. The status line at the top says whether this computer is ready, hidden or hidden by Do Not Disturb.
 
 On the phone, open Quick Share and set it to receive from **Everyone** first. See [Troubleshooting](#troubleshooting).
 

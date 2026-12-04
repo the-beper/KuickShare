@@ -17,6 +17,8 @@ Kirigami.ApplicationWindow {
     property bool askIntegration: false
 
     property string currentPage: ""
+    // Where the Back button of Preferences and Help goes.
+    property string lastTab: "send"
     // Files queued for sending and the text of the Send page's box; both live here because the page is rebuilt on every show.
     // The files are filled from the Send page or by dropping onto the window.
     property var outgoingFiles: []
@@ -68,6 +70,9 @@ Kirigami.ApplicationWindow {
             return;
         }
         currentPage = name;
+        if (name === "send" || name === "transfers") {
+            lastTab = name;
+        }
         pageStack.clear();
         const page = pageStack.push(name === "help" ? helpPage : name === "settings" ? settingsPage : name === "transfers" ? transfersPage : sendPage);
         if (page) {
@@ -496,7 +501,6 @@ Kirigami.ApplicationWindow {
             draft: root.outgoingText
             onDraftEdited: text => root.outgoingText = text
             onShowHelpRequested: root.show("help")
-            onShowTransfersRequested: root.show("transfers")
             onSent: deviceId => {
                 root.pendingSendId = deviceId;
                 root.show("transfers");
@@ -514,6 +518,7 @@ Kirigami.ApplicationWindow {
         id: settingsPage
         SettingsPage {
             core: root.core
+            onBackToTabRequested: root.show(root.lastTab)
         }
     }
     ShortcutsDialog {
@@ -528,6 +533,7 @@ Kirigami.ApplicationWindow {
         id: helpPage
         HelpPage {
             core: root.core
+            onBackToTabRequested: root.show(root.lastTab)
         }
     }
 

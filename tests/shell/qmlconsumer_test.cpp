@@ -57,6 +57,8 @@ private Q_SLOTS:
     void sectionTitleKeepsItsSpace();
 
     void messageBoxShowsByDefault();
+    void messageBoxIconSitsByItsText();
+    void pageHeaderNamesThePageAndGoesBack();
 
     void anErrorToastIsShownOnce();
     void aFullStackOfErrorsGivesWayOnlyToAnotherError();
@@ -216,6 +218,128 @@ ApplicationWindow {
     // Kirigami hides its InlineMessages by default; the shell's comment says the opposite.
     QCOMPARE(box->property("visible"), true);
     QCOMPARE(box->property("text"), QStringLiteral("Needs Wi-Fi"));
+}
+
+void QmlConsumerTest::messageBoxIconSitsByItsText()
+{
+    // Two boxes too narrow for their text: one without actions, one whose action wraps below the text.
+    auto window = windowWith(R"QML(
+import QtQuick
+import QtQuick.Controls
+import org.kde.kirigami as Kirigami
+import io.github.the_beper.KuickShareTest
+ApplicationWindow {
+    id: win
+
+    width: 320
+    height: 400
+
+    readonly property alias plain: plain
+    readonly property alias withAction: withAction
+
+    Column {
+        width: 320
+
+        MessageBox {
+            id: plain
+
+            width: parent.width
+            text: "A message long enough to take two or more lines in a box this narrow"
+        }
+        MessageBox {
+            id: withAction
+
+            width: parent.width
+            text: "A message long enough to take two or more lines in a box this narrow"
+            actions: [
+                Kirigami.Action {
+                    text: "Act"
+                }
+            ]
+        }
+    }
+}
+)QML",
+                             {});
+    QVERIFY(window);
+    // The icon is the only Kirigami icon of the content item: its "single-line" state centers it, "multi-line" puts it at the top.
+    const auto iconOf = [&window](const char *name) -> QQuickItem * {
+        auto *box = QQmlProperty::read(window.get(), QString::fromLatin1(name)).value<QQuickItem *>();
+        auto *content = box ? box->property("contentItem").value<QQuickItem *>() : nullptr;
+        if (!content)
+            return nullptr;
+        const auto children = content->childItems();
+        const auto icon = std::find_if(children.begin(), children.end(), [](const QQuickItem *child) {
+            return QByteArray(child->metaObject()->className()).contains("Icon");
+        });
+        return icon == children.end() ? nullptr : *icon;
+    };
+    QQuickItem *plain = iconOf("plain");
+    QQuickItem *withAction = iconOf("withAction");
+    QVERIFY2(plain && withAction, "no icon in a box: Kirigami's InlineMessage changed");
+
+    // Several lines and no action: centered on the text, which fills the box.
+    QTRY_COMPARE(plain->state(), QStringLiteral("single-line"));
+    const QQuickItem *content = plain->parentItem();
+    const auto labels = content->childItems();
+    QVERIFY2(std::any_of(labels.begin(), labels.end(), [](const QQuickItem *child) {
+                 return child->property("lineCount").toInt() > 1;
+             }),
+             "the text fits one line: the check proves nothing");
+    QVERIFY(qAbs(plain->y() + plain->height() / 2 - content->height() / 2) < 1.0);
+
+    // The action wrapped below the text: next to the first line, not in the middle of text and button.
+    QTRY_COMPARE(withAction->state(), QStringLiteral("multi-line"));
+    QVERIFY(withAction->y() + withAction->height() < withAction->parentItem()->height() / 2);
+}
+
+//
+// PageHeader -------------------------------------------------------------------
+//
+
+void QmlConsumerTest::pageHeaderNamesThePageAndGoesBack()
+{
+    auto window = windowWith(R"QML(
+import QtQuick
+import QtQuick.Controls
+import io.github.the_beper.KuickShareTest
+ApplicationWindow {
+    id: win
+
+    property int backs: 0
+    readonly property alias bar: bar
+
+    width: 320
+    height: 200
+
+    header: PageHeader {
+        id: bar
+
+        title: "Preferences"
+        onBackRequested: win.backs += 1
+    }
+}
+)QML",
+                             {});
+    QVERIFY(window);
+    auto *bar = QQmlProperty::read(window.get(), QStringLiteral("bar")).value<QQuickItem *>();
+    QVERIFY(bar);
+    const auto items = bar->findChildren<QQuickItem *>();
+    QVERIFY2(std::any_of(items.begin(), items.end(), [](const QQuickItem *item) {
+                 return item->property("text") == QStringLiteral("Preferences");
+             }),
+             "the bar does not show the title");
+    // By type, not by text: an installed catalog translates "Back".
+    const auto back = std::find_if(items.begin(), items.end(), [](const QQuickItem *item) {
+        return QByteArray(item->metaObject()->className()).contains("ToolButton");
+    });
+    QVERIFY2(back != items.end(), "no Back button");
+
+    // A real click, where the button is drawn.
+    QTRY_VERIFY((*back)->width() > 0);
+    const QPoint centre = (*back)->mapToScene(QPointF((*back)->width() / 2, (*back)->height() / 2)).toPoint();
+    QTest::mouseClick(window.get(), Qt::LeftButton, {}, centre);
+    QTRY_COMPARE(window->property("backs").toInt(), 1);
 }
 
 //

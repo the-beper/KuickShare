@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kuickshare 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 17:45+0000\n"
+"POT-Creation-Date: 2026-12-04 16:31+0000\n"
 "PO-Revision-Date: 2026-10-18 00:00+0000\n"
 "Last-Translator: the-beper <193650145+the-beper@users.noreply.github.com>\n"
 "Language-Team: Italian\n"
@@ -181,7 +181,7 @@ msgctxt "@title:notification"
 msgid "Wi-Fi Network Joined"
 msgstr "Rete Wi-Fi connessa"
 
-#: src/core/notify.rs:272 src/shell/qml/Main.qml:191
+#: src/core/notify.rs:272 src/shell/qml/Main.qml:196
 msgid "Connected to %1"
 msgstr "Connesso a %1"
 
@@ -274,7 +274,7 @@ msgctxt "@action:inmenu"
 msgid "Visible for 10 minutes"
 msgstr "Visibile per 10 minuti"
 
-#: src/core/tray.rs:195 src/shell/qml/Main.qml:441
+#: src/core/tray.rs:195 src/shell/qml/Main.qml:446
 msgctxt "@action:inmenu"
 msgid "Preferences"
 msgstr "Preferenze"
@@ -368,14 +368,19 @@ msgstr "KuickShare si avvia nascosto all’accesso, così può ricevere file"
 msgid ""
 "Start at login needs the desktop’s Background portal (xdg-desktop-portal), "
 "which did not answer. Install or start it, then try again"
-msgstr "Per avviare all’accesso serve il portale Background del desktop (xdg-desktop-portal), che non ha risposto. Installalo o avvialo, poi riprova"
+msgstr ""
+"Per avviare all’accesso serve il portale Background del desktop (xdg-desktop-"
+"portal), che non ha risposto. Installalo o avvialo, poi riprova"
 
 #: src/shell/corebridge.cpp:142
 msgid ""
 "Start at login is off: the desktop does not allow KuickShare to run in the "
 "background. Allow it with: flatpak permission-set background background %1 "
 "yes"
-msgstr "L’avvio all’accesso è disattivato: il desktop non consente a KuickShare di funzionare in background. Consentilo con: flatpak permission-set background background %1 yes"
+msgstr ""
+"L’avvio all’accesso è disattivato: il desktop non consente a KuickShare di "
+"funzionare in background. Consentilo con: flatpak permission-set background "
+"background %1 yes"
 
 #: src/shell/corebridge.cpp:145
 msgid "Could not change Start at login. Try again"
@@ -1204,20 +1209,20 @@ msgstr "KDE Frameworks %1"
 msgid "Kirigami, notifications and the other KDE libraries"
 msgstr "Kirigami, notifiche e le altre librerie KDE"
 
-#: src/shell/qml/HelpPage.qml:12
+#: src/shell/qml/HelpPage.qml:19
 msgctxt "@title"
 msgid "Help"
 msgstr "Aiuto"
 
-#: src/shell/qml/HelpPage.qml:35
+#: src/shell/qml/HelpPage.qml:34
 msgid "Getting Started"
 msgstr "Per iniziare"
 
-#: src/shell/qml/HelpPage.qml:41
+#: src/shell/qml/HelpPage.qml:40
 msgid "Send"
 msgstr "Invia"
 
-#: src/shell/qml/HelpPage.qml:42
+#: src/shell/qml/HelpPage.qml:41
 msgid ""
 "Choose or drop files, or type some text, on the Send page, then pick a "
 "device. On the other device, open Quick Share."
@@ -1225,11 +1230,11 @@ msgstr ""
 "Nella pagina Invia scegli o trascina dei file, oppure scrivi del testo, poi "
 "seleziona un dispositivo. Sull’altro dispositivo, apri Quick Share."
 
-#: src/shell/qml/HelpPage.qml:46
+#: src/shell/qml/HelpPage.qml:45
 msgid "Be Found"
 msgstr "Farsi trovare"
 
-#: src/shell/qml/HelpPage.qml:47
+#: src/shell/qml/HelpPage.qml:46
 msgid ""
 "Keep “Visible to nearby devices” on in Preferences. The other device must be "
 "set to Everyone to be found, and Android sets it back after 10 minutes."
@@ -1238,11 +1243,11 @@ msgstr ""
 "Per essere trovato, l’altro dispositivo deve essere impostato su “Everyone” "
 "(Tutti): Android lo reimposta dopo 10 minuti."
 
-#: src/shell/qml/HelpPage.qml:51
+#: src/shell/qml/HelpPage.qml:50
 msgid "Receive"
 msgstr "Ricevere"
 
-#: src/shell/qml/HelpPage.qml:52
+#: src/shell/qml/HelpPage.qml:51
 msgid ""
 "An incoming transfer asks for approval in a notification. Received files go "
 "to the download folder chosen in Preferences."
@@ -1250,15 +1255,15 @@ msgstr ""
 "Un trasferimento in arrivo chiede l’approvazione in una notifica. I file "
 "ricevuti vanno nella cartella di download scelta nelle Preferenze."
 
-#: src/shell/qml/HelpPage.qml:57
+#: src/shell/qml/HelpPage.qml:56
 msgid "Paired and Trusted Devices"
 msgstr "Dispositivi associati e attendibili"
 
-#: src/shell/qml/HelpPage.qml:63
+#: src/shell/qml/HelpPage.qml:62
 msgid "Paired Devices"
 msgstr "Dispositivi associati"
 
-#: src/shell/qml/HelpPage.qml:64
+#: src/shell/qml/HelpPage.qml:63
 msgid ""
 "Two systems running KuickShare can pair with an 8-digit code, then send to "
 "each other without asking. The port 47891 must be reachable."
@@ -1266,11 +1271,11 @@ msgstr ""
 "Due sistemi con KuickShare possono associarsi con un codice di 8 cifre, poi "
 "inviarsi file senza chiedere. La porta 47891 deve essere raggiungibile."
 
-#: src/shell/qml/HelpPage.qml:68
+#: src/shell/qml/HelpPage.qml:67
 msgid "Trusted Devices"
 msgstr "Dispositivi attendibili"
 
-#: src/shell/qml/HelpPage.qml:69
+#: src/shell/qml/HelpPage.qml:68
 msgid ""
 "“Accept and Trust” on a notification accepts a device without asking from "
 "then on. It is recognised by name and network address, so only on the same "
@@ -1284,15 +1289,15 @@ msgstr ""
 "che chiedono sempre. Un altro dispositivo sulla stessa rete può copiarli "
 "entrambi, quindi usalo solo dove ti fidi di ogni dispositivo."
 
-#: src/shell/qml/HelpPage.qml:74
+#: src/shell/qml/HelpPage.qml:73
 msgid "Wi-Fi Direct (Experimental)"
 msgstr "Wi-Fi Direct (sperimentale)"
 
-#: src/shell/qml/HelpPage.qml:80
+#: src/shell/qml/HelpPage.qml:79
 msgid "Without a Shared Network"
 msgstr "Senza una rete condivisa"
 
-#: src/shell/qml/HelpPage.qml:81
+#: src/shell/qml/HelpPage.qml:80
 msgid ""
 "The transfer starts over Bluetooth and moves to a temporary Wi-Fi link: this "
 "system hosts a hotspot to receive, and joins the other device’s Wi-Fi Direct "
@@ -1304,11 +1309,11 @@ msgstr ""
 "gruppo Wi-Fi Direct dell’altro dispositivo per inviare. Attivalo nelle "
 "Preferenze; servono NetworkManager, il suo pacchetto dnsmasq e il Bluetooth."
 
-#: src/shell/qml/HelpPage.qml:85
+#: src/shell/qml/HelpPage.qml:84
 msgid "On Android"
 msgstr "Su Android"
 
-#: src/shell/qml/HelpPage.qml:86
+#: src/shell/qml/HelpPage.qml:85
 msgid ""
 "Keep Quick Share’s Receive screen open and set to Everyone. A device on the "
 "same network as this system is reached over the network instead."
@@ -1317,11 +1322,11 @@ msgstr ""
 "“Everyone” (Tutti). Un dispositivo nella stessa rete di questo sistema viene "
 "raggiunto invece tramite la rete."
 
-#: src/shell/qml/HelpPage.qml:90
+#: src/shell/qml/HelpPage.qml:89
 msgid "Wi-Fi Connection and Firewall"
 msgstr "Connessione Wi-Fi e firewall"
 
-#: src/shell/qml/HelpPage.qml:91
+#: src/shell/qml/HelpPage.qml:90
 msgid ""
 "With one Wi-Fi card, the normal connection of this system may drop while the "
 "temporary link is active. Without firewalld, the device that joins the "
@@ -1332,15 +1337,15 @@ msgstr ""
 "dispositivo che si unisce all’hotspot può raggiungere ogni servizio di "
 "questo sistema."
 
-#: src/shell/qml/HelpPage.qml:96
+#: src/shell/qml/HelpPage.qml:95
 msgid "Troubleshooting"
 msgstr "Risoluzione dei problemi"
 
-#: src/shell/qml/HelpPage.qml:102
+#: src/shell/qml/HelpPage.qml:101
 msgid "The other device does not see this system"
 msgstr "L’altro dispositivo non vede questo sistema"
 
-#: src/shell/qml/HelpPage.qml:103
+#: src/shell/qml/HelpPage.qml:102
 msgid ""
 "Check that “Visible to nearby devices” is on, that Do Not Disturb is off (it "
 "hides this system) and that both are on the same network."
@@ -1349,21 +1354,21 @@ msgstr ""
 "disturbare sia disattivato (nasconde questo sistema) e che entrambi siano "
 "sulla stessa rete."
 
-#: src/shell/qml/HelpPage.qml:107
+#: src/shell/qml/HelpPage.qml:106
 msgid "This system does not see the other device"
 msgstr "Questo sistema non vede l’altro dispositivo"
 
-#: src/shell/qml/HelpPage.qml:108
+#: src/shell/qml/HelpPage.qml:107
 msgid "Set the other device to Everyone and keep its Quick Share screen open."
 msgstr ""
 "Imposta l’altro dispositivo su “Everyone” (Tutti) e tieni aperta la sua "
 "schermata di Quick Share."
 
-#: src/shell/qml/HelpPage.qml:112
+#: src/shell/qml/HelpPage.qml:111
 msgid "The other device is not found over Bluetooth"
 msgstr "L’altro dispositivo non viene trovato via Bluetooth"
 
-#: src/shell/qml/HelpPage.qml:113
+#: src/shell/qml/HelpPage.qml:112
 msgid ""
 "Open Quick Share’s Receive screen on the other device, set it to Everyone "
 "and use the refresh button next to “Send to” on the Send page."
@@ -1372,11 +1377,11 @@ msgstr ""
 "impostala su “Everyone” (Tutti) e usa il pulsante di aggiornamento accanto a "
 "“Invia a” nella pagina Invia."
 
-#: src/shell/qml/HelpPage.qml:117
+#: src/shell/qml/HelpPage.qml:116
 msgid "Firewall"
 msgstr "Firewall"
 
-#: src/shell/qml/HelpPage.qml:118
+#: src/shell/qml/HelpPage.qml:117
 msgid ""
 "Nearby devices are found through announcements on the local network (mDNS). "
 "The transfer port is random unless one is fixed in Preferences: open that "
@@ -1386,24 +1391,24 @@ msgstr ""
 "porta di trasferimento è casuale, a meno che non ne venga fissata una nelle "
 "Preferenze: apri quella porta nel firewall."
 
-#: src/shell/qml/Main.qml:31
+#: src/shell/qml/Main.qml:33
 msgid "KuickShare"
 msgstr "KuickShare"
 
-#: src/shell/qml/Main.qml:129
+#: src/shell/qml/Main.qml:134
 msgid "Quit KuickShare?"
 msgstr "Uscire da KuickShare?"
 
-#: src/shell/qml/Main.qml:130
+#: src/shell/qml/Main.qml:135
 msgid "A transfer is in progress. Quitting stops it"
 msgstr "È in corso un trasferimento. Uscendo verrà interrotto"
 
-#: src/shell/qml/Main.qml:135
+#: src/shell/qml/Main.qml:140
 msgctxt "@action:button"
 msgid "Quit"
 msgstr "Esci"
 
-#: src/shell/qml/Main.qml:140 src/shell/qml/Main.qml:601
+#: src/shell/qml/Main.qml:145 src/shell/qml/Main.qml:607
 #: src/shell/qml/SettingsPage.qml:536 src/shell/qml/SettingsPage.qml:559
 #: src/shell/qml/SettingsPage.qml:581 src/shell/qml/TransfersPage.qml:147
 #: src/shell/qml/TransfersPage.qml:177 src/shell/qml/TransfersPage.qml:210
@@ -1411,11 +1416,11 @@ msgctxt "@action:button"
 msgid "Cancel"
 msgstr "Annulla"
 
-#: src/shell/qml/Main.qml:200
+#: src/shell/qml/Main.qml:205
 msgid "Transfer completed"
 msgstr "Trasferimento completato"
 
-#: src/shell/qml/Main.qml:207
+#: src/shell/qml/Main.qml:212
 msgid ""
 "The other device declined the transfer or could not receive it. Check its "
 "free space, then try again"
@@ -1423,36 +1428,36 @@ msgstr ""
 "L’altro dispositivo ha rifiutato il trasferimento o non è riuscito a "
 "riceverlo. Controlla lo spazio libero, poi riprova"
 
-#: src/shell/qml/Main.qml:209
+#: src/shell/qml/Main.qml:214
 msgid "The transfer failed. Keep both devices close and awake, then send again"
 msgstr ""
 "Il trasferimento non è riuscito. Tieni entrambi i dispositivi vicini e "
 "svegli, poi invia di nuovo"
 
-#: src/shell/qml/Main.qml:214
+#: src/shell/qml/Main.qml:219
 msgid "The transfer was declined"
 msgstr "Il trasferimento è stato rifiutato"
 
-#: src/shell/qml/Main.qml:217
+#: src/shell/qml/Main.qml:222
 msgid "The transfer was cancelled"
 msgstr "Il trasferimento è stato annullato"
 
-#: src/shell/qml/Main.qml:282
+#: src/shell/qml/Main.qml:287
 msgctxt "@title:tab"
 msgid "Send"
 msgstr "Invia"
 
-#: src/shell/qml/Main.qml:289
+#: src/shell/qml/Main.qml:294
 msgctxt "@title:tab"
 msgid "Transfers"
 msgstr "Trasferimenti"
 
-#: src/shell/qml/Main.qml:307
+#: src/shell/qml/Main.qml:312
 msgctxt "@action:button"
 msgid "More"
 msgstr "Altro"
 
-#: src/shell/qml/Main.qml:346
+#: src/shell/qml/Main.qml:351
 msgid ""
 "The sharing service is not running. Nothing can be sent or received until it "
 "is started"
@@ -1460,21 +1465,21 @@ msgstr ""
 "Il servizio di condivisione non è in esecuzione. Non è possibile inviare né "
 "ricevere nulla finché non viene avviato"
 
-#: src/shell/qml/Main.qml:349
+#: src/shell/qml/Main.qml:354
 msgctxt "@action:button"
 msgid "Start Service"
 msgstr "Avvia servizio"
 
-#: src/shell/qml/Main.qml:361
+#: src/shell/qml/Main.qml:366
 msgid "A new version of KuickShare is installed"
 msgstr "È installata una nuova versione di KuickShare"
 
-#: src/shell/qml/Main.qml:364
+#: src/shell/qml/Main.qml:369
 msgctxt "@action:button"
 msgid "Restart"
 msgstr "Riavvia"
 
-#: src/shell/qml/Main.qml:378
+#: src/shell/qml/Main.qml:383
 msgid ""
 "Trusted devices were removed: they were recognised only by name and network "
 "address, which another device on the same network can copy. Trust a device "
@@ -1485,11 +1490,11 @@ msgstr ""
 "copiare. Rendi di nuovo attendibile un dispositivo dal suo prossimo "
 "trasferimento"
 
-#: src/shell/qml/Main.qml:381
+#: src/shell/qml/Main.qml:386
 msgid "Dismiss"
 msgstr "Ignora"
 
-#: src/shell/qml/Main.qml:395
+#: src/shell/qml/Main.qml:400
 msgid ""
 "Add KuickShare to the menus? It will appear in the application menu and in "
 "Dolphin’s context menu"
@@ -1497,15 +1502,15 @@ msgstr ""
 "Aggiungere KuickShare ai menu? Comparirà nel menu delle applicazioni e nel "
 "menu contestuale di Dolphin"
 
-#: src/shell/qml/Main.qml:398
+#: src/shell/qml/Main.qml:403
 msgid "Add to Menus"
 msgstr "Aggiungi ai menu"
 
-#: src/shell/qml/Main.qml:406
+#: src/shell/qml/Main.qml:411
 msgid "Not Now"
 msgstr "Non ora"
 
-#: src/shell/qml/Main.qml:425
+#: src/shell/qml/Main.qml:430
 msgid ""
 "No firewall service that KuickShare can open a port in was found. The "
 "transfer continues over Bluetooth, which is very slow"
@@ -1513,7 +1518,7 @@ msgstr ""
 "Non è stato trovato alcun servizio firewall in cui KuickShare possa aprire "
 "una porta. Il trasferimento continua via Bluetooth, che è molto lento"
 
-#: src/shell/qml/Main.qml:425
+#: src/shell/qml/Main.qml:430
 msgid ""
 "The firewall did not allow the Wi-Fi link. The transfer continues over "
 "Bluetooth, which is very slow"
@@ -1521,30 +1526,30 @@ msgstr ""
 "Il firewall non ha consentito il collegamento Wi-Fi. Il trasferimento "
 "continua via Bluetooth, che è molto lento"
 
-#: src/shell/qml/Main.qml:428
+#: src/shell/qml/Main.qml:433
 msgid "Allow for This Session…"
 msgstr "Consenti per questa sessione…"
 
-#: src/shell/qml/Main.qml:448
+#: src/shell/qml/Main.qml:453
 msgctxt "@action:inmenu"
 msgid "Shortcuts"
 msgstr "Scorciatoie"
 
-#: src/shell/qml/Main.qml:455
+#: src/shell/qml/Main.qml:460
 msgctxt "@action:inmenu"
 msgid "Help"
 msgstr "Aiuto"
 
-#: src/shell/qml/Main.qml:462
+#: src/shell/qml/Main.qml:467
 msgctxt "@action:inmenu"
 msgid "About"
 msgstr "Informazioni"
 
-#: src/shell/qml/Main.qml:582
+#: src/shell/qml/Main.qml:588
 msgid "Allow the hotspot without a firewall rule?"
 msgstr "Consentire l’hotspot senza una regola del firewall?"
 
-#: src/shell/qml/Main.qml:583
+#: src/shell/qml/Main.qml:589
 msgid ""
 "Until KuickShare is closed, the device that joins the hotspot can reach "
 "every service on this system. This applies to the next transfer, not to the "
@@ -1554,10 +1559,15 @@ msgstr ""
 "raggiungere ogni servizio di questo sistema. Questo vale per il prossimo "
 "trasferimento, non per quello in corso"
 
-#: src/shell/qml/Main.qml:589
+#: src/shell/qml/Main.qml:595
 msgctxt "@action:button"
 msgid "Allow"
 msgstr "Consenti"
+
+#: src/shell/qml/PageHeader.qml:26
+msgctxt "@action:button"
+msgid "Back"
+msgstr "Indietro"
 
 #: src/shell/qml/PairDialog.qml:22
 msgctxt "@title:window"
@@ -1630,186 +1640,186 @@ msgstr ""
 msgid "Pairing did not complete"
 msgstr "Associazione non completata"
 
-#: src/shell/qml/SendPage.qml:45
+#: src/shell/qml/SendPage.qml:44
 msgctxt "@title"
 msgid "Send"
 msgstr "Invia"
 
-#: src/shell/qml/SendPage.qml:175
+#: src/shell/qml/SendPage.qml:174
 msgctxt "@action:button %1 is a file name"
 msgid "Remove %1"
 msgstr "Rimuovi %1"
 
-#: src/shell/qml/SendPage.qml:178
+#: src/shell/qml/SendPage.qml:177
 msgctxt "@info:tooltip"
 msgid "Remove from the list of files to send"
 msgstr "Rimuovi dall’elenco dei file da inviare"
 
-#: src/shell/qml/SendPage.qml:186
+#: src/shell/qml/SendPage.qml:185
 msgid "Files to Send"
 msgstr "File da inviare"
 
-#: src/shell/qml/SendPage.qml:226 src/shell/qml/ShortcutsDialog.qml:21
+#: src/shell/qml/SendPage.qml:225 src/shell/qml/ShortcutsDialog.qml:21
 msgid "Choose Files to Send"
 msgstr "Scegli i file da inviare"
 
-#: src/shell/qml/SendPage.qml:260 src/shell/qml/SendPage.qml:588
+#: src/shell/qml/SendPage.qml:259 src/shell/qml/SendPage.qml:587
 msgctxt "@info:status"
 msgid "Starting…"
 msgstr "Avvio in corso…"
 
-#: src/shell/qml/SendPage.qml:260
+#: src/shell/qml/SendPage.qml:259
 msgctxt "@info:status"
 msgid "Not running"
 msgstr "Non in esecuzione"
 
-#: src/shell/qml/SendPage.qml:260
+#: src/shell/qml/SendPage.qml:259
 msgctxt "@info:status"
 msgid "Hidden"
 msgstr "Nascosto"
 
-#: src/shell/qml/SendPage.qml:260
+#: src/shell/qml/SendPage.qml:259
 msgid "Do Not Disturb"
 msgstr "Non disturbare"
 
-#: src/shell/qml/SendPage.qml:260
+#: src/shell/qml/SendPage.qml:259
 msgctxt "@info:status"
 msgid "Ready"
 msgstr "Pronto"
 
-#: src/shell/qml/SendPage.qml:265
+#: src/shell/qml/SendPage.qml:264
 msgid "Turn on visibility in Preferences to receive files"
 msgstr "Attiva la visibilità nelle Preferenze per ricevere file"
 
-#: src/shell/qml/SendPage.qml:265
+#: src/shell/qml/SendPage.qml:264
 msgid "Hidden until Do Not Disturb ends"
 msgstr "Nascosto fino al termine di Non disturbare"
 
-#: src/shell/qml/SendPage.qml:265
+#: src/shell/qml/SendPage.qml:264
 msgid "Visible as “%1”"
 msgstr "Visibile come “%1”"
 
-#: src/shell/qml/SendPage.qml:286
+#: src/shell/qml/SendPage.qml:285
 msgctxt "@action:button accessible name of the drop zone"
 msgid "Add files to send"
 msgstr "Aggiungi file da inviare"
 
-#: src/shell/qml/SendPage.qml:286 src/shell/qml/SendPage.qml:342
+#: src/shell/qml/SendPage.qml:285 src/shell/qml/SendPage.qml:341
 #: src/shell/qml/TransfersPage.qml:488
 msgid "%1 file"
 msgid_plural "%1 files"
 msgstr[0] "%1 file"
 msgstr[1] "%1 file"
 
-#: src/shell/qml/SendPage.qml:312
+#: src/shell/qml/SendPage.qml:311
 msgid "Drop to share"
 msgstr "Rilascia per condividere"
 
-#: src/shell/qml/SendPage.qml:312
+#: src/shell/qml/SendPage.qml:311
 msgid "Drop files here"
 msgstr "Trascina i file qui"
 
-#: src/shell/qml/SendPage.qml:318
+#: src/shell/qml/SendPage.qml:317
 msgid "Or click to choose them"
 msgstr "oppure fai clic per sceglierli"
 
-#: src/shell/qml/SendPage.qml:326 src/shell/qml/ShortcutsDialog.qml:22
+#: src/shell/qml/SendPage.qml:325 src/shell/qml/ShortcutsDialog.qml:22
 msgid "Paste from Clipboard"
 msgstr "Incolla dagli appunti"
 
-#: src/shell/qml/SendPage.qml:351
+#: src/shell/qml/SendPage.qml:350
 msgctxt "@action:button add files to the list to send"
 msgid "Add"
 msgstr "Aggiungi"
 
-#: src/shell/qml/SendPage.qml:356
+#: src/shell/qml/SendPage.qml:355
 msgctxt "@action:button remove all files from the list to send"
 msgid "Clear"
 msgstr "Svuota"
 
-#: src/shell/qml/SendPage.qml:375
+#: src/shell/qml/SendPage.qml:374
 msgid "Show All %1 File"
 msgid_plural "Show All %1 Files"
 msgstr[0] "Mostra tutti i %1 file"
 msgstr[1] "Mostra tutti i %1 file"
 
-#: src/shell/qml/SendPage.qml:400
+#: src/shell/qml/SendPage.qml:399
 msgid "Text or Link"
 msgstr "Testo o collegamento"
 
-#: src/shell/qml/SendPage.qml:407
+#: src/shell/qml/SendPage.qml:406
 msgctxt "@action:button empty the text box"
 msgid "Clear"
 msgstr "Svuota"
 
-#: src/shell/qml/SendPage.qml:417
+#: src/shell/qml/SendPage.qml:416
 msgctxt "@action:button paste text from the clipboard"
 msgid "Paste"
 msgstr "Incolla"
 
-#: src/shell/qml/SendPage.qml:449
+#: src/shell/qml/SendPage.qml:448
 msgid "Type or paste something to send"
 msgstr "Scrivi o incolla qualcosa da inviare…"
 
-#: src/shell/qml/SendPage.qml:498
+#: src/shell/qml/SendPage.qml:497
 msgid "A link is sent as a link only when it is the only content"
 msgstr ""
 "Un collegamento viene inviato come collegamento solo se è l’unico contenuto"
 
-#: src/shell/qml/SendPage.qml:498
+#: src/shell/qml/SendPage.qml:497
 msgid "No valid link"
 msgstr "Nessun collegamento valido"
 
-#: src/shell/qml/SendPage.qml:500
+#: src/shell/qml/SendPage.qml:499
 msgid "Send as text"
 msgstr "Invia come testo"
 
-#: src/shell/qml/SendPage.qml:526
+#: src/shell/qml/SendPage.qml:525
 msgctxt ""
 "@info:status characters typed out of the most allowed, %1 and %2 are "
 "numbers; no more fit"
 msgid "%1/%2 (limit reached)"
 msgstr "%1/%2 (limite raggiunto)"
 
-#: src/shell/qml/SendPage.qml:526
+#: src/shell/qml/SendPage.qml:525
 msgctxt ""
 "@info:status characters typed out of the most allowed, %1 and %2 are numbers"
 msgid "%1/%2"
 msgstr "%1/%2"
 
-#: src/shell/qml/SendPage.qml:536
+#: src/shell/qml/SendPage.qml:535
 msgid "Remove the files to send text instead"
 msgstr "Rimuovi i file da inviare per inviare invece il testo"
 
-#: src/shell/qml/SendPage.qml:554
+#: src/shell/qml/SendPage.qml:553
 msgid "Send to"
 msgstr "Invia a"
 
-#: src/shell/qml/SendPage.qml:563
+#: src/shell/qml/SendPage.qml:562
 msgid "Search Again"
 msgstr "Cerca di nuovo"
 
-#: src/shell/qml/SendPage.qml:567
+#: src/shell/qml/SendPage.qml:566
 msgid "Look for nearby devices again"
 msgstr "Cerca di nuovo i dispositivi vicini"
 
-#: src/shell/qml/SendPage.qml:588
+#: src/shell/qml/SendPage.qml:587
 msgid "Device search is not available"
 msgstr "La ricerca dei dispositivi non è disponibile"
 
-#: src/shell/qml/SendPage.qml:588
+#: src/shell/qml/SendPage.qml:587
 msgid "No devices found"
 msgstr "Nessun dispositivo trovato"
 
-#: src/shell/qml/SendPage.qml:588
+#: src/shell/qml/SendPage.qml:587
 msgid "Looking for nearby devices…"
 msgstr "Ricerca di dispositivi vicini…"
 
-#: src/shell/qml/SendPage.qml:589
+#: src/shell/qml/SendPage.qml:588
 msgid "Try searching again"
 msgstr "Prova a cercare di nuovo"
 
-#: src/shell/qml/SendPage.qml:600
+#: src/shell/qml/SendPage.qml:599
 msgid "Open Help"
 msgstr "Apri la guida"
 
@@ -1817,58 +1827,53 @@ msgstr "Apri la guida"
 msgid "Sending is paused while a transfer is in progress"
 msgstr "L’invio è sospeso mentre un trasferimento è in corso"
 
-#: src/shell/qml/SendPage.qml:613
-msgctxt "@action:button"
-msgid "Show Transfers"
-msgstr "Mostra trasferimenti"
-
-#: src/shell/qml/SendPage.qml:623
+#: src/shell/qml/SendPage.qml:616
 msgid "Choose or drop something to send, then pick a device"
 msgstr "Scegli o trascina qualcosa da inviare, poi seleziona un dispositivo"
 
-#: src/shell/qml/SendPage.qml:643
+#: src/shell/qml/SendPage.qml:636
 msgid "Bluetooth device"
 msgstr "Dispositivo Bluetooth"
 
-#: src/shell/qml/SendPage.qml:644
+#: src/shell/qml/SendPage.qml:637
 msgctxt "@info kind of device"
 msgid "Tablet"
 msgstr "Tablet"
 
-#: src/shell/qml/SendPage.qml:644
+#: src/shell/qml/SendPage.qml:637
 msgctxt "@info kind of device"
 msgid "Laptop"
 msgstr "Laptop"
 
-#: src/shell/qml/SendPage.qml:644
+#: src/shell/qml/SendPage.qml:637
 msgctxt "@info kind of device"
 msgid "Phone"
 msgstr "Telefono"
 
-#: src/shell/qml/SendPage.qml:644
+#: src/shell/qml/SendPage.qml:637
 msgctxt "@info kind of device"
 msgid "Computer"
 msgstr "Computer"
 
-#: src/shell/qml/SendPage.qml:650
+#: src/shell/qml/SendPage.qml:643
 msgctxt "@info accessible name of a device, %1 is its name and %2 its kind"
 msgid "%1, %2"
 msgstr "%1, %2"
 
-#: src/shell/qml/SendPage.qml:697
+#: src/shell/qml/SendPage.qml:690
 msgid "Bluetooth"
 msgstr "Bluetooth"
 
-#: src/shell/qml/SendPage.qml:710
+#: src/shell/qml/SendPage.qml:703
 msgid "Paired"
 msgstr "Associato"
 
-#: src/shell/qml/SettingsPage.qml:16
+#: src/shell/qml/SettingsPage.qml:24
 msgctxt "@title"
 msgid "Preferences"
 msgstr "Preferenze"
 
-#: src/shell/qml/SettingsPage.qml:45
+#: src/shell/qml/SettingsPage.qml:53
 msgctxt "@title:window"
 msgid "Choose Download Folder"
 msgstr "Scegli la cartella di download"
