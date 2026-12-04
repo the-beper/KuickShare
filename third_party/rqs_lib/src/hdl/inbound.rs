@@ -789,6 +789,10 @@ impl InboundRequest {
                     debug!("Ignoring a payload ack from the sender");
                     return Ok(());
                 }
+                // A sender that fails a payload (a file it cannot read to its end) or cancels one.
+                if let Some((id, event)) = super::outbound::stopped_payload(offline) {
+                    return Err(anyhow!("the sender stopped payload {id} ({event:?})"));
+                }
 
                 let header = payload_transfer
                     .payload_header
@@ -3984,6 +3988,31 @@ mod tests {
         assert!(is_end_of_session(&ended), "{ended:?}");
         assert_eq!(std::fs::read(tmp.0.join("b.txt")).unwrap(), b"yo");
         assert_eq!(s.req.state.state, TransferState::Finished);
+    }
+
+    /// A sender that fails a file's payload (a file that shrank while it was read) ends the
+    /// transfer with an error that names the payload, not with a missing field.
+    #[tokio::test]
+    async fn a_payload_the_sender_fails_ends_the_transfer() {
+        let tmp = TempDir::new("sender-fails");
+        let mut s = Session::new(&tmp.0);
+        s.offer(vec![file_meta("a.txt", 1, 4)], vec![])
+            .await
+            .unwrap();
+        s.deliver(TransferAction::ConsentAccept).await.unwrap();
+        s.file_chunk(1, 4, 0, 0, b"ab").await.unwrap();
+        let err = s
+            .feed(&super::super::outbound::payload_error_frame(1, 4, 2))
+            .await
+            .expect_err("a failed payload was taken in silence");
+        assert_eq!(
+            err.to_string(),
+            "the sender stopped payload 1 (PayloadError)"
+        );
+        assert!(
+            dir_names(&tmp.0).is_empty(),
+            "the partial file is still there after the sender failed it"
+        );
     }
 
     /// A name taken while the transfer runs is not replaced: the file is numbered when it is

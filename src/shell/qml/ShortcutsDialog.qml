@@ -17,6 +17,7 @@ Kirigami.Dialog {
         ["Ctrl+,", KI18n.i18nc("@item:intable shortcut action", "Preferences")],
         ["Ctrl+H", KI18n.i18nc("@item:intable shortcut action", "Help")],
         ["F1", KI18n.i18nc("@item:intable shortcut action", "Help")],
+        ["Alt+Left", KI18n.i18n("Back from Preferences or Help")],
         ["Ctrl+?", KI18n.i18n("Show Shortcuts")],
         ["Ctrl+O", KI18n.i18n("Choose Files to Send")],
         ["Ctrl+V", KI18n.i18n("Paste from Clipboard")],

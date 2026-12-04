@@ -59,6 +59,7 @@ private Q_SLOTS:
     void messageBoxShowsByDefault();
     void messageBoxIconSitsByItsText();
     void pageHeaderNamesThePageAndGoesBack();
+    void altLeftClosesAPageOpenedAsALayer();
 
     void anErrorToastIsShownOnce();
     void aFullStackOfErrorsGivesWayOnlyToAnotherError();
@@ -236,6 +237,7 @@ ApplicationWindow {
 
     readonly property alias plain: plain
     readonly property alias withAction: withAction
+    readonly property alias mirroredAction: mirroredAction
 
     Column {
         width: 320
@@ -250,6 +252,18 @@ ApplicationWindow {
             id: withAction
 
             width: parent.width
+            text: "A message long enough to take two or more lines in a box this narrow"
+            actions: [
+                Kirigami.Action {
+                    text: "Act"
+                }
+            ]
+        }
+        MessageBox {
+            id: mirroredAction
+
+            width: parent.width
+            LayoutMirroring.enabled: true
             text: "A message long enough to take two or more lines in a box this narrow"
             actions: [
                 Kirigami.Action {
@@ -291,6 +305,16 @@ ApplicationWindow {
     // The action wrapped below the text: next to the first line, not in the middle of text and button.
     QTRY_COMPARE(withAction->state(), QStringLiteral("multi-line"));
     QVERIFY(withAction->y() + withAction->height() < withAction->parentItem()->height() / 2);
+
+    // The wrapped buttons get, at the bottom and the right, the margin the icon has at the left and top.
+    auto *plainBox = QQmlProperty::read(window.get(), QStringLiteral("plain")).value<QQuickItem *>();
+    auto *actionBox = QQmlProperty::read(window.get(), QStringLiteral("withAction")).value<QQuickItem *>();
+    QVERIFY(actionBox->property("bottomPadding").toReal() > plainBox->property("bottomPadding").toReal());
+    QVERIFY(actionBox->property("rightPadding").toReal() > plainBox->property("rightPadding").toReal());
+    // Right to left, the buttons are at the left.
+    auto *mirroredBox = QQmlProperty::read(window.get(), QStringLiteral("mirroredAction")).value<QQuickItem *>();
+    QTRY_VERIFY(mirroredBox->property("leftPadding").toReal() > plainBox->property("leftPadding").toReal());
+    QCOMPARE(mirroredBox->property("rightPadding").toReal(), plainBox->property("rightPadding").toReal());
 }
 
 //
@@ -340,6 +364,82 @@ ApplicationWindow {
     const QPoint centre = (*back)->mapToScene(QPointF((*back)->width() / 2, (*back)->height() / 2)).toPoint();
     QTest::mouseClick(window.get(), Qt::LeftButton, {}, centre);
     QTRY_COMPARE(window->property("backs").toInt(), 1);
+}
+
+void QmlConsumerTest::altLeftClosesAPageOpenedAsALayer()
+{
+    // As Main.qml opens Preferences and Help: a layer over the tab, which Kirigami's own Back shortcut (Alt+Left) closes; a second shortcut on that key would be ambiguous and never fire.
+    auto window = windowWith(R"QML(
+import QtQuick
+import org.kde.kirigami as Kirigami
+import io.github.the_beper.KuickShareTest
+Kirigami.ApplicationWindow {
+    id: win
+
+    width: 320
+    height: 400
+
+    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
+    readonly property alias tabPage: tab
+
+    pageStack.initialPage: Kirigami.Page {
+        id: tab
+
+        title: "Tab"
+    }
+
+    Component {
+        id: layer
+
+        Kirigami.ScrollablePage {
+            id: page
+
+            title: "Preferences"
+            globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
+            header: PageHeader {
+                title: page.title
+                onBackRequested: win.pageStack.layers.pop()
+            }
+        }
+    }
+
+    function openLayer() {
+        pageStack.layers.push(layer);
+    }
+
+    // Help opened from Preferences: the layer goes while the next one comes.
+    function switchLayer() {
+        while (pageStack.layers.depth > 1) {
+            pageStack.layers.pop();
+        }
+        pageStack.layers.push(layer);
+    }
+}
+)QML",
+                             {});
+    QVERIFY(window);
+    QVERIFY(QMetaObject::invokeMethod(window.get(), "openLayer"));
+    auto *layers = QQmlProperty::read(window.get(), QStringLiteral("pageStack.layers")).value<QObject *>();
+    QVERIFY(layers);
+    auto *tab = QQmlProperty::read(window.get(), QStringLiteral("tabPage")).value<QQuickItem *>();
+    QVERIFY(tab);
+    QTRY_COMPARE(layers->property("depth").toInt(), 2);
+    QTRY_VERIFY(!layers->property("busy").toBool());
+    // The tab under the layer is hidden: the Send page's discovery stops on it.
+    QTRY_VERIFY(!tab->isVisible());
+    // Another layer in its place at once, as when Help is opened from Preferences: the first one is still closing.
+    QVERIFY(QMetaObject::invokeMethod(window.get(), "switchLayer"));
+    QTRY_COMPARE(layers->property("depth").toInt(), 2);
+    QTRY_VERIFY(!layers->property("busy").toBool());
+    QTest::keyClick(window.get(), Qt::Key_Left, Qt::AltModifier);
+    QTRY_COMPARE(layers->property("depth").toInt(), 1);
+    QTRY_VERIFY(!layers->property("busy").toBool());
+    QTRY_VERIFY(tab->isVisible());
+    // A warning from Kirigami itself: the page row under its layers is anchored, and StackView warns of it at every layer transition.
+    m_warnings.removeIf([](const QQmlError &warning) {
+        return warning.url().path().endsWith(QLatin1String("/kirigami/controls/PageRow.qml"))
+               && warning.description().contains(QLatin1String("StackView has detected conflicting anchors"));
+    });
 }
 
 //
