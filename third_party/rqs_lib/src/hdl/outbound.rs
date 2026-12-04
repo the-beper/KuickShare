@@ -28,6 +28,7 @@ use crate::location_nearby_connections::bandwidth_upgrade_negotiation_frame::{
     EventType, UpgradePathInfo,
 };
 use crate::location_nearby_connections::connection_response_frame::ResponseStatus;
+use crate::location_nearby_connections::payload_transfer_frame::control_message::EventType as ControlEvent;
 use crate::location_nearby_connections::payload_transfer_frame::{
     PacketType, PayloadChunk, PayloadHeader, payload_header,
 };
@@ -688,14 +689,13 @@ impl OutboundRequest {
         let v1_frame = offline
             .v1
             .as_ref()
-            .ok_or_else(|| anyhow!("Missing required fields"))?;
+            .ok_or_else(|| anyhow!("Missing required fields: an offline frame without v1"))?;
         match v1_frame.r#type() {
             location_nearby_connections::v1_frame::FrameType::PayloadTransfer => {
                 trace!("Received FrameType::PayloadTransfer");
-                let payload_transfer = v1_frame
-                    .payload_transfer
-                    .as_ref()
-                    .ok_or_else(|| anyhow!("Missing required fields"))?;
+                let payload_transfer = v1_frame.payload_transfer.as_ref().ok_or_else(|| {
+                    anyhow!("Missing required fields: a PayloadTransfer frame without its body")
+                })?;
 
                 if payload_transfer.packet_type() == PacketType::PayloadAck {
                     match Self::payload_ack_id(offline) {
@@ -704,15 +704,21 @@ impl OutboundRequest {
                     }
                     return Ok(());
                 }
+                if let Some((id, event)) = stopped_payload(offline) {
+                    return Err(anyhow!("the peer stopped payload {id} ({event:?})"));
+                }
 
-                let header = payload_transfer
-                    .payload_header
-                    .as_ref()
-                    .ok_or_else(|| anyhow!("Missing required fields"))?;
-                let chunk = payload_transfer
-                    .payload_chunk
-                    .as_ref()
-                    .ok_or_else(|| anyhow!("Missing required fields"))?;
+                let packet_type = payload_transfer.packet_type();
+                let header = payload_transfer.payload_header.as_ref().ok_or_else(|| {
+                    anyhow!(
+                        "Missing required fields: a {packet_type:?} packet without a payload header"
+                    )
+                })?;
+                let chunk = payload_transfer.payload_chunk.as_ref().ok_or_else(|| {
+                    anyhow!(
+                        "Missing required fields: a {packet_type:?} packet without a payload chunk"
+                    )
+                })?;
 
                 match header.r#type() {
                     payload_header::PayloadType::Bytes => {
@@ -946,13 +952,18 @@ impl OutboundRequest {
 
                     info!("File type to send: {}", ftype);
                     let fname = utf8_file_name(path)?;
+                    let payload_id = rand::rng().random::<i64>();
                     let fmeta = FileMetadata {
-                        payload_id: Some(rand::rng().random::<i64>()),
+                        // An upstream receiver maps each file to its payload by this id
+                        // (`SetAttachmentPayloadId`): files that share one, an unset one
+                        // included, keep only the last, and it cancels the other payloads as
+                        // unknown (Quick Share for Windows kept one file of five).
+                        id: Some(payload_id),
+                        payload_id: Some(payload_id),
                         name: Some(fname),
                         size: Some(fmetadata.size() as i64),
                         mime_type: Some(ftype),
                         r#type: Some(meta_type.into()),
-                        ..Default::default()
                     };
                     transferred_files.insert(
                         fmeta.payload_id(),
@@ -1183,6 +1194,8 @@ impl OutboundRequest {
                 let text_len = text_bytes.len() as i64;
 
                 info!("Sending text payload, size: {}", text_len);
+                // Before the first write: a cancel pressed while it runs is kept for the wait.
+                let mut cancel_rx = self.sender.subscribe();
 
                 let payload_header = PayloadHeader {
                     id: Some(payload_id),
@@ -1253,17 +1266,8 @@ impl OutboundRequest {
                 )
                 .await;
 
-                // Mark as finished
                 info!("Text transfer finished");
-                self.update_state(
-                    |e| {
-                        e.state = TransferState::Finished;
-                    },
-                    true,
-                )
-                .await;
-                self.disconnection().await?;
-                return Ok(());
+                return self.finish_send(&mut cancel_rx).await;
             }
         }
 
@@ -1286,14 +1290,7 @@ impl OutboundRequest {
                     // failed transfer, like crQuickShare treats it.
                     self.await_file_acks(&mut cancel_rx).await?;
                     info!("All files have been transferred");
-                    self.update_state(
-                        |e| {
-                            e.state = TransferState::Finished;
-                        },
-                        true,
-                    )
-                    .await;
-                    self.disconnection().await?;
+                    self.finish_send(&mut cancel_rx).await?;
                     // Breaking instead of NotAnError to allow peacefull termination
                     break;
                 }
@@ -1589,6 +1586,179 @@ impl OutboundRequest {
             }
         }
         Ok(())
+    }
+
+    /// The end of a send whose last bytes are on the wire, and acknowledged by a peer that
+    /// acks. A peer at level 0 takes no part in the safe-to-disconnect handshake: our
+    /// Disconnection would cut the payloads it is still taking in, so it is left to close
+    /// the session (`await_receiver_close`). Any other peer gets our Disconnection now.
+    async fn finish_send(
+        &mut self,
+        cancel_rx: &mut Receiver<ChannelMessage>,
+    ) -> Result<(), anyhow::Error> {
+        if self.state.peer_disconnect_version == 0 {
+            return self.await_receiver_close(cancel_rx).await;
+        }
+        self.update_state(
+            |e| {
+                e.state = TransferState::Finished;
+            },
+            true,
+        )
+        .await;
+        self.disconnection().await
+    }
+
+    /// Waits for a level-0 receiver to close the session, as upstream's sender does
+    /// (`OutgoingShareSession::DelayComplete`): its Disconnection or the end of the stream
+    /// between frames finishes the transfer and ends the session with `NotAnError`. A
+    /// payload it stops or no close within `RECEIVER_CLOSE_WAIT` fails the transfer, and so
+    /// does a reset or a stream cut inside a frame, which upstream takes for a completion:
+    /// at level 0 nothing else confirms the delivery. Its Cancel or the user's cancels it.
+    /// Keep-alives are answered meanwhile.
+    async fn await_receiver_close(
+        &mut self,
+        cancel_rx: &mut Receiver<ChannelMessage>,
+    ) -> Result<(), anyhow::Error> {
+        debug!("waiting for the receiver to close the session");
+        let deadline = tokio::time::Instant::now() + RECEIVER_CLOSE_WAIT;
+        for offline in std::mem::take(&mut self.pending_frames) {
+            if self.close_frame(offline).await? {
+                return self.receiver_closed("with its Disconnection").await;
+            }
+        }
+        let id = self.state.id.clone();
+        let mut cancel = std::pin::pin!(wait_for_cancel(cancel_rx, &id));
+        loop {
+            tokio::select! {
+                () = &mut cancel => {
+                    self.update_state(
+                        |e| {
+                            e.state = TransferState::Cancelled;
+                        },
+                        true,
+                    )
+                    .await;
+                    self.cancel_peer(&[]).await;
+                    return Err(anyhow!(crate::errors::AppError::NotAnError));
+                }
+                h = tokio::time::timeout_at(
+                    deadline,
+                    read_frame(
+                        &mut self.socket,
+                        &mut self.length_buf,
+                        &mut self.length_filled,
+                        &mut self.frame_buf,
+                        &mut self.frame_filled,
+                        SANE_FRAME_LENGTH as usize,
+                    ),
+                ) => {
+                    match h {
+                        Ok(Ok(frame_data)) => {
+                            let offline =
+                                Self::decode_peer_frame(&mut self.state, self.plain_frames, &frame_data)?;
+                            if self.close_frame(offline).await? {
+                                return self.receiver_closed("with its Disconnection").await;
+                            }
+                        }
+                        // Only a close between frames: an end inside a frame, or a reset,
+                        // is a link that broke, and at level 0 nothing confirms the delivery.
+                        Ok(Err(e))
+                            if e.kind() == std::io::ErrorKind::UnexpectedEof
+                                && self.length_filled == 0
+                                && self.frame_filled == 0 =>
+                        {
+                            return self.receiver_closed("by ending the stream").await;
+                        }
+                        Ok(Err(e)) if e.kind() == std::io::ErrorKind::InvalidData => {
+                            return Err(anyhow!(e).context(
+                                "the receiver sent an invalid frame before closing the session",
+                            ));
+                        }
+                        Ok(Err(e)) => {
+                            return Err(anyhow!(e).context(
+                                "the connection broke before the receiver closed the session",
+                            ));
+                        }
+                        Err(_) => {
+                            // Upstream drops the pending completion and disconnects, so the
+                            // transfer never completes.
+                            if tokio::time::timeout(CANCEL_TIMEOUT, self.disconnection())
+                                .await
+                                .is_err()
+                            {
+                                debug!("Our Disconnection was not sent in time");
+                            }
+                            return Err(anyhow!(
+                                "the receiver did not close the session within {} s",
+                                RECEIVER_CLOSE_WAIT.as_secs()
+                            ));
+                        }
+                    }
+                }
+                ev = self.upgrade.next_event() => {
+                    self.on_upgrade_event(ev).await?;
+                }
+            }
+        }
+    }
+
+    async fn receiver_closed(&mut self, how: &str) -> Result<(), anyhow::Error> {
+        info!("The receiver closed the session {how}");
+        self.update_state(
+            |e| {
+                e.state = TransferState::Finished;
+            },
+            true,
+        )
+        .await;
+        Err(anyhow!(crate::errors::AppError::NotAnError))
+    }
+
+    /// One peer frame while `await_receiver_close` waits: whether the receiver ended the
+    /// session.
+    async fn close_frame(&mut self, offline: OfflineFrame) -> Result<bool, anyhow::Error> {
+        let frame_type = offline.v1.as_ref().map(|v1| v1.r#type());
+        if frame_type == Some(location_nearby_connections::v1_frame::FrameType::Disconnection) {
+            if is_safe_disconnect_request(&offline)
+                && tokio::time::timeout(
+                    CANCEL_TIMEOUT,
+                    self.encrypt_and_send(&safe_disconnect_ack_frame()),
+                )
+                .await
+                .is_err()
+            {
+                debug!("The safe-to-disconnect ack was not sent in time");
+            }
+            return Ok(true);
+        }
+        if Self::is_cancel_frame(&offline) {
+            info!("Transfer canceled by the receiver after the last bytes");
+            self.peer_cancelled = true;
+            self.update_state(
+                |e| {
+                    e.state = TransferState::Cancelled;
+                },
+                true,
+            )
+            .await;
+            return Err(anyhow!(crate::errors::AppError::NotAnError));
+        }
+        if let Some((id, event)) = stopped_payload(&offline) {
+            return Err(anyhow!(
+                "the receiver stopped payload {id} ({event:?}) instead of closing the session"
+            ));
+        }
+        if frame_type == Some(location_nearby_connections::v1_frame::FrameType::KeepAlive) {
+            tokio::time::timeout(CANCEL_TIMEOUT, self.send_keepalive(true))
+                .await
+                .map_err(|_| {
+                    anyhow!("the receiver stopped reading before closing the session")
+                })??;
+            return Ok(false);
+        }
+        debug!("A {frame_type:?} frame while waiting for the receiver to close: ignored");
+        Ok(false)
     }
 
     /// Handles one decoded peer frame while the file acks are awaited, without the full
@@ -2438,6 +2608,31 @@ const SEND_STALL_TIMEOUT: Duration = Duration::from_secs(30);
 /// ack waits for the sync of the last file (crQuickShare fails a send whose acks do not
 /// come; upstream's sender waits 1 s, `wait_payload_received_ack_millis`).
 const ACK_WAIT: Duration = Duration::from_secs(60);
+
+/// How long, from the end of the send, a level-0 receiver has to close the session.
+/// Upstream's sender expects the receiver to close once it has everything, and waits this
+/// long before it disconnects without completing the transfer (`kOutgoingDisconnectionDelay`
+/// in google/nearby `sharing/constants.h`): disconnecting first "might interrupt in flight
+/// packets".
+const RECEIVER_CLOSE_WAIT: Duration = Duration::from_secs(60);
+
+/// The payload and event of a CONTROL frame that stops a payload: what an upstream receiver
+/// sends when it fails (`PAYLOAD_ERROR`) or cancels (`PAYLOAD_CANCELED`) one. Its acks are
+/// PAYLOAD_ACK packets, not CONTROL ones.
+fn stopped_payload(offline: &OfflineFrame) -> Option<(i64, ControlEvent)> {
+    let transfer = offline.v1.as_ref()?.payload_transfer.as_ref()?;
+    if transfer.packet_type() != PacketType::Control {
+        return None;
+    }
+    let event = transfer.control_message.as_ref()?.event();
+    if !matches!(
+        event,
+        ControlEvent::PayloadError | ControlEvent::PayloadCanceled
+    ) {
+        return None;
+    }
+    Some((transfer.payload_header.as_ref()?.id(), event))
+}
 
 /// Resolves when a cancel of the transfer `id` arrives; never when the bus closes.
 pub(crate) async fn wait_for_cancel(rx: &mut Receiver<ChannelMessage>, id: &str) {
@@ -3666,36 +3861,434 @@ mod tests {
         reader.abort();
     }
 
-    /// A peer below level 6 never acks: the close follows the last chunk like before, and
-    /// nothing waits for acks that will not come.
-    #[tokio::test]
-    async fn an_old_peer_is_not_waited_for() {
-        let tmp = TempDir::new("acks-old");
-        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4]);
-        // peer_disconnect_version stays 0.
+    /// A CONTROL frame with its event, as an upstream receiver sends it for a payload it
+    /// fails or cancels.
+    fn payload_stop_frame(id: i64, event: ControlEvent) -> OfflineFrame {
+        let mut frame = payload_control_frame(id);
+        if let Some(transfer) = frame
+            .v1
+            .as_mut()
+            .and_then(|v1| v1.payload_transfer.as_mut())
+        {
+            transfer.control_message = Some(
+                location_nearby_connections::payload_transfer_frame::ControlMessage {
+                    event: Some(event.into()),
+                    offset: Some(0),
+                },
+            );
+        }
+        frame
+    }
+
+    /// The session writes nothing for a second: with paused time, it is parked in its wait.
+    async fn assert_silent(peer: &mut tokio::io::DuplexStream) {
+        assert!(
+            tokio::time::timeout(Duration::from_secs(1), read_plain_frame(peer))
+                .await
+                .is_err(),
+            "the send wrote after its last chunk"
+        );
+    }
+
+    fn is_disconnection(frame: OfflineFrame) -> bool {
+        frame.v1.map(|v1| v1.r#type())
+            == Some(location_nearby_connections::v1_frame::FrameType::Disconnection)
+    }
+
+    /// The state of every event the session put on the bus so far.
+    fn reported_states(events: &mut Receiver<ChannelMessage>) -> Vec<TransferState> {
+        let mut states = Vec::new();
+        while let Ok(message) = events.try_recv() {
+            if let channel::Message::Client(MessageClient {
+                state: Some(state), ..
+            }) = message.msg
+            {
+                states.push(state);
+            }
+        }
+        states
+    }
+
+    /// A level-0 receiver (Quick Share for Windows) closes the session itself once it has
+    /// every file. Until then the send sends no Disconnection, answers keep-alives and is not
+    /// reported finished; the receiver's Disconnection finishes it.
+    #[tokio::test(start_paused = true)]
+    async fn a_level_0_receiver_closes_the_session_and_the_send_finishes() {
+        let tmp = TempDir::new("close-wait");
+        let (mut req, mut peer, bus) = plain_files_request(&tmp.0, &[4, 6]);
+        let mut events = bus.subscribe();
         let task = tokio::spawn(async move {
             let result = req.send_payloads().await;
-            (result, req.state.state, req.unacked_files.is_empty())
+            (result, req.state.state)
+        });
+        for _ in 0..4 {
+            read_plain_frame(&mut peer).await.unwrap();
+        }
+        assert_silent(&mut peer).await;
+        assert!(!reported_states(&mut events).contains(&TransferState::Finished));
+        write_plain_frame(&mut peer, &keep_alive_frame()).await;
+        let ka = read_plain_frame(&mut peer).await.unwrap();
+        assert_eq!(ka.v1.unwrap().keep_alive.unwrap().ack, Some(true));
+        write_plain_frame(&mut peer, &disconnection_frame()).await;
+        let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the receiver's close was not taken")
+            .unwrap();
+        assert!(
+            matches!(
+                result.err().unwrap().downcast_ref(),
+                Some(crate::errors::AppError::NotAnError)
+            ),
+            "the session did not end at the receiver's close"
+        );
+        assert_eq!(state, TransferState::Finished);
+        assert!(reported_states(&mut events).contains(&TransferState::Finished));
+    }
+
+    /// The end of the stream after the last chunk is the receiver closing too.
+    #[tokio::test]
+    async fn a_level_0_receiver_that_ends_the_stream_finishes_the_send() {
+        let tmp = TempDir::new("close-eof");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4]);
+        let task = tokio::spawn(async move {
+            let result = req.send_payloads().await;
+            (result, req.state.state)
         });
         read_plain_frame(&mut peer).await.unwrap();
         read_plain_frame(&mut peer).await.unwrap();
-        let close = read_plain_frame(&mut peer).await.unwrap();
-        let v1 = close.v1.unwrap();
-        assert_eq!(
-            v1.r#type(),
-            location_nearby_connections::v1_frame::FrameType::Disconnection
-        );
-        assert_eq!(
-            v1.disconnection.unwrap().request_safe_to_disconnect,
-            None,
-            "a level-0 peer gets the plain close"
-        );
-        let (result, state, no_unacked) = tokio::time::timeout(Duration::from_secs(5), task)
+        drop(peer);
+        let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
             .await
-            .expect("the transfer waited for acks no old peer sends")
+            .expect("the end of the stream was not taken")
             .unwrap();
-        assert!(result.is_ok(), "{result:?}");
+        assert!(matches!(
+            result.err().unwrap().downcast_ref(),
+            Some(crate::errors::AppError::NotAnError)
+        ));
         assert_eq!(state, TransferState::Finished);
-        assert!(no_unacked);
+    }
+
+    /// A receiver that fails or cancels a sent payload instead of closing: a failed send.
+    #[tokio::test]
+    async fn a_payload_stopped_by_a_level_0_receiver_fails_the_send() {
+        for event in [ControlEvent::PayloadError, ControlEvent::PayloadCanceled] {
+            let tmp = TempDir::new(&format!("close-stop-{}", event as i32));
+            let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4, 6]);
+            let task = tokio::spawn(async move {
+                let result = req.send_payloads().await;
+                (result, req.state.state)
+            });
+            for _ in 0..4 {
+                read_plain_frame(&mut peer).await.unwrap();
+            }
+            write_plain_frame(&mut peer, &payload_stop_frame(2, event)).await;
+            let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
+                .await
+                .expect("the stopped payload was not taken")
+                .unwrap();
+            let err = result.expect_err("a stopped payload finished the send");
+            assert!(err.to_string().contains("stopped payload 2"), "{err}");
+            assert_eq!(state, TransferState::SendingFiles);
+        }
+    }
+
+    /// The receiver's Cancel after the last chunk cancels the send.
+    #[tokio::test]
+    async fn a_level_0_receiver_cancel_cancels_the_send() {
+        let tmp = TempDir::new("close-cancel");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4]);
+        let task = tokio::spawn(async move {
+            let result = req.send_payloads().await;
+            (result, req.state.state)
+        });
+        read_plain_frame(&mut peer).await.unwrap();
+        read_plain_frame(&mut peer).await.unwrap();
+        write_plain_frame(&mut peer, &sharing_cancel()).await;
+        let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the cancel was not taken")
+            .unwrap();
+        assert!(matches!(
+            result.err().unwrap().downcast_ref(),
+            Some(crate::errors::AppError::NotAnError)
+        ));
+        assert_eq!(state, TransferState::Cancelled);
+    }
+
+    /// A level-0 receiver that never closes: at `RECEIVER_CLOSE_WAIT` the send gives up,
+    /// sends our Disconnection and fails, as upstream's sender does.
+    #[tokio::test(start_paused = true)]
+    async fn a_level_0_receiver_that_never_closes_fails_the_send() {
+        let tmp = TempDir::new("close-never");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4]);
+        let started = tokio::time::Instant::now();
+        let task = tokio::spawn(async move {
+            let result = req.send_payloads().await;
+            (result, req.state.state)
+        });
+        read_plain_frame(&mut peer).await.unwrap();
+        read_plain_frame(&mut peer).await.unwrap();
+        let close = read_plain_frame(&mut peer)
+            .await
+            .expect("our Disconnection");
+        assert!(is_disconnection(close));
+        assert!(started.elapsed() >= RECEIVER_CLOSE_WAIT);
+        let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the send outlived its wait")
+            .unwrap();
+        let err = result.expect_err("a receiver that never closed finished the send");
+        assert!(
+            err.to_string().contains("did not close the session"),
+            "{err}"
+        );
+        assert_eq!(state, TransferState::SendingFiles);
+        assert!(started.elapsed() < RECEIVER_CLOSE_WAIT + Duration::from_secs(1));
+    }
+
+    /// The user cancels while the send waits for the receiver: cancelled, and the peer is
+    /// told.
+    #[tokio::test(start_paused = true)]
+    async fn a_user_cancel_while_waiting_for_the_receiver_cancels_the_send() {
+        let tmp = TempDir::new("close-user-cancel");
+        let (mut req, mut peer, bus) = plain_files_request(&tmp.0, &[4]);
+        let task = tokio::spawn(async move {
+            let result = req.send_payloads().await;
+            (result, req.state.state)
+        });
+        read_plain_frame(&mut peer).await.unwrap();
+        read_plain_frame(&mut peer).await.unwrap();
+        assert_silent(&mut peer).await;
+        bus.send(ChannelMessage {
+            id: "id".into(),
+            msg: channel::Message::Lib {
+                action: TransferAction::TransferCancel,
+            },
+        })
+        .unwrap();
+        let cancel = read_plain_frame(&mut peer).await.expect("the cancel frame");
+        assert_eq!(
+            cancel.v1.unwrap().r#type(),
+            location_nearby_connections::v1_frame::FrameType::PayloadTransfer
+        );
+        drop(peer);
+        let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the cancel was not taken")
+            .unwrap();
+        assert!(matches!(
+            result.err().unwrap().downcast_ref(),
+            Some(crate::errors::AppError::NotAnError)
+        ));
+        assert_eq!(state, TransferState::Cancelled);
+    }
+
+    /// A text to a level-0 receiver waits for its close as well, and a peer at level 1 or
+    /// more still gets our Disconnection at once.
+    #[tokio::test(start_paused = true)]
+    async fn a_text_waits_for_a_level_0_receiver_only() {
+        for level in [0, 4] {
+            let (mut req, mut peer, _bus) = plain_request(1 << 16);
+            req.state.state = TransferState::SendingFiles;
+            req.state.text_payload = Some(TextPayloadInfo::Text(5));
+            req.state.peer_disconnect_version = level;
+            let task = tokio::spawn(async move {
+                let result = req.send_payloads().await;
+                (result, req.state.state)
+            });
+            // The text chunk, then its last-chunk marker.
+            read_plain_frame(&mut peer).await.unwrap();
+            read_plain_frame(&mut peer).await.unwrap();
+            if level == 0 {
+                assert_silent(&mut peer).await;
+                write_plain_frame(&mut peer, &disconnection_frame()).await;
+            } else {
+                assert!(is_disconnection(read_plain_frame(&mut peer).await.unwrap()));
+            }
+            let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
+                .await
+                .expect("the text send never ended")
+                .unwrap();
+            assert_eq!(state, TransferState::Finished, "level {level}");
+            if level == 0 {
+                assert!(matches!(
+                    result.err().unwrap().downcast_ref(),
+                    Some(crate::errors::AppError::NotAnError)
+                ));
+            } else {
+                assert!(result.is_ok(), "{result:?}");
+            }
+        }
+    }
+
+    /// A payload stopped while a later file was still being written is read during that
+    /// write and kept: the wait takes it first and fails the send.
+    #[tokio::test]
+    async fn a_payload_stopped_during_the_send_fails_the_wait() {
+        let tmp = TempDir::new("close-queued");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4]);
+        req.pending_frames
+            .push_back(payload_stop_frame(1, ControlEvent::PayloadCanceled));
+        let task = tokio::spawn(async move { req.send_payloads().await });
+        read_plain_frame(&mut peer).await.unwrap();
+        read_plain_frame(&mut peer).await.unwrap();
+        let err = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the kept frame was not taken")
+            .unwrap()
+            .expect_err("a payload stopped during the send finished it");
+        assert!(err.to_string().contains("stopped payload 1"), "{err}");
+    }
+
+    /// Keep-alives show that the receiver is there, but its close is still due within
+    /// `RECEIVER_CLOSE_WAIT`.
+    #[tokio::test(start_paused = true)]
+    async fn keep_alives_do_not_extend_the_wait_for_the_receiver() {
+        let tmp = TempDir::new("close-keepalive");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4]);
+        let started = tokio::time::Instant::now();
+        let task = tokio::spawn(async move { req.send_payloads().await });
+        read_plain_frame(&mut peer).await.unwrap();
+        read_plain_frame(&mut peer).await.unwrap();
+        let peer_task = tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                write_plain_frame(&mut peer, &keep_alive_frame()).await;
+                match read_plain_frame(&mut peer).await {
+                    Some(frame) if is_disconnection(frame.clone()) => break,
+                    Some(_) => {}
+                    None => break,
+                }
+            }
+        });
+        let err = tokio::time::timeout(RECEIVER_CLOSE_WAIT * 2, task)
+            .await
+            .expect("keep-alives kept the wait open")
+            .unwrap()
+            .expect_err("a receiver that never closed finished the send");
+        assert!(
+            err.to_string().contains("did not close the session"),
+            "{err}"
+        );
+        assert!(started.elapsed() < RECEIVER_CLOSE_WAIT + Duration::from_secs(1));
+        peer_task.abort();
+    }
+
+    /// A stream that ends inside a frame is a broken link, not the receiver closing.
+    #[tokio::test]
+    async fn an_end_inside_a_frame_fails_the_send() {
+        let tmp = TempDir::new("close-cut");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4]);
+        let task = tokio::spawn(async move {
+            let result = req.send_payloads().await;
+            (result, req.state.state)
+        });
+        read_plain_frame(&mut peer).await.unwrap();
+        read_plain_frame(&mut peer).await.unwrap();
+        let data = disconnection_frame().encode_to_vec();
+        peer.write_all(&(data.len() as u32).to_be_bytes())
+            .await
+            .unwrap();
+        peer.write_all(&data[..1]).await.unwrap();
+        peer.flush().await.unwrap();
+        drop(peer);
+        let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the cut stream was not taken")
+            .unwrap();
+        let err = result.expect_err("a cut stream finished the send");
+        assert!(err.to_string().contains("connection broke"), "{err}");
+        assert_eq!(state, TransferState::SendingFiles);
+    }
+
+    /// A level-0 receiver that asks for the safe-to-disconnect handshake when it closes
+    /// gets the ack, and its request finishes the send.
+    #[tokio::test]
+    async fn a_closing_receivers_safe_disconnect_request_is_answered() {
+        let tmp = TempDir::new("close-request");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4]);
+        let task = tokio::spawn(async move {
+            let result = req.send_payloads().await;
+            (result, req.state.state)
+        });
+        read_plain_frame(&mut peer).await.unwrap();
+        read_plain_frame(&mut peer).await.unwrap();
+        write_plain_frame(&mut peer, &super::disconnection_frame(true)).await;
+        let reply = read_plain_frame(&mut peer).await.expect("the ack");
+        let reply = reply.v1.unwrap().disconnection.unwrap();
+        assert_eq!(
+            (
+                reply.request_safe_to_disconnect,
+                reply.ack_safe_to_disconnect
+            ),
+            (Some(true), Some(true))
+        );
+        let (result, state) = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the request was not taken")
+            .unwrap();
+        assert!(matches!(
+            result.err().unwrap().downcast_ref(),
+            Some(crate::errors::AppError::NotAnError)
+        ));
+        assert_eq!(state, TransferState::Finished);
+    }
+
+    /// Every offered file has an id of its own in the Introduction: an upstream receiver maps
+    /// each file to its payload by it, keeps only the last of files that share one, and
+    /// cancels the other payloads as unknown.
+    #[tokio::test]
+    async fn every_offered_file_has_an_id_of_its_own() {
+        let tmp = TempDir::new("intro-ids");
+        let (mut req, mut peer, _bus) = plain_files_request(&tmp.0, &[4, 6, 8]);
+        let result = sharing_nearby::V1Frame {
+            paired_key_result: Some(sharing_nearby::PairedKeyResultFrame {
+                status: Some(paired_key_result_frame::Status::Unable.into()),
+            }),
+            ..Default::default()
+        };
+        req.process_paired_key_result(&result).await.unwrap();
+        let chunk = read_plain_frame(&mut peer).await.expect("the introduction");
+        let body = chunk
+            .v1
+            .unwrap()
+            .payload_transfer
+            .unwrap()
+            .payload_chunk
+            .unwrap()
+            .body
+            .unwrap();
+        let introduction = sharing_nearby::Frame::decode(body.as_slice())
+            .unwrap()
+            .v1
+            .unwrap()
+            .introduction
+            .unwrap();
+        let ids: HashSet<i64> = introduction
+            .file_metadata
+            .iter()
+            .map(|file| {
+                assert_eq!(file.id, file.payload_id, "the id is not the payload id");
+                file.id.expect("a file without an id")
+            })
+            .collect();
+        assert_eq!(introduction.file_metadata.len(), 3);
+        assert_eq!(ids.len(), 3, "two files share an id");
+        // The chunks carry the payload ids the session keeps, which the offer names.
+        let sent: HashSet<i64> = req.state.transferred_files.keys().copied().collect();
+        assert_eq!(ids, sent);
+    }
+
+    /// A CONTROL frame that stops a payload names it and its event instead of a field it
+    /// lacks.
+    #[tokio::test]
+    async fn a_stopped_payload_is_named_in_the_error() {
+        let tmp = TempDir::new("stop-named");
+        let (mut req, _peer, _bus) = plain_files_request(&tmp.0, &[]);
+        let err = req
+            .process_offline_frame(&payload_stop_frame(9, ControlEvent::PayloadError))
+            .await
+            .expect_err("a stopped payload was taken in silence");
+        assert_eq!(err.to_string(), "the peer stopped payload 9 (PayloadError)");
     }
 }
