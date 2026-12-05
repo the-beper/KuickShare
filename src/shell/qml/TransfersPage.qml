@@ -286,66 +286,83 @@ Kirigami.ScrollablePage {
                 width: parent.width
                 spacing: 0
 
-                RowLayout {
-                    spacing: Kirigami.Units.gridUnit * 2
+                // The result and the size, then the buttons beside them, or below them when the two do not fit one line.
+                GridLayout {
+                    columns: detailInfo.implicitWidth + columnSpacing + detailButtons.implicitWidth <= width ? 2 : 1
+                    columnSpacing: Kirigami.Units.gridUnit * 2
+                    rowSpacing: Kirigami.Units.largeSpacing
                     Layout.fillWidth: true
                     Layout.leftMargin: Kirigami.Units.largeSpacing
                     Layout.rightMargin: Kirigami.Units.largeSpacing
                     Layout.bottomMargin: Kirigami.Units.largeSpacing
 
-                    Repeater {
-                        model: [[KI18n.i18n("Result"), page.detailResult], [KI18n.i18n("Size"), page.detailSize]]
-                        delegate: ColumnLayout {
-                            id: detail
+                    RowLayout {
+                        id: detailInfo
 
-                            required property var modelData
-                            required property int index
+                        spacing: Kirigami.Units.gridUnit * 2
+                        Layout.fillWidth: true
 
-                            // The result is a sentence that may be long (a refusal): it takes the room and wraps.
-                            Layout.fillWidth: index === 0
+                        Repeater {
+                            model: [[KI18n.i18n("Result"), page.detailResult], [KI18n.i18n("Size"), page.detailSize]]
+                            delegate: ColumnLayout {
+                                id: detail
 
-                            visible: modelData[1].length > 0
-                            spacing: 0
+                                required property var modelData
+                                required property int index
 
-                            QQC2.Label {
-                                text: detail.modelData[0]
-                                opacity: 0.7
-                            }
-                            Kirigami.Heading {
-                                level: 4
-                                text: detail.modelData[1]
-                                wrapMode: Text.Wrap
-                                Layout.fillWidth: true
+                                // The result is a sentence that may be long (a refusal): it takes the room and wraps.
+                                Layout.fillWidth: index === 0
+
+                                visible: modelData[1].length > 0
+                                spacing: 0
+
+                                QQC2.Label {
+                                    text: detail.modelData[0]
+                                    opacity: 0.7
+                                }
+                                Kirigami.Heading {
+                                    level: 4
+                                    text: detail.modelData[1]
+                                    wrapMode: Text.Wrap
+                                    Layout.fillWidth: true
+                                }
                             }
                         }
                     }
 
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    // As tall as the two lines on the left.
-                    QQC2.Button {
-                        visible: page.detailIsLink
-                        text: KI18n.i18n("Open Link")
-                        icon.name: "internet-services"
+                    RowLayout {
+                        id: detailButtons
+
+                        // Hidden when none of its buttons is (a refusal): an empty cell would still take its row or column spacing.
+                        visible: page.detailIsLink || page.detailReceivedFiles || page.detailText.length > 0
+                        spacing: Kirigami.Units.smallSpacing
+                        Layout.alignment: Qt.AlignRight
+                        // Beside the result: as tall as its two lines.
                         Layout.fillHeight: true
-                        onClicked: page.core.openLink(page.detailText.trim())
-                    }
-                    QQC2.Button {
-                        visible: page.detailReceivedFiles
-                        text: KI18n.i18n("Open Folder")
-                        icon.name: "document-open-folder"
-                        Layout.fillHeight: true
-                        onClicked: page.core.openDownloadFolder()
-                    }
-                    QQC2.Button {
-                        visible: page.detailText.length > 0
-                        text: KI18n.i18nc("@action:button copy the text to the clipboard", "Copy")
-                        icon.name: "edit-copy"
-                        Layout.fillHeight: true
-                        onClicked: {
-                            page.core.copyToClipboard(page.detailText);
-                            page.toasts.show(Kirigami.MessageType.Positive, KI18n.i18n("Copied to clipboard"), 1500);
+
+                        QQC2.Button {
+                            visible: page.detailIsLink
+                            text: KI18n.i18n("Open Link")
+                            icon.name: "internet-services"
+                            Layout.fillHeight: true
+                            onClicked: page.core.openLink(page.detailText.trim())
+                        }
+                        QQC2.Button {
+                            visible: page.detailReceivedFiles
+                            text: KI18n.i18n("Open Folder")
+                            icon.name: "document-open-folder"
+                            Layout.fillHeight: true
+                            onClicked: page.core.openDownloadFolder()
+                        }
+                        QQC2.Button {
+                            visible: page.detailText.length > 0
+                            text: KI18n.i18nc("@action:button copy the text to the clipboard", "Copy")
+                            icon.name: "edit-copy"
+                            Layout.fillHeight: true
+                            onClicked: {
+                                page.core.copyToClipboard(page.detailText);
+                                page.toasts.show(Kirigami.MessageType.Positive, KI18n.i18n("Copied to clipboard"), 1500);
+                            }
                         }
                     }
                 }
