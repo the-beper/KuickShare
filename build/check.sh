@@ -110,6 +110,7 @@ if [ "$phase" != gates ]; then
 
     step "Rust tests"
     # Built first, so the limit below counts the run and not the compilation.
+    # Also builds target/debug/kuickshared (dbus_api needs it), which corebridge_daemon_test runs.
     cargo test --locked --all-features --no-run
     cargo test -p rqs_lib --no-run
     limited "The Rust tests of the workspace" cargo test --locked --all-features

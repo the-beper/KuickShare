@@ -400,3 +400,5 @@ The core now owns the desktop legs (tray, notifications, Do Not Disturb), so the
 The name of an interface member written in a form the test does not know fails it, so a new form is added to the test.
 
 `tests/shell/corebridge_contract_test.cpp` runs `CoreBridge` against a fake core built from the same XML, which fails the test on an unknown member, on a call whose argument types differ from the XML (the static check above counts arguments, not types), and on a Set with another type or of a read-only property. It also checks what the shell does with the replies, errors and signals the fake sends.
+
+`tests/shell/corebridge_daemon_test.cpp` runs `CoreBridge` against the real daemon and checks that the JSON of `History`, `TrustedDevices`, `AllowedDevices` and `WifiRequirements` and the error names of `AnswerTransfer` are what the shell parses and classifies, and that the core accepts every property write of the bridge. The `a{sv}` payloads of `TransferUpdated` and `DeviceFound` are not covered: no test compares them with what the core sends.
