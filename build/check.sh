@@ -89,9 +89,10 @@ if [ "$phase" != build ]; then
     for pin in sdk platform rust; do
         [ "$(grep -Ec "^ *${pin}_commit=[0-9a-f]{64}\$" build/flatpak/build-flatpak.sh)" = 2 ] || { echo "build-flatpak.sh does not pin ${pin}_commit once per arch to a full commit id" >&2; exit 1; }
     done
-    # The tarball job of CI builds with the release's Rust.
-    rust_version=$(sed -n 's/^  RUST_VERSION: "\(.*\)"$/\1/p' .github/workflows/release.yml)
-    grep -q -- "--default-toolchain $rust_version\$" .github/workflows/ci.yml || { echo "ci.yml does not install the release's Rust $rust_version" >&2; exit 1; }
+    # Workflows install rustup with no default toolchain, so the Rust is the one of rust-toolchain.toml; rustup would
+    # prefer a legacy rust-toolchain file to it.
+    [ ! -e rust-toolchain ] || { echo "rust-toolchain.toml is the toolchain file: remove the legacy rust-toolchain" >&2; exit 1; }
+    if grep -n -- '--default-toolchain' .github/workflows/*.yml | grep -v -- '--default-toolchain none$'; then echo "a workflow installs a Rust toolchain of its own, not rust-toolchain.toml's" >&2; exit 1; fi
     # The release builds in images named by digest, never by the tag they carry today (see CONTRIBUTING.md, Pinned tools).
     for img in kuickshare-build kuickshare-flatpak kuickshare-appimage; do
         grep -Eq "ghcr\.io/the-beper/$img:[a-z0-9]+@sha256:[0-9a-f]{64}" .github/workflows/release.yml || { echo "release.yml does not pin $img by digest" >&2; exit 1; }

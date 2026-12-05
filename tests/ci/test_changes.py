@@ -51,6 +51,7 @@ PACKAGING = [
     "Cargo.lock",
     "third_party/rqs_lib/Cargo.toml",
     "third_party/rqs_lib/Cargo.lock",
+    "rust-toolchain.toml",
     "src/shell/CMakeLists.txt",
     "src/shell/qml/Main.qml",
     "src/shell/qml/pages/SettingsPage.qml",

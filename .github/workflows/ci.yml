@@ -138,13 +138,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Rust (stable)
+      - name: Install Rust (rust-toolchain.toml)
         run: |
           dir=$(mktemp -d)
           curl -fsSL --retry 3 -o "$dir/rustup-init" "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init"
           echo "$RUSTUP_SHA256  $dir/rustup-init" | sha256sum -c -
           chmod +x "$dir/rustup-init"
-          "$dir/rustup-init" -y --profile minimal -c rustfmt,clippy
+          "$dir/rustup-init" -y --profile minimal --default-toolchain none
+          "$HOME/.cargo/bin/rustup" toolchain install
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       # Saved from main only: a pull request restores the cache but never writes one.
@@ -232,14 +233,14 @@ jobs:
         with:
           persist-credentials: false
 
-      # The release's toolchain (RUST_VERSION in release.yml; check.sh keeps the two equal), so a tag never meets it first.
-      - name: Install Rust 1.99.1
+      - name: Install Rust (rust-toolchain.toml)
         run: |
           dir=$(mktemp -d)
           curl -fsSL --retry 3 -o "$dir/rustup-init" "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init"
           echo "$RUSTUP_SHA256  $dir/rustup-init" | sha256sum -c -
           chmod +x "$dir/rustup-init"
-          "$dir/rustup-init" -y --profile minimal --default-toolchain 1.99.1
+          "$dir/rustup-init" -y --profile minimal --default-toolchain none
+          "$HOME/.cargo/bin/rustup" toolchain install
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -407,7 +408,10 @@ jobs:
           tar -xzf "$dir/$tarball" -C "$dir" "cargo-deny-${DENY_VERSION}-x86_64-unknown-linux-musl/cargo-deny" --strip-components=1
           echo "$dir" >> "$GITHUB_PATH"
 
+      # cargo-deny only reads the metadata: the runner's stable cargo does it, without installing rust-toolchain.toml's.
       - name: deny
+        env:
+          RUSTUP_TOOLCHAIN: stable
         run: cargo deny check
 
   # The one check to require (branch protection and the release gate): green only when every job that had to run

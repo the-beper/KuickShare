@@ -5,7 +5,7 @@ RUN dnf install -y --setopt=install_weak_deps=False \
         dbus-devel dbus-daemon protobuf-compiler squashfs-tools curl \
         libxml2 desktop-file-utils appstream gettext python3 \
         clang-tools-extra cppcheck reuse \
-        rust cargo \
+        rustup \
         qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel \
         extra-cmake-modules \
         kf6-kirigami-devel kf6-kstatusnotifieritem-devel kf6-knotifications-devel \
