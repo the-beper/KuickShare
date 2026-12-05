@@ -334,7 +334,7 @@ The Transfers page lists transfers newest first, running ones included. A card s
 
 A request waiting for your answer has a highlighted border and only the Accept and Decline buttons.
 
-The details dialog also has **Open Folder** (a received file transfer), **Copy** (a text or link, received or sent) and **Open Link** (a received link).
+The details dialog also has **Open Folder** (a received file transfer), **Copy** (a text or link, received or sent) and **Open Link** (a link, received or sent).
 
 At the top, a search field and two menus narrow the list: the search matches the device name, received text and file names; the menus pick the direction (all, received, sent) and the status (any, in progress, completed, not completed, which covers cancelled, declined and interrupted transfers). The filters are not saved and do not change the history. With no match the page says so (with no transfer at all it reads "No transfers yet", and explains that transfers are only listed while the app is open when the history is off); **Reset filters**, next to the menus, brings the whole list back (it is greyed out while no filter is set).
 
