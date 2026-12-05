@@ -59,15 +59,6 @@ modules:
       - -DCMAKE_BUILD_TYPE=Release
       - -DBUILD_TESTING=OFF
       - -DKDE_INSTALL_LIBDIR=lib
-    post-install:
-      - install -Dm644 /run/build/kuickshare/data/io.github.the_beper.KuickShare.metainfo.xml /app/share/metainfo/io.github.the_beper.KuickShare.metainfo.xml
-      - install -Dm644 /run/build/kuickshare/data/kuickshare.notifyrc /app/share/knotifications6/kuickshare.notifyrc
-      - |
-        cd /run/build/kuickshare
-        for lang in $(cat po/LINGUAS); do
-          install -d /app/share/locale/$lang/LC_MESSAGES
-          msgfmt --check-format -o /app/share/locale/$lang/LC_MESSAGES/kuickshare.mo po/$lang.po
-        done
     sources:
       - type: dir
         path: ../..

@@ -51,6 +51,11 @@ namespace
     const QString iface = QStringLiteral("io.github.the_beper.KuickShare1");
     const QString propsIface = QStringLiteral("org.freedesktop.DBus.Properties");
 
+    // The tests in src/core/app.rs read these two values and check the core's own bounds against them.
+    // How long a stuck core gets to exit after a SIGTERM: its exit (engine stop, then Wi-Fi cleanup) must end within this.
+    constexpr int stuckCoreExitWaitMs = 3000;
+    constexpr int pendingSendTimeoutMs = 60'000;
+
     QDBusMessage methodCall(const QString &interface, const QString &method)
     {
         return QDBusMessage::createMethodCall(service, path, interface, method);
@@ -245,11 +250,11 @@ void CoreBridge::killStaleCore()
         return;
     }
     // `kill` is not a call the core could take: terminate it the way a SIGTERM would. The core
-    // waits at most 3 s for its own shutdown; then the name is free for the fresh one.
+    // exits within `stuckCoreExitWaitMs` of the SIGTERM; then the name is free for the fresh one.
     QProcess::startDetached(QStringLiteral("kill"), {QStringLiteral("-TERM"), QString::number(pid)});
     QElapsedTimer wait;
     wait.start();
-    while (wait.elapsed() < 3000) {
+    while (wait.elapsed() < stuckCoreExitWaitMs) {
         QThread::msleep(100);
         const QDBusReply<bool> running = QDBusConnection::sessionBus().interface()->isServiceRegistered(service);
         if (!running.isValid() || !running.value()) {
@@ -1731,8 +1736,8 @@ void CoreBridge::startSend(const QString &deviceId, QVariantMap row, const QStri
             emit sendRefused(deviceId);
         }
     });
-    // The core's own watchdog (40 s over the LAN and over Bluetooth) fires first: this only keeps a row from staying at "Connecting…" for good.
-    QTimer::singleShot(45'000, this, [this, deviceId, number] {
+    // The core's own watchdog (40 s over the LAN and over Bluetooth) starts only after the route is chosen (a few seconds, see `choose_route` in app.rs), so it still fires first: this only keeps a row from staying at "Connecting…" for good.
+    QTimer::singleShot(pendingSendTimeoutMs, this, [this, deviceId, number] {
         if (m_transfers.failPending(deviceId, number)) {
             emit transferChanged(deviceId);
         }

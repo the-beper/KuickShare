@@ -1945,7 +1945,7 @@ pub async fn watch_network(core: Arc<tokio::sync::Mutex<Core>>) {
 const BLE_START_TIMEOUT: Duration = rqs_lib::BLE_START_BUDGET;
 
 /// A LAN send connects within 8 s and finishes the handshake within 20 s (both enforced by the
-/// library, which reports the failure); this only covers a hang. Below the shell's own 45 s.
+/// library, which reports the failure); this only covers a hang. Below the shell's own 60 s.
 const LAN_START_TIMEOUT: Duration = Duration::from_secs(40);
 
 /// Waits for the first event of the transfer sent under `ids.0` (the id used with the library);
@@ -2149,9 +2149,9 @@ pub async fn stop_daemon(
     release.await;
 }
 
-/// Bound of the Wi-Fi cleanup when the daemon stops. The shell waits 3 s for the daemon to end
-/// after SIGTERM (`waitForFinished` in `corebridge.cpp`): this and `SHUTDOWN_ENGINE_BOUND`, which
-/// goes first, stay within it (2 s + 0.8 s).
+/// Bound of the Wi-Fi cleanup when the daemon stops. The shell waits 3 s for a stuck daemon to
+/// end after SIGTERM (`stuckCoreExitWaitMs` in `corebridge.cpp`): this and `SHUTDOWN_ENGINE_BOUND`,
+/// which goes first, stay within it (2 s + 0.8 s).
 pub const WIFI_STOP_CLEANUP_BOUND: Duration = Duration::from_secs(2);
 /// Bound of the sweep of leftover profiles at start, before the service takes its name.
 pub const WIFI_START_SWEEP_BOUND: Duration = Duration::from_secs(5);
@@ -3260,12 +3260,29 @@ mod tests {
         assert!(cleaned.load(Ordering::SeqCst) && core.lock().await.engine.is_none());
     }
 
+    /// The value of the `constexpr int` `name` (milliseconds) in `src/shell/corebridge.cpp`, read
+    /// from the source so that a change on either side of the process boundary fails here.
+    fn shell_timeout(name: &str) -> Duration {
+        const SOURCE: &str = include_str!("../shell/corebridge.cpp");
+        let declaration = format!("constexpr int {name} =");
+        let value = SOURCE
+            .lines()
+            .find_map(|line| line.trim().strip_prefix(&declaration))
+            .and_then(|rest| rest.split(';').next())
+            .unwrap_or_else(|| panic!("`{declaration}` not found in corebridge.cpp"));
+        let millis = value
+            .replace('\'', "")
+            .trim()
+            .parse()
+            .unwrap_or_else(|_| panic!("{name} is not a number: {value:?}"));
+        Duration::from_millis(millis)
+    }
+
     #[test]
     fn the_exit_fits_in_the_shells_wait_for_the_daemon() {
-        // `waitForFinished(3000)` in corebridge.cpp, after SIGTERM.
-        assert!(SHUTDOWN_ENGINE_BOUND + WIFI_STOP_CLEANUP_BOUND < Duration::from_secs(3));
         assert!(
-            SHUTDOWN_ENGINE_BOUND + WIFI_STOP_CLEANUP_BOUND <= Duration::from_millis(2800),
+            SHUTDOWN_ENGINE_BOUND + WIFI_STOP_CLEANUP_BOUND + Duration::from_millis(200)
+                <= shell_timeout("stuckCoreExitWaitMs"),
             "the engine and the Wi-Fi cleanup leave no margin in the shell's wait"
         );
         assert!(SHUTDOWN_STOP.service + SHUTDOWN_STOP.drain <= SHUTDOWN_ENGINE_BOUND);
@@ -3282,9 +3299,9 @@ mod tests {
     }
 
     #[test]
-    fn the_ble_start_watchdog_fits_in_the_shells_timer() {
-        // The shell's own timer for a send is 45 s (`corebridge.cpp`).
-        assert!(BLE_START_TIMEOUT < Duration::from_secs(45));
+    fn the_start_watchdogs_fit_in_the_shells_timer() {
+        assert!(BLE_START_TIMEOUT < shell_timeout("pendingSendTimeoutMs"));
+        assert!(LAN_START_TIMEOUT < shell_timeout("pendingSendTimeoutMs"));
     }
 
     /// What the user's Cancel puts on the bus: an action, not a word of the library.
