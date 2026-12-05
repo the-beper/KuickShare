@@ -688,10 +688,8 @@ impl FakeSystem {
             std::env::temp_dir().join(format!("kuickshare-it-{}-{name}-sys", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let address = format!(
-            "unix:abstract=kuickshare-it-{}-{name}-sys",
-            std::process::id()
-        );
+        // In its own directory, not an abstract name: see `Daemon::start_inner` in dbus_api.rs.
+        let address = format!("unix:path={}", dir.join("bus").display());
         let conf = dir.join("bus.conf");
         fs::write(
             &conf,
