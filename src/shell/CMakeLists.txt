@@ -230,7 +230,7 @@ if(BUILD_TESTING)
     target_link_libraries(requirementsreport_test PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME requirementsreport COMMAND requirementsreport_test)
 
-    # CoreBridge against a fake core on a private bus. `CoreBridge` starts `kuickshared` from the folder of its own executable: the one in the build folder is a link to the real daemon, so this test builds into a folder of its own that holds a stub of that name.
+    # CoreBridge against a fake core on a private bus. `CoreBridge` starts `kuickshared` from the folder of its own executable: the one in the build folder is a link to the real daemon, so the tests that build a CoreBridge build into a folder of their own that holds a stub of that name.
     qt_add_executable(corebridge_contract_test
         ../../tests/shell/corebridge_contract_test.cpp
         ../../tests/shell/fakecore.cpp
@@ -259,6 +259,28 @@ if(BUILD_TESTING)
         FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
         COPYONLY)
     add_test(NAME corebridge_contract COMMAND corebridge_contract_test)
+
+    # CoreBridge against the real daemon. It builds next to the stub too: the bridge starts the kuickshared of its own folder, and a daemon started detached would outlive the test. The daemon is the one the link in the build folder names (cargo builds it, see build/check.sh).
+    qt_add_executable(corebridge_daemon_test
+        ../../tests/shell/corebridge_daemon_test.cpp
+        corebridge.cpp
+        transfermodel.cpp
+        transferfiltermodel.cpp
+        devicemodel.cpp
+        autostart.cpp
+        portalautostart.cpp
+        dolphinmenu.cpp
+        integration.cpp
+    )
+    qt_add_resources(corebridge_daemon_test servicemenu
+        PREFIX /data
+        BASE ${CMAKE_CURRENT_SOURCE_DIR}/../../data
+        FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../data/kuickshare-send.desktop)
+    target_include_directories(corebridge_daemon_test PRIVATE .)
+    target_link_libraries(corebridge_daemon_test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test KF6::I18n KF6::CoreAddons)
+    set_target_properties(corebridge_daemon_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/contract QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
+    add_test(NAME corebridge_daemon COMMAND corebridge_daemon_test)
+    set_tests_properties(corebridge_daemon PROPERTIES ENVIRONMENT "KUICKSHARE_TEST_DAEMON=${CMAKE_BINARY_DIR}/kuickshared")
 
     # QML files all live at the root of the module, so use the new behavior (silences QTP0004).
     qt_policy(SET QTP0004 NEW)
