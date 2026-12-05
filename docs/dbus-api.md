@@ -44,7 +44,7 @@ On a private bus, so the desktop session and the real settings stay untouched (t
 
 ```sh
 T=$(mktemp -d); mkdir -p "$T/config" "$T/data"
-ADDR=unix:abstract=kuickshare-dev
+ADDR=unix:path=$T/bus
 cat > "$T/bus.conf" <<EOF
 <busconfig><type>session</type><listen>$ADDR</listen><auth>EXTERNAL</auth>
 <policy context="default"><allow send_destination="*" eavesdrop="true"/>
@@ -52,7 +52,7 @@ cat > "$T/bus.conf" <<EOF
 EOF
 dbus-daemon --config-file="$T/bus.conf" --nofork &
 
-DBUS_SESSION_BUS_ADDRESS=$ADDR HOME=$T XDG_CONFIG_HOME=$T/config XDG_DATA_HOME=$T/data \
+DBUS_SESSION_BUS_ADDRESS=$ADDR HOME=$T XDG_CONFIG_HOME=$T/config XDG_DATA_HOME=$T/data XDG_CACHE_HOME=$T/cache \
     cargo run --bin kuickshared &
 
 gdbus call --address $ADDR --dest io.github.the_beper.KuickShare \

@@ -63,7 +63,9 @@ impl Daemon {
             fs::write(dir.join("data/kuickshare/history.json"), history).unwrap();
         }
 
-        let address = format!("unix:abstract=kuickshare-it-{}-{name}", std::process::id());
+        // Not an abstract name: those live in the network namespace, which build-env.sh shares with the
+        // host (--network=host), and pids repeat across containers, so two runs could pick the same one.
+        let address = format!("unix:path={}", dir.join("bus").display());
         let conf = dir.join("bus.conf");
         fs::write(
             &conf,
@@ -93,6 +95,7 @@ impl Daemon {
             .env("HOME", &dir)
             .env("XDG_CONFIG_HOME", dir.join("config"))
             .env("XDG_DATA_HOME", dir.join("data"))
+            .env("XDG_CACHE_HOME", dir.join("cache"))
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
