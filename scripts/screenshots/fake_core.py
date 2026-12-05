@@ -1,67 +1,19 @@
 #!/usr/bin/env python3
 """Stand-in for kuickshared with made-up data, for screenshots. Run on a private session bus only
 (demo.sh does that); on the real session bus it would try to take the name of the real core."""
-import json, time
+import json, sys, time, tomllib
+from pathlib import Path
 from gi.repository import Gio, GLib
 
 NAME = "io.github.the_beper.KuickShare"
 PATH = "/io/github/the_beper/KuickShare"
 IFACE = "io.github.the_beper.KuickShare1"
 
-XML = """<node><interface name="@IFACE@">
-<method name="Cancel"><arg type="s" direction="in"/></method>
-<method name="StartDiscovery"/><method name="StopDiscovery"/>
-<method name="SendFiles"><arg type="s" direction="in"/><arg type="as" direction="in"/></method>
-<method name="SendText"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
-<method name="History"><arg type="s" direction="out"/></method>
-<method name="ClearHistory"/>
-<method name="HistorySize"><arg type="t" direction="out"/></method>
-<method name="RemoveHistory"><arg type="t" direction="in"/></method>
-<method name="SetPairing"><arg type="b" direction="in"/></method>
-<method name="PairWith"><arg type="s" direction="in"/></method>
-<method name="ConfirmPairing"><arg type="b" direction="in"/></method>
-<method name="Unpair"><arg type="s" direction="in"/></method>
-<method name="TrustedDevices"><arg type="s" direction="out"/></method>
-<method name="ForgetAllowed"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
-<method name="AllowedDevices"><arg type="s" direction="out"/></method>
-<method name="ResetSettings"/>
-<method name="AnswerTransfer"><arg type="s" direction="in"/><arg type="t" direction="in"/><arg type="s" direction="in"/></method>
-<method name="MakeVisibleFor"><arg type="u" direction="in"/></method>
-<method name="ScanBluetooth"/>
-<method name="RequestWifiUpgrade"><arg type="b" direction="in"/><arg type="b" direction="in"/></method>
-<method name="WifiRequirements"><arg type="b" direction="in"/><arg type="s" direction="out"/></method>
-<method name="FirewallManaged"><arg type="b" direction="out"/></method>
-<method name="JoinNetwork"><arg type="s" direction="in"/></method>
-<method name="AcknowledgeTrustedDevicesReset"/>
-<method name="Quit"/>
-<property name="DeviceName" type="s" access="readwrite"/>
-<property name="DownloadDir" type="s" access="readwrite"/>
-<property name="StaticPort" type="u" access="readwrite"/>
-<property name="Visible" type="b" access="readwrite"/>
-<property name="HistoryEnabled" type="b" access="readwrite"/>
-<property name="HistoryKeepDays" type="u" access="readwrite"/>
-<property name="TrustedDevicesEnabled" type="b" access="readwrite"/>
-<property name="HideHistoryFilters" type="b" access="readwrite"/>
-<property name="TrayIcon" type="b" access="readwrite"/>
-<property name="DolphinIntegration" type="b" access="readwrite"/>
-<property name="HideWhenDnd" type="b" access="readwrite"/>
-<property name="Suspended" type="b" access="readwrite"/>
-<property name="WindowOpen" type="b" access="readwrite"/>
-<property name="TransferBusy" type="b" access="read"/>
-<property name="VisibleUntil" type="x" access="read"/>
-<property name="WifiUpgrade" type="b" access="read"/>
-<property name="WifiAutoJoin" type="b" access="readwrite"/>
-<property name="InsecureHotspotAllowed" type="b" access="read"/>
-<property name="TrustedDevicesReset" type="b" access="read"/>
-<signal name="TransferUpdated"><arg type="s"/><arg type="a{sv}"/></signal>
-<signal name="DeviceFound"><arg type="s"/><arg type="a{sv}"/></signal>
-<signal name="DeviceLost"><arg type="s"/></signal>
-<signal name="PairingCode"><arg type="s"/><arg type="s"/></signal>
-<signal name="PairingFinished"><arg type="b"/><arg type="s"/><arg type="s"/></signal>
-<signal name="TrustedChanged"/>
-<signal name="WifiUpgradeBlocked"><arg type="s"/></signal>
-<signal name="WifiRequirementsChanged"><arg type="s"/></signal>
-</interface></node>""".replace("@IFACE@", IFACE)
+ROOT = Path(__file__).resolve().parents[2]
+XML = (ROOT / "src/core/io.github.the_beper.KuickShare1.xml").read_text()
+# A shell of another version quits an idle core (Instance::replaceStaleCore); version-bump.sh keeps the shell's version
+# equal to Cargo.toml's.
+VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
 
 V = GLib.Variant
 props = {
@@ -71,7 +23,7 @@ props = {
     "DolphinIntegration": V("b", True), "HideWhenDnd": V("b", True), "Suspended": V("b", False),
     "HideHistoryFilters": V("b", False), "WindowOpen": V("b", False), "TransferBusy": V("b", False),
     "VisibleUntil": V("x", 0), "WifiUpgrade": V("b", True), "WifiAutoJoin": V("b", False),
-    "InsecureHotspotAllowed": V("b", False), "TrustedDevicesReset": V("b", False),
+    "InsecureHotspotAllowed": V("b", False), "TrustedDevicesReset": V("b", False), "Version": V("s", VERSION),
 }
 
 DEVICES = [
@@ -109,6 +61,9 @@ PEERS = [dict(name="Tux Phone", fingerprint="ab12" * 16, public_key="00" * 32, p
 ALLOWED = [dict(name="Tux Chromebook in the living room with a very long name", mac="aa:bb:cc:dd:ee:ff")]
 
 conn = None
+IFACE_INFO = Gio.DBusNodeInfo.new_for_xml(XML).lookup_interface(IFACE)
+if IFACE_INFO is None:
+    sys.exit(f"fake_core.py: no {IFACE} interface in the XML")
 
 
 def emit(name, params):
@@ -174,9 +129,15 @@ def on_set(c, sender, path, iface, name, value):
 def on_bus(c, name):
     global conn
     conn = c
-    node = Gio.DBusNodeInfo.new_for_xml(XML)
-    c.register_object(PATH, node.interfaces[0], on_call, on_get, on_set)
+    c.register_object(PATH, IFACE_INFO, on_call, on_get, on_set)
 
+
+for prop in IFACE_INFO.properties:
+    if prop.name not in props:
+        sys.exit(f"fake_core.py: property {prop.name} of the interface XML is not served")
+    served = props[prop.name].get_type_string()
+    if served != prop.signature:
+        sys.exit(f"fake_core.py: property {prop.name} is served as {served} but the interface XML says {prop.signature}")
 
 loop = GLib.MainLoop()
 Gio.bus_own_name(Gio.BusType.SESSION, NAME, Gio.BusNameOwnerFlags.NONE, on_bus, None, lambda *a: loop.quit())

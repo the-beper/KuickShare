@@ -8,7 +8,7 @@ KuickShare targets KDE Plasma 6: the AppImage and the Flatpak any distribution, 
 |---|---|
 | `Cargo.toml`, `Cargo.lock` | Rust project (root) |
 | `REUSE.toml`, `LICENSES/` | The copyright and license of every file, and the text of each license ([Code style](#code-style)) |
-| `src/core/` | Daemon `kuickshared`: Quick Share protocol (uses [`third_party/rqs_lib`](THIRD_PARTY.md#changes-to-rqs_lib), a modified copy of rquickshare), settings, D-Bus API. Its unit tests sit next to the code |
+| `src/core/` | Daemon `kuickshared`: Quick Share protocol (uses [`third_party/rqs_lib`](THIRD_PARTY.md#changes-to-rqs_lib), a modified copy of rquickshare), settings, D-Bus API (with its introspection XML, `io.github.the_beper.KuickShare1.xml`). Its unit tests sit next to the code |
 | `src/shell/` | C++ and QML app `kuickshare` (Qt 6, KF6, Kirigami), with its CMake project |
 | `tests/core/` | Rust integration tests; they start the daemon on a private D-Bus |
 | `tests/shell/` | Qt tests: transfer model, Dolphin menu entry, `Exec` quoting, Flatpak and AppImage launcher paths, first-launch integration |
@@ -121,6 +121,7 @@ Quit any installed KuickShare first: the scripts need the session bus name.
 - Rust: `rustfmt` defaults, Clippy clean, `Result` with context instead of `unwrap()` outside tests.
 - C++: [`.clang-format`](.clang-format); format what you changed with `build/build-env.sh clang-format -i <files>` before committing. `.git-blame-ignore-revs` lists the one-time reformat commit; GitHub's blame skips it, and `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes a local `git blame` skip it too.
 - QML: match the surrounding code.
+- D-Bus interface: `src/core/io.github.the_beper.KuickShare1.xml` must match the daemon; a test compares them. After changing a method, property or signal, rewrite it with `build/build-env.sh env KUICKSHARE_UPDATE_DBUS_XML=1 cargo test --test dbus_api the_interface_matches_its_committed_xml` and commit it (the test says which file it wrote; review it with `git diff`). A removed member, a changed signature or property type, or a narrowed property access is an incompatible change (major release, see [Making a release](#making-a-release)).
 - Comments, docs and commit messages in English.
 - Keep changes small and focused. Add a test for non-trivial logic.
 - Update the docs in the same change as the code.
@@ -146,7 +147,7 @@ The images come from the real shell running against a fake core, so they show ma
 | `all.sh` | Takes every screenshot that can be scripted |
 | `shoot.sh <name> [options]` | Captures one window as `<name>.png` (`OUT` sets the folder, `WAIT` the seconds before the capture, `KUICKSHARE_THEME=dark` the dark colours) |
 | `demo.sh [options]` | Opens the shell on its own private D-Bus bus, with settings in a temporary folder (`KUICKSHARE_THEME=light` or `dark`) |
-| `fake_core.py` | The made-up devices, transfers and history; edit it to change what the screenshots show |
+| `fake_core.py` | The made-up devices, transfers and history; edit it to change what the screenshots show. It serves the interface from the committed introspection XML and stops at start if the XML declares a property it does not serve, or serves with another type |
 
 The scripts also run on a host Plasma session, where they need `spectacle`, `dbus-daemon`, `gdbus` and Python with PyGObject: the window gets the decoration and fonts of that desktop, and spectacle captures the active window, so close the others first.
 

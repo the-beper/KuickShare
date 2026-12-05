@@ -26,6 +26,7 @@ DOCS = [
 # Code only: the Rust and C++ sources, the scripts, the tests and the files that are neither docs nor packaging inputs.
 CODE = [
     "src/core/app.rs",
+    "src/core/io.github.the_beper.KuickShare1.xml",
     "src/shell/corebridge.cpp",
     "src/shell/corebridge.h",
     "tests/core/dbus_api.rs",
