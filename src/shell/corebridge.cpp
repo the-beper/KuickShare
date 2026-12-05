@@ -43,6 +43,7 @@
 #include "launcher.h"
 #include "portalautostart.h"
 #include "portalspawn.h"
+#include "stalecore.h"
 
 namespace
 {
@@ -224,7 +225,10 @@ void CoreBridge::startService()
     startCore();
 }
 
-// Blocks the GUI thread up to 3 s; it runs only at start, before any window is shown.
+// Runs from Start Service, and blocks the GUI thread while a stuck core exits (at most
+// `stuckCoreExitWaitMs`): the fresh core must not start while the old one still releases the
+// Wi-Fi and the firewall port. One still running then is left, and the fresh core starts anyway
+// (its start sweeps leftover Wi-Fi profiles).
 void CoreBridge::killStaleCore()
 {
     QFile pidFile(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/kuickshared.pid"));
@@ -242,24 +246,11 @@ void CoreBridge::killStaleCore()
         // It serves: there is nothing stuck to kill.
         return;
     }
-    // Only a process named `kuickshared` is a candidate: the pid file may name a process of
-    // another sandbox (Flatpak), whose /proc entry is not readable from here; then nothing is
-    // killed at all.
-    QFile processInfo(QStringLiteral("/proc/%1/comm").arg(pid));
-    if (!processInfo.open(QIODevice::ReadOnly | QIODevice::Text) || processInfo.readAll().trimmed() != "kuickshared") {
-        return;
-    }
-    // `kill` is not a call the core could take: terminate it the way a SIGTERM would. The core
-    // exits within `stuckCoreExitWaitMs` of the SIGTERM; then the name is free for the fresh one.
-    QProcess::startDetached(QStringLiteral("kill"), {QStringLiteral("-TERM"), QString::number(pid)});
-    QElapsedTimer wait;
-    wait.start();
-    while (wait.elapsed() < stuckCoreExitWaitMs) {
-        QThread::msleep(100);
-        const QDBusReply<bool> running = QDBusConnection::sessionBus().interface()->isServiceRegistered(service);
-        if (!running.isValid() || !running.value()) {
-            return;
-        }
+    // `Quit` cannot reach a core off the bus: SIGTERM takes the same way out. Only a process named
+    // `kuickshared` gets it (the pid file may name a process of another sandbox, then nothing is
+    // killed), and its exit (engine stop, then Wi-Fi cleanup) fits in `stuckCoreExitWaitMs`.
+    if (!StaleCore::terminate(pid, stuckCoreExitWaitMs)) {
+        qWarning() << "the stuck core" << pid << "is still running after SIGTERM";
     }
 }
 

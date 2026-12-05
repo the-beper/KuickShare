@@ -66,7 +66,7 @@ Measured on the author's Fedora 46 + Plasma 6 (SMAPS PSS): the background of 1.7
 
 ### When the core is down
 
-`CoreBridge` watches the bus name. When the owner disappears it marks itself disconnected and clears the device list, and the window shows an error banner with a "Start service" button. Nothing is restarted automatically. The button kills a core that is running but not on the bus — the pid file at `${XDG_CACHE_HOME}/kuickshare/kuickshared.pid` names it, and the kill happens only for a process of the same pid namespace whose name really is `kuickshared` (inside a Flatpak the core runs in its own sandbox, so `Start service` there just starts a fresh one). When the name reappears the shell reloads properties, history, paired devices and the allowed list, and drops its transfer rows. A transfer in progress when the core died is lost; the core's own notifications say so in more detail than the shell shows.
+`CoreBridge` watches the bus name. When the owner disappears it marks itself disconnected and clears the device list, and the window shows an error banner with a "Start service" button. Nothing is restarted automatically. The button kills a core that is running but not on the bus: the pid file at `${XDG_CACHE_HOME}/kuickshare/kuickshared.pid` names it, and the kill happens only for a process of the same pid namespace whose name really is `kuickshared` (inside a Flatpak the core runs in its own sandbox, so `Start service` there just starts a fresh one). It waits up to about 3 s for that core to exit before starting a fresh one, and the window does not respond meanwhile. When the name reappears the shell reloads properties, history, paired devices and the allowed list, and drops its transfer rows. A transfer in progress when the core died is lost; the core's own notifications say so in more detail than the shell shows.
 
 ### Inside the core
 
@@ -103,7 +103,7 @@ The core is behind one lock, but a send holds it only briefly: to take a snapsho
 | Part | Role |
 | --- | --- |
 | `main.cpp` | Window, single instance, starts the core detached, window-open flag, whole-app quits |
-| `corebridge.*` | `CoreBridge`: D-Bus client and the QML-facing state; `transferBusy` is true while a transfer is live and not just awaiting approval; also the detached starts of the core and the pid-file kill of a stuck one |
+| `corebridge.*` | `CoreBridge`: D-Bus client and the QML-facing state; `transferBusy` is true while a transfer is live and not just awaiting approval; also the detached starts of the core and the pid-file kill of a stuck one (`stalecore.h`), followed by a wait for its exit |
 | `coreerror.h` | Classifies a D-Bus failure: no answer (no core, or none in time), the core reporting its engine stopped (`NotRunning`), or anything else. The shell shows its own sentence for the first two |
 | `transfermodel.*` | `TransferModel`: live and history rows; `beginPending`/`failPending` show a send before the core reports it; `busy` and `transferEnded` feed the Send page and the toasts |
 | `transferfiltermodel.*` | `TransferFilterModel`: `TransferModel` narrowed by direction, status group and search text for the Transfers page |

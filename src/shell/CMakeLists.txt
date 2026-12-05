@@ -148,6 +148,11 @@ if(BUILD_TESTING)
     target_link_libraries(openablefile_test PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME openablefile COMMAND openablefile_test)
 
+    qt_add_executable(stalecore_test ../../tests/shell/stalecore_test.cpp)
+    target_include_directories(stalecore_test PRIVATE .)
+    target_link_libraries(stalecore_test PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME stalecore COMMAND stalecore_test)
+
     qt_add_executable(folderexpand_test ../../tests/shell/folderexpand_test.cpp)
     target_include_directories(folderexpand_test PRIVATE .)
     target_link_libraries(folderexpand_test PRIVATE Qt6::Core Qt6::Test)
