@@ -19,6 +19,7 @@ The core daemon `kuickshared` exposes everything the shell does through one obje
 | Bus name | `io.github.the_beper.KuickShare` (session bus) |
 | Object path | `/io/github/the_beper/KuickShare` |
 | Interface | `io.github.the_beper.KuickShare1` |
+| Introspection XML | `src/core/io.github.the_beper.KuickShare1.xml` |
 
 Errors are `org.freedesktop.DBus.Error.Failed` with a human-readable message (the outermost layer of the failure; the chain of causes goes to the core's log), unless stated otherwise. The shell shows its own sentence when the call got no answer or the error is `NotRunning`, and the message otherwise. Methods that start work (`SendFiles`, `PairWith`, ...) return when the work is queued; the outcome arrives as signals.
 
@@ -385,5 +386,6 @@ The core now owns the desktop legs (tray, notifications, Do Not Disturb), so the
 - history retention removes old entries from the answer and from the file; `HistorySize`, `RemoveHistory` and `ClearHistory` work; entries without `uid` get one
 - `ForgetAllowed` accepts an unknown entry; `Accept`, `Decline` and `AllowDevice` fail as unknown methods; a write to `WifiUpgrade` fails and changes nothing
 - `JoinNetwork` fails for a transfer id without stored credentials
+- the live introspection of the interface equals the committed XML (members and their order, argument names, signatures, access, annotations); a mismatch names the first differing line and the command that rewrites the file
 
 `ScanBluetooth` and the refusal of `ble:` ids for pairing and sending are checked, but the tests cannot do Bluetooth. Transfers, discovery and pairing are not exercised through D-Bus by these tests; pairing has loopback tests in `src/core/trust.rs`.

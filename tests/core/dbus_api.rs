@@ -1180,3 +1180,170 @@ async fn changed_signal_on_name_owner() {
     .await;
     assert_ne!(capability(&back, "sending"), "unavailable");
 }
+
+const XML_FILE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/src/core/io.github.the_beper.KuickShare1.xml"
+);
+// The same command is in CONTRIBUTING.md (Code style).
+const UPDATE_XML: &str = "build/build-env.sh env KUICKSHARE_UPDATE_DBUS_XML=1 cargo test --test dbus_api the_interface_matches_its_committed_xml";
+const XML_HEADER: &str = r#"<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<node>
+"#;
+
+/// The committed form of an Introspect reply: our interface only, without zbus's doc comments.
+/// zbus writes one element or comment delimiter per line, which is what this reads.
+fn interface_xml(introspection: &str) -> String {
+    let start = format!("<interface name=\"{IFACE}\"");
+    let mut lines = introspection
+        .lines()
+        .skip_while(|line| !line.trim().starts_with(&start));
+    assert!(
+        lines.clone().next().is_some(),
+        "no {IFACE} interface in:\n{introspection}"
+    );
+    let mut xml = String::from(XML_HEADER);
+    let mut in_comment = false;
+    let mut closed = false;
+    for line in lines.by_ref() {
+        let text = line.trim();
+        in_comment |= text.starts_with("<!--");
+        if in_comment {
+            in_comment = !text.ends_with("-->");
+            continue;
+        }
+        xml.push_str(line);
+        xml.push('\n');
+        if text == "</interface>" {
+            closed = true;
+            break;
+        }
+    }
+    assert!(closed, "{IFACE} is never closed in:\n{introspection}");
+    xml.push_str("</node>\n");
+    xml
+}
+
+/// The lines of `xml`, trimmed and without the blank ones, so that indentation does not matter.
+fn xml_lines(xml: &str) -> Vec<&str> {
+    xml.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
+#[tokio::test]
+async fn the_interface_matches_its_committed_xml() {
+    let daemon = Daemon::start("introspection", None).await;
+    let reply = daemon
+        .conn
+        .call_method(
+            Some(NAME),
+            PATH,
+            Some("org.freedesktop.DBus.Introspectable"),
+            "Introspect",
+            &(),
+        )
+        .await
+        .unwrap()
+        .body()
+        .deserialize::<String>()
+        .unwrap();
+    let live = interface_xml(&reply);
+    let update = std::env::var("KUICKSHARE_UPDATE_DBUS_XML").is_ok_and(|v| v == "1");
+
+    let committed = match fs::read_to_string(XML_FILE) {
+        Ok(xml) => xml,
+        Err(_) if update => return write_xml(&live),
+        Err(err) => panic!("cannot read {XML_FILE}: {err}\nCreate it with: {UPDATE_XML}"),
+    };
+    let (want, got) = (xml_lines(&committed), xml_lines(&live));
+    if want == got {
+        return;
+    }
+    if update {
+        return write_xml(&live);
+    }
+    let at = want
+        .iter()
+        .zip(&got)
+        .position(|(a, b)| a != b)
+        .unwrap_or(want.len().min(got.len()));
+    let end = "(end of file)";
+    panic!(
+        "the interface no longer matches {XML_FILE}\ncompared line {} (blank lines and indentation ignored):\n  committed: {}\n  live:      {}\nIf the change is intended, update the file with: {UPDATE_XML}",
+        at + 1,
+        want.get(at).unwrap_or(&end),
+        got.get(at).unwrap_or(&end)
+    );
+}
+
+fn write_xml(xml: &str) {
+    fs::write(XML_FILE, xml).unwrap_or_else(|err| panic!("cannot write {XML_FILE}: {err}"));
+    eprintln!("wrote {XML_FILE}: review it with git diff");
+}
+
+#[test]
+#[should_panic(expected = "no io.github.the_beper.KuickShare1 interface")]
+fn the_committed_form_needs_the_interface() {
+    interface_xml(
+        "<node>\n  <interface name=\"org.freedesktop.DBus.Peer\">\n  </interface>\n</node>\n",
+    );
+}
+
+#[test]
+#[should_panic(expected = "is never closed")]
+fn the_committed_form_needs_the_interface_closed() {
+    interface_xml(
+        "<node>\n  <interface name=\"io.github.the_beper.KuickShare1\">\n    <method name=\"Quit\">\n",
+    );
+}
+
+#[test]
+fn the_committed_form_drops_docs_and_other_interfaces() {
+    let reply = r#"
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<node>
+  <interface name="org.freedesktop.DBus.Peer">
+    <method name="Ping"/>
+  </interface>
+  <interface name="io.github.the_beper.KuickShare1">
+    <!--
+     Sends the files.
+
+     More text.
+     -->
+    <method name="SendFiles">
+      <arg type="s" direction="in"/>
+      <arg type="as" direction="in"/>
+    </method>
+    <!-- One line. -->
+    <property name="Visible" type="b" access="readwrite">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+    </property>
+    <signal name="TrustedChanged">
+    </signal>
+  </interface>
+  <node name="x"/>
+</node>
+"#;
+    let expected = r#"<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<node>
+  <interface name="io.github.the_beper.KuickShare1">
+    <method name="SendFiles">
+      <arg type="s" direction="in"/>
+      <arg type="as" direction="in"/>
+    </method>
+    <property name="Visible" type="b" access="readwrite">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+    </property>
+    <signal name="TrustedChanged">
+    </signal>
+  </interface>
+</node>
+"#;
+    assert_eq!(interface_xml(reply), expected);
+}

@@ -43,7 +43,7 @@ dbus-daemon --config-file="$tmp/bus.conf" --nofork &
 bus=$!
 export DBUS_SESSION_BUS_ADDRESS=$address
 sleep 0.5
-python3 "$here/fake_core.py" 2>/dev/null &
+python3 "$here/fake_core.py" &
 core=$!
 sleep 1
 

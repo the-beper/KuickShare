@@ -1,0 +1,133 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<node>
+  <interface name="io.github.the_beper.KuickShare1">
+    <method name="AnswerTransfer">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="consent" type="t" direction="in"/>
+      <arg name="answer" type="s" direction="in"/>
+    </method>
+    <method name="Cancel">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <method name="JoinNetwork">
+      <arg name="transfer_id" type="s" direction="in"/>
+    </method>
+    <method name="StartDiscovery">
+    </method>
+    <method name="FirewallManaged">
+      <arg type="b" direction="out"/>
+    </method>
+    <method name="ScanBluetooth">
+    </method>
+    <method name="StopDiscovery">
+    </method>
+    <method name="SendFiles">
+      <arg name="device_id" type="s" direction="in"/>
+      <arg name="paths" type="as" direction="in"/>
+    </method>
+    <method name="SendText">
+      <arg name="device_id" type="s" direction="in"/>
+      <arg name="text" type="s" direction="in"/>
+      <arg name="kind" type="s" direction="in"/>
+    </method>
+    <method name="MakeVisibleFor">
+      <arg name="seconds" type="u" direction="in"/>
+    </method>
+    <method name="History">
+      <arg type="s" direction="out"/>
+    </method>
+    <method name="ClearHistory">
+    </method>
+    <method name="HistorySize">
+      <arg type="t" direction="out"/>
+    </method>
+    <method name="RemoveHistory">
+      <arg name="uid" type="t" direction="in"/>
+    </method>
+    <method name="SetPairing">
+      <arg name="open" type="b" direction="in"/>
+    </method>
+    <method name="PairWith">
+      <arg name="device_id" type="s" direction="in"/>
+    </method>
+    <method name="ConfirmPairing">
+      <arg name="accept" type="b" direction="in"/>
+    </method>
+    <method name="Unpair">
+      <arg name="fingerprint" type="s" direction="in"/>
+    </method>
+    <method name="TrustedDevices">
+      <arg type="s" direction="out"/>
+    </method>
+    <method name="ForgetAllowed">
+      <arg name="name" type="s" direction="in"/>
+      <arg name="mac" type="s" direction="in"/>
+    </method>
+    <method name="AllowedDevices">
+      <arg type="s" direction="out"/>
+    </method>
+    <method name="AcknowledgeTrustedDevicesReset">
+    </method>
+    <method name="RequestWifiUpgrade">
+      <arg name="enabled" type="b" direction="in"/>
+      <arg name="allow_insecure_hotspot" type="b" direction="in"/>
+    </method>
+    <method name="WifiRequirements">
+      <arg name="force_refresh" type="b" direction="in"/>
+      <arg type="s" direction="out"/>
+    </method>
+    <method name="ResetSettings">
+    </method>
+    <method name="Quit">
+    </method>
+    <signal name="TransferUpdated">
+      <arg name="id" type="s"/>
+      <arg name="info" type="a{sv}"/>
+    </signal>
+    <signal name="DeviceFound">
+      <arg name="id" type="s"/>
+      <arg name="info" type="a{sv}"/>
+    </signal>
+    <signal name="PairingCode">
+      <arg name="code" type="s"/>
+      <arg name="peer" type="s"/>
+    </signal>
+    <signal name="PairingFinished">
+      <arg name="ok" type="b"/>
+      <arg name="peer" type="s"/>
+      <arg name="message" type="s"/>
+    </signal>
+    <signal name="TrustedChanged">
+    </signal>
+    <signal name="WifiUpgradeBlocked">
+      <arg name="reason" type="s"/>
+    </signal>
+    <signal name="WifiRequirementsChanged">
+      <arg name="report_json" type="s"/>
+    </signal>
+    <signal name="DeviceLost">
+      <arg name="id" type="s"/>
+    </signal>
+    <property name="DeviceName" type="s" access="readwrite"/>
+    <property name="DolphinIntegration" type="b" access="readwrite"/>
+    <property name="DownloadDir" type="s" access="readwrite"/>
+    <property name="HideHistoryFilters" type="b" access="readwrite"/>
+    <property name="HideWhenDnd" type="b" access="readwrite"/>
+    <property name="HistoryEnabled" type="b" access="readwrite"/>
+    <property name="HistoryKeepDays" type="u" access="readwrite"/>
+    <property name="InsecureHotspotAllowed" type="b" access="read"/>
+    <property name="StaticPort" type="u" access="readwrite"/>
+    <property name="Suspended" type="b" access="readwrite"/>
+    <property name="TransferBusy" type="b" access="read"/>
+    <property name="TrayIcon" type="b" access="readwrite"/>
+    <property name="TrustedDevicesEnabled" type="b" access="readwrite"/>
+    <property name="TrustedDevicesReset" type="b" access="read"/>
+    <property name="Version" type="s" access="read"/>
+    <property name="Visible" type="b" access="readwrite"/>
+    <property name="VisibleUntil" type="x" access="read"/>
+    <property name="WifiAutoJoin" type="b" access="readwrite"/>
+    <property name="WifiUpgrade" type="b" access="read"/>
+    <property name="WindowOpen" type="b" access="readwrite"/>
+  </interface>
+</node>
