@@ -77,6 +77,11 @@ from_flathub install flathub "$sdk" "$platform" "$rust"
 pin "$sdk" "$sdk_commit"
 pin "$platform" "$platform_commit"
 pin "$rust" "$rust_commit"
+# Development, CI and the tarball build with rust-toolchain.toml's Rust: it must be this extension's rustc.
+toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+rustc=$("$(flatpak info --show-location "$rust")/files/bin/rustc" --version)
+rustc=$(printf '%s\n' "$rustc" | cut -d' ' -f2)
+[ "$rustc" = "$toolchain" ] || { echo "$rust has rustc $rustc, rust-toolchain.toml says $toolchain: change both together (CONTRIBUTING.md, Pinned tools)" >&2; exit 1; }
 mkdir -p dist/tmp
 # Pinned: this code is third-party and runs in the release build job (which has no signing key, but builds what is published).
 tools_rev=9d86d336a39b9af38b86f114b6ce5820fe260f91

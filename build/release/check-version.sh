@@ -81,10 +81,10 @@ order_checks() {
     [ -z "$cand" ] && return 0
     git -C "$root" rev-parse --verify --quiet "refs/tags/$cand^{commit}" > /dev/null || fail "the candidate $cand is not in the clone: git fetch --tags first"
     drc=0
-    git -C "$root" diff-tree --quiet -r "refs/tags/$cand" HEAD -- .github/workflows/release.yml build/ || drc=$?
+    git -C "$root" diff-tree --quiet -r "refs/tags/$cand" HEAD -- .github/workflows/release.yml build/ rust-toolchain.toml || drc=$?
     case $drc in
         0) ;;
-        1) fail "$tag promotes the candidate $cand, but .github/workflows/release.yml or build/ differ from it: the release scripts must be the ones the last candidate ran. Cut another candidate ($version-rc.N with version-bump.sh), then promote it" ;;
+        1) fail "$tag promotes the candidate $cand, but .github/workflows/release.yml, build/ or rust-toolchain.toml differ from it: the release scripts and toolchain must be the ones the last candidate ran. Cut another candidate ($version-rc.N with version-bump.sh), then promote it" ;;
         *) fail "cannot compare $cand with HEAD (git diff-tree exited $drc)" ;;
     esac
     [ -n "${GITHUB_REPOSITORY:-}" ] || fail "GITHUB_REPOSITORY is not set: it is needed to ask GitHub whether the candidate $cand is a published pre-release"
