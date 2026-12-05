@@ -389,3 +389,12 @@ The core now owns the desktop legs (tray, notifications, Do Not Disturb), so the
 - the live introspection of the interface equals the committed XML (members and their order, argument names, signatures, access, annotations); a mismatch names the first differing line and the command that rewrites the file
 
 `ScanBluetooth` and the refusal of `ble:` ids for pairing and sending are checked, but the tests cannot do Bluetooth. Transfers, discovery and pairing are not exercised through D-Bus by these tests; pairing has loopback tests in `src/core/trust.rs`.
+
+`tests/ci/test_shell_dbus_contract.py` reads the shell's C++ (`corebridge.cpp`, `corebridge.h`, `instance.cpp`) as text and checks that:
+
+- every method called, property read or written and signal connected is in the XML as that kind of member
+- written properties are `readwrite`, and a `setRemoteProperty` value for a `u`, `x` or `t` property is wrapped in `quint32`, `qint64` or `quint64` (the core refuses the `i` QtDBus sends for a plain int)
+- every call passes as many arguments as the method takes; their types are not checked
+- the slot of a connected signal takes the signal's arguments, with the same types
+
+The name of an interface member written in a form the test does not know fails it, so a new form is added to the test.

@@ -410,12 +410,13 @@ The "Open link" action appears only for received text that is a single `http://`
 
 ## Testing
 
-Everything below runs in CI (`.github/workflows/ci.yml`) through `build/check.sh` in the Fedora 45 build image, with `QT_QPA_PLATFORM=offscreen`, together with `cargo fmt --check`, Clippy with `-D warnings` and `qmllint` (see [CONTRIBUTING.md](../CONTRIBUTING.md#checks)).
+Everything below runs in CI (`.github/workflows/ci.yml`), through `build/check.sh` in the Fedora 45 build image except the shell D-Bus check (the `lint` job), with `QT_QPA_PLATFORM=offscreen`, together with `cargo fmt --check`, Clippy with `-D warnings` and `qmllint` (see [CONTRIBUTING.md](../CONTRIBUTING.md#checks)).
 
 | Layer | Where | Covers |
 | --- | --- | --- |
 | Rust unit tests | `#[cfg(test)]` in `src/core/*.rs` | Name guard, rate limiter, ARP parsing and the trusted-sender rule, settings round trip and defaults, history, stale transfer cleanup, event merging, local-address filter, final states, code format. `trust.rs` tests run two real nodes over loopback: pairing, declined pairing, strangers refused, unnamed computer, unpair, per-address and global connection limits |
 | Rust integration | `tests/core/dbus_api.rs` | Starts the real `kuickshared` binary and drives its D-Bus API as the shell does: default settings, persistence, reset, history remove, clear and expiry, legacy entries without an id, forgetting an unknown device, the removed methods and the read-only `WifiUpgrade`; the interface equals its committed introspection XML |
+| Shell D-Bus calls | `tests/ci/test_shell_dbus_contract.py` (Python, in the `lint` job) | Reads `corebridge.cpp`, `corebridge.h` and `instance.cpp` as text and checks the members they name against the committed introspection XML (see [Guaranteed by tests](dbus-api.md#guaranteed-by-tests)) |
 | Qt tests | `tests/shell/`, run by `ctest` | `TransferModel` (merging, final-state handling, history rows), `TransferFilterModel`, `DeviceModel`, Dolphin menu entry writing, Exec quoting, `CoreError` classification |
 | `rqs_lib` | `cargo test -p rqs_lib` (not part of the root run: it is not a workspace member) | The upgrade hand-over, plain and encrypted, the Bluetooth receiver and sender and the scanner, in memory and over loopback, with a fake `WifiLink` |
 | Hardware | `#[ignore]` tests in `rqs_lib` (`hdl::ble_scan`, `hdl::ble_send::dial`) | Scan, dial and send with a real adapter and phone, run by hand outside the container; see [Wi-Fi upgrade](wifi-direct.md) |
@@ -426,7 +427,7 @@ Not covered by automated tests:
 
 - Real Quick Share transfers (with a phone or between two instances): the consent book and `consent_step` (consent, auto-accept, name guard) are tested with events made by hand and a fake MAC reader, and the library's receive limits and file handling with in-memory sessions; none of that ran against a phone. BLE, Wi-Fi and NetworkManager have no automated test with a real device: the firewall refusal and consent of the hotspot are tested against a fake NetworkManager and firewalld only.
 - Pairing between two real computers; it is tested over loopback only.
-- `CoreBridge` itself, notifications and the QML UI, beyond `qmllint` and the `CoreError` test.
+- `CoreBridge` itself, notifications and the QML UI, beyond `qmllint`, the `CoreError` test and the static check of the D-Bus member names and types the shell uses.
 - The Flatpak: only the headless smoke test above. Notifications, the file chooser and Dolphin reading the entry are unverified.
 - The AppImage: `build/appimage/test-appimage.sh` is a headless smoke test in bare containers (Debian, Alpine, NixOS, and Ubuntu 22.04 under Xvfb without Wayland: the main window appears within 10 s). Following the desktop theme, tray, notifications, file dialogs, GPU rendering, Wayland and the first-launch dialog are unverified on a real desktop. The tarball installer: `build/test-tarball.sh`, also headless.
 
