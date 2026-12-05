@@ -230,6 +230,36 @@ if(BUILD_TESTING)
     target_link_libraries(requirementsreport_test PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME requirementsreport COMMAND requirementsreport_test)
 
+    # CoreBridge against a fake core on a private bus. `CoreBridge` starts `kuickshared` from the folder of its own executable: the one in the build folder is a link to the real daemon, so this test builds into a folder of its own that holds a stub of that name.
+    qt_add_executable(corebridge_contract_test
+        ../../tests/shell/corebridge_contract_test.cpp
+        ../../tests/shell/fakecore.cpp
+        corebridge.cpp
+        transfermodel.cpp
+        transferfiltermodel.cpp
+        devicemodel.cpp
+        autostart.cpp
+        portalautostart.cpp
+        dolphinmenu.cpp
+        integration.cpp
+    )
+    qt_add_resources(corebridge_contract_test servicemenu
+        PREFIX /data
+        BASE ${CMAKE_CURRENT_SOURCE_DIR}/../../data
+        FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../data/kuickshare-send.desktop)
+    qt_add_resources(corebridge_contract_test coreinterface
+        PREFIX /core
+        BASE ${CMAKE_CURRENT_SOURCE_DIR}/../../src/core
+        FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../src/core/io.github.the_beper.KuickShare1.xml)
+    target_include_directories(corebridge_contract_test PRIVATE .)
+    target_link_libraries(corebridge_contract_test PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::DBus Qt6::Test KF6::I18n KF6::CoreAddons)
+    # Qt Qml only for the QML macros of CoreBridge: no QML is loaded, so no import scan of the shell's QML files.
+    set_target_properties(corebridge_contract_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/contract QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../../tests/shell/kuickshared-stub.sh ${CMAKE_BINARY_DIR}/contract/kuickshared
+        FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
+        COPYONLY)
+    add_test(NAME corebridge_contract COMMAND corebridge_contract_test)
+
     # QML files all live at the root of the module, so use the new behavior (silences QTP0004).
     qt_policy(SET QTP0004 NEW)
     qt_add_executable(qmlconsumer_test ../../tests/shell/qmlconsumer_test.cpp)

@@ -4,20 +4,16 @@
 #include <QDBusObjectPath>
 #include <QDir>
 #include <QFile>
-#include <QProcess>
-#include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QtTest>
 
-#include <csignal>
 #include <functional>
 #include <optional>
 
-#include <sys/prctl.h>
-
 #include "portalautostart.h"
+#include "privatebus.h"
 
 namespace
 {
@@ -104,21 +100,6 @@ namespace
         {
         }
     };
-
-    QDBusConnection connectWhenReady(const QString &address, const QString &name)
-    {
-        for (int attempt = 0; attempt < 100; ++attempt) {
-            {
-                const QDBusConnection connection = QDBusConnection::connectToBus(address, name);
-                if (connection.isConnected()) {
-                    return connection;
-                }
-            }
-            QDBusConnection::disconnectFromBus(name);
-            QTest::qWait(50);
-        }
-        return QDBusConnection(name);
-    }
 }
 
 class PortalAutostartTest : public QObject
@@ -131,32 +112,20 @@ private Q_SLOTS:
         QVERIFY(m_dir.isValid());
         // Own bus, with no service directories: nothing is started on a name lookup, and the session bus of the machine is never reached.
         // Both variables are set before anything asks for the session bus, which reads them once.
-        const QString address = QStringLiteral("unix:abstract=kuickshare-portal-test-%1-%2").arg(QCoreApplication::applicationPid()).arg(QRandomGenerator::system()->generate(), 0, 16);
-        QFile config(m_dir.filePath(QStringLiteral("bus.conf")));
-        QVERIFY(config.open(QIODevice::WriteOnly));
-        config.write(QStringLiteral("<busconfig><type>session</type><listen>%1</listen><auth>EXTERNAL</auth>"
-                                    "<policy context=\"default\"><allow send_destination=\"*\" eavesdrop=\"true\"/>"
-                                    "<allow eavesdrop=\"true\"/><allow own=\"*\"/></policy></busconfig>")
-                         .arg(address)
-                         .toUtf8());
-        config.close();
-        // The daemon goes with the test, also when the test is killed.
-        m_daemon.setChildProcessModifier([] { ::prctl(PR_SET_PDEATHSIG, SIGTERM); });
-        m_daemon.start(QStringLiteral("dbus-daemon"), {QStringLiteral("--config-file=") + config.fileName(), QStringLiteral("--nofork")});
-        QVERIFY2(m_daemon.waitForStarted(), "dbus-daemon is needed to run this test");
+        QVERIFY2(m_bus.start(), "the private bus did not start");
+        const QString address = m_bus.address();
 
         qputenv("DBUS_SESSION_BUS_ADDRESS", address.toUtf8());
         qputenv("XDG_CONFIG_HOME", configHome().toUtf8());
-        m_portalBus = connectWhenReady(address, QStringLiteral("fake-portal"));
+        m_portalBus = PrivateBus::connectWhenReady(address, QStringLiteral("fake-portal"));
         QVERIFY(m_portalBus.isConnected());
-        m_otherBus = connectWhenReady(address, QStringLiteral("other-sender"));
+        m_otherBus = PrivateBus::connectWhenReady(address, QStringLiteral("other-sender"));
         QVERIFY(m_otherBus.isConnected());
     }
 
     void cleanupTestCase()
     {
-        m_daemon.terminate();
-        m_daemon.waitForFinished(3000);
+        m_bus.stop();
     }
 
     void init()
@@ -584,7 +553,7 @@ private:
     }
 
     QTemporaryDir m_dir;
-    QProcess m_daemon;
+    PrivateBus::Daemon m_bus;
     QDBusConnection m_portalBus{QStringLiteral("fake-portal")};
     QDBusConnection m_otherBus{QStringLiteral("other-sender")};
     FakeBackground *m_fake = nullptr;

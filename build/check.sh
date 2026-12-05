@@ -21,7 +21,7 @@ fi
 
 step() { printf '\n== %s\n' "$*"; }
 
-# A hung test would otherwise run until the job's timeout and the log would not name it. `timeout` stops the test binaries and the dbus-daemon they started too, and reports a run that overran as exit 124 (137 if it needed the KILL sent after 10 s). Measured on a development machine: each cargo run takes 5 to 11 s and the slowest ctest test 0.7 s, so the limits are 300 s and 60 s (at least 5 times and 10 times what was measured).
+# A hung test would otherwise run until the job's timeout and the log would not name it. `timeout` stops the test binaries and the dbus-daemon they started too, and reports a run that overran as exit 124 (137 if it needed the KILL sent after 10 s). Measured on a development machine: each cargo run takes 5 to 11 s and the slowest ctest test 3.3 s (the CoreBridge contract test, up to about 5 s under load; the others 0.7 s or less), so the limits are 300 s and 60 s (at least 5 times and 10 times what was measured).
 cargo_test_limit=300
 ctest_limit=60
 limited() {
