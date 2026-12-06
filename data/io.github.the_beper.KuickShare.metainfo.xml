@@ -28,19 +28,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Send files to a nearby device</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0/docs/screenshots/send-files.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.1/docs/screenshots/send-files.png</image>
     </screenshot>
     <screenshot>
       <caption>Pick the device to send to</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0/docs/screenshots/send.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.1/docs/screenshots/send.png</image>
     </screenshot>
     <screenshot>
       <caption>Transfer history</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0/docs/screenshots/transfers.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.1/docs/screenshots/transfers.png</image>
     </screenshot>
     <screenshot>
       <caption>Preferences</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.0/docs/screenshots/preferences.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.1/docs/screenshots/preferences.png</image>
     </screenshot>
   </screenshots>
   <keywords>
@@ -76,6 +76,17 @@
     <control>keyboard</control>
   </recommends>
   <releases>
+    <release version="2.0.1" date="2026-12-06">
+      <description>
+        <p>Fixes the Transfer Details buttons, sends that fail too early, and Start Service after a stuck sharing service</p>
+        <ul>
+          <li>Copy is no longer cut off at the right edge of the Transfer Details dialog for a sent link</li>
+          <li>A send that is slow to start is no longer shown as failed before the sharing service gives up on it</li>
+          <li>Start Service waits up to 3 seconds for a stuck sharing service to exit before it starts a new one</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/the-beper/KuickShare/releases/tag/v2.0.1</url>
+    </release>
     <release version="2.0.0" date="2026-12-04">
       <description>
         <p>Drops the rpm, deb and Arch packages, adds a Flatpak for 64-bit ARM, and fixes sends to Quick Share for Windows</p>
