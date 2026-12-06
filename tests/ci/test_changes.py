@@ -27,6 +27,7 @@ DOCS = [
 CODE = [
     "src/core/app.rs",
     "src/core/io.github.the_beper.KuickShare1.xml",
+    "src/core/dbus-payloads.txt",
     "src/shell/corebridge.cpp",
     "src/shell/corebridge.h",
     "tests/core/dbus_api.rs",

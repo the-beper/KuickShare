@@ -2744,4 +2744,55 @@ mod tests {
             other => panic!("unexpected error {other:?}"),
         }
     }
+
+    /// One line per key of the `a{sv}` the core sends, as `signal key type`, sorted: the content of
+    /// `src/core/dbus-payloads.txt`, which the shell's tests read.
+    fn payload_list() -> String {
+        let event = TransferEvent::default();
+        let transfer = event.info();
+        let device = device_info(&EndpointInfo::default(), "", false);
+        let mut lines: Vec<String> = transfer
+            .iter()
+            .map(|(key, value)| format!("TransferUpdated {key} {}", value.value_signature()))
+            .chain(
+                device
+                    .iter()
+                    .map(|(key, value)| format!("DeviceFound {key} {}", value.value_signature())),
+            )
+            .collect();
+        lines.sort();
+        lines.join("\n") + "\n"
+    }
+
+    #[test]
+    fn the_payloads_match_their_committed_list() {
+        const FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/core/dbus-payloads.txt");
+        // The same command is in CONTRIBUTING.md (Code style).
+        const UPDATE: &str = "build/build-env.sh env KUICKSHARE_UPDATE_PAYLOADS=1 cargo test --bin kuickshared the_payloads_match_their_committed_list";
+        let live = payload_list();
+        let committed = std::fs::read_to_string(FILE);
+        if std::env::var("KUICKSHARE_UPDATE_PAYLOADS").is_ok_and(|v| v == "1") {
+            if committed.as_deref().ok() != Some(live.as_str()) {
+                std::fs::write(FILE, &live).unwrap_or_else(|e| panic!("cannot write {FILE}: {e}"));
+                eprintln!("wrote {FILE}: review it with git diff");
+            }
+            return;
+        }
+        let committed = committed
+            .unwrap_or_else(|e| panic!("cannot read {FILE}: {e}\nCreate it with: {UPDATE}"));
+        if committed == live {
+            return;
+        }
+        let at = committed
+            .lines()
+            .zip(live.lines())
+            .position(|(a, b)| a != b)
+            .unwrap_or_else(|| committed.lines().count().min(live.lines().count()));
+        panic!(
+            "the a{{sv}} payloads no longer match {FILE}\nline {}: committed {}, the core sends {}\nIf the change is intended, update it with: {UPDATE}",
+            at + 1,
+            committed.lines().nth(at).unwrap_or("(end of file)"),
+            live.lines().nth(at).unwrap_or("(end of file)")
+        );
+    }
 }

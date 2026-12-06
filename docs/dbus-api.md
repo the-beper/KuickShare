@@ -20,6 +20,7 @@ The core daemon `kuickshared` exposes everything the shell does through one obje
 | Object path | `/io/github/the_beper/KuickShare` |
 | Interface | `io.github.the_beper.KuickShare1` |
 | Introspection XML | `src/core/io.github.the_beper.KuickShare1.xml` |
+| Payload keys | `src/core/dbus-payloads.txt`: the keys and types of the `a{sv}` of `TransferUpdated` and `DeviceFound` |
 
 Errors are `org.freedesktop.DBus.Error.Failed` with a human-readable message (the outermost layer of the failure; the chain of causes goes to the core's log), unless stated otherwise. The shell shows its own sentence when the call got no answer or the error is `NotRunning`, and the message otherwise. Methods that start work (`SendFiles`, `PairWith`, ...) return when the work is queued; the outcome arrives as signals.
 
@@ -219,15 +220,15 @@ The library checks an offer before the user is asked and refuses it with a reaso
 
 `info` has 7 keys: six strings and the boolean `pairing`. The same device is usually reported twice: first as announced, then again after the core has checked whether it runs KuickShare.
 
-| Key | Meaning |
-|---|---|
-| `name` | Advertised name |
-| `ip` | Address; empty for Bluetooth |
-| `port` | Quick Share port; empty for Bluetooth |
-| `device_type` | `Unknown`, `Phone`, `Tablet` or `Laptop`; empty if not announced |
-| `medium` | `lan` (mDNS) or `ble` (Bluetooth LE) |
-| `trust` | `""` other device, `kuickshare` runs KuickShare, `trusted` paired with this computer (both sides). Only addresses on the local network (private, link-local, loopback, IPv6 ULA) are checked, each at most once every 20 seconds (the computers already known as KuickShare every 4 seconds while this computer's pairing window is open) |
-| `pairing` | Boolean: the other computer runs KuickShare and has its pairing window open. `false` for other devices and until the first check; `true` for a KuickShare computer whose version does not report it (the pairing attempt then says whether it was refused) |
+| Key | Type | Meaning |
+|---|---|---|
+| `name` | `s` | Advertised name |
+| `ip` | `s` | Address; empty for Bluetooth |
+| `port` | `s` | Quick Share port; empty for Bluetooth |
+| `device_type` | `s` | `Unknown`, `Phone`, `Tablet` or `Laptop`; empty if not announced |
+| `medium` | `s` | `lan` (mDNS) or `ble` (Bluetooth LE) |
+| `trust` | `s` | `""` other device, `kuickshare` runs KuickShare, `trusted` paired with this computer (both sides). Only addresses on the local network (private, link-local, loopback, IPv6 ULA) are checked, each at most once every 20 seconds (the computers already known as KuickShare every 4 seconds while this computer's pairing window is open) |
+| `pairing` | `b` | The other computer runs KuickShare and has its pairing window open. `false` for other devices and until the first check; `true` for a KuickShare computer whose version does not report it (the pairing attempt then says whether it was refused) |
 
 ## Transfer states
 
@@ -390,15 +391,18 @@ The core now owns the desktop legs (tray, notifications, Do Not Disturb), so the
 
 `ScanBluetooth` and the refusal of `ble:` ids for pairing and sending are checked, but the tests cannot do Bluetooth. Transfers, discovery and pairing are not exercised through D-Bus by these tests; pairing has loopback tests in `src/core/trust.rs`.
 
-`tests/ci/test_shell_dbus_contract.py` reads the shell's C++ (`corebridge.cpp`, `corebridge.h`, `instance.cpp`) as text and checks that:
+`tests/ci/test_shell_dbus_contract.py` reads the shell's C++ (`corebridge.cpp`, `corebridge.h`, `instance.cpp`, `transfermodel.cpp`), the QML that calls `transfers.info()` and this page as text and checks that:
 
 - every method called, property read or written and signal connected is in the XML as that kind of member
 - written properties are `readwrite`, and a `setRemoteProperty` value for a `u`, `x` or `t` property is wrapped in `quint32`, `qint64` or `quint64` (the core refuses the `i` QtDBus sends for a plain int)
 - every call passes as many arguments as the method takes; their types are not checked
 - the slot of a connected signal takes the signal's arguments, with the same types
+- the keys `CoreBridge`, `TransferModel` and the QML take from the `a{sv}` of `TransferUpdated` and `DeviceFound` are in `src/core/dbus-payloads.txt` (`time`, which the shell adds to a row itself, aside), and the tables of [TransferUpdated](#transferupdated) and [DeviceFound](#devicefound) list exactly its keys and types
 
-The name of an interface member written in a form the test does not know fails it, so a new form is added to the test.
+The name of an interface member written in a form the test does not know fails it, so a new form is added to the test; so does any word in `TransferModel`, `onTransferUpdated` or `onDeviceFound` that is neither a payload key nor a value the test declares.
+
+A test in `src/core/dbus.rs` keeps `src/core/dbus-payloads.txt` equal to the keys and types the core puts in the two payloads, and the contract test checks that the payloads its fake sends have exactly them.
 
 `tests/shell/corebridge_contract_test.cpp` runs `CoreBridge` against a fake core built from the same XML, which fails the test on an unknown member, on a call whose argument types differ from the XML (the static check above counts arguments, not types), and on a Set with another type or of a read-only property. It also checks what the shell does with the replies, errors and signals the fake sends.
 
-`tests/shell/corebridge_daemon_test.cpp` runs `CoreBridge` against the real daemon and checks that the JSON of `History`, `TrustedDevices`, `AllowedDevices` and `WifiRequirements` and the error names of `AnswerTransfer` are what the shell parses and classifies, and that the core accepts every property write of the bridge. The `a{sv}` payloads of `TransferUpdated` and `DeviceFound` are not covered: no test compares them with what the core sends.
+`tests/shell/corebridge_daemon_test.cpp` runs `CoreBridge` against the real daemon and checks that the JSON of `History`, `TrustedDevices`, `AllowedDevices` and `WifiRequirements` and the error names of `AnswerTransfer` are what the shell parses and classifies, and that the core accepts every property write of the bridge. The values of the `a{sv}` payloads of `TransferUpdated` and `DeviceFound` are not checked against the daemon, which only sends them for a phone or a peer on the network; their keys and types are checked against the code that builds them, through `src/core/dbus-payloads.txt`, as described above.

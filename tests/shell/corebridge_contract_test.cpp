@@ -1,6 +1,7 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QDBusMetaType>
 #include <QDBusPendingCallWatcher>
 #include <QDBusReply>
 #include <QDBusVariant>
@@ -211,6 +212,29 @@ private Q_SLOTS:
         guard.takeName();
         const QDBusReply<QString> owner = QDBusConnection::sessionBus().interface()->serviceOwner(coreService);
         QVERIFY2(owner.isValid() && owner.value() == guard.uniqueName(), "the session bus is not the bus of the test");
+    }
+
+    // The payloads the cases send have the keys and types of src/core/dbus-payloads.txt, which a test in src/core/dbus.rs keeps equal to what the core builds; without this a case could pass on a key the core never sends.
+    void thePayloadsAreTheCores()
+    {
+        QFile file(QStringLiteral(":/core/dbus-payloads.txt"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        QMap<QString, QStringList> core;
+        for (const QString &line : QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            const QStringList fields = line.split(QLatin1Char(' '));
+            QCOMPARE(fields.size(), 3);
+            core[fields.at(0)] << fields.at(1) + QLatin1Char(' ') + fields.at(2);
+        }
+        const auto namesAndTypes = [](const QVariantMap &payload) {
+            QStringList lines;
+            for (auto entry = payload.cbegin(); entry != payload.cend(); ++entry) {
+                lines << entry.key() + QLatin1Char(' ') + QString::fromLatin1(QDBusMetaType::typeToSignature(entry.value().metaType()));
+            }
+            return lines;
+        };
+        QCOMPARE(namesAndTypes(transferInfo(QStringLiteral("Finished"))), core.value(QStringLiteral("TransferUpdated")));
+        QCOMPARE(namesAndTypes(deviceInfo(QStringLiteral("Pixel"), QStringLiteral("lan"))), core.value(QStringLiteral("DeviceFound")));
+        QCOMPARE(namesAndTypes(deviceInfo(QStringLiteral("Pixel"), QStringLiteral("ble"))), core.value(QStringLiteral("DeviceFound")));
     }
 
     // The fake is what the other cases rely on to notice a wrong call: each mistake must come back as the error name and be recorded. The calls go to its unique name, so it needs no service name.
