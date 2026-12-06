@@ -78,11 +78,11 @@
   <releases>
     <release version="2.0.1" date="2026-12-06">
       <description>
-        <p>Fixes Transfer Details buttons, early failures of slow sends and Start Service after a stuck core</p>
+        <p>Fixes the Transfer Details buttons, sends that fail too early, and Start Service after a stuck sharing service</p>
         <ul>
-          <li>The Transfer Details buttons stay inside the dialog, where Copy was cut off at the right edge for a sent link</li>
-          <li>A send that takes long to start is no longer marked failed before the core gives up on it</li>
-          <li>Start Service waits for a stuck core to exit, up to 3 s, before it starts a new one</li>
+          <li>Copy is no longer cut off at the right edge of the Transfer Details dialog for a sent link</li>
+          <li>A send that is slow to start is no longer shown as failed before the sharing service gives up on it</li>
+          <li>Start Service waits up to 3 seconds for a stuck sharing service to exit before it starts a new one</li>
         </ul>
       </description>
       <url type="details">https://github.com/the-beper/KuickShare/releases/tag/v2.0.1</url>
