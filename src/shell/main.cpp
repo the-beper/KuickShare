@@ -42,6 +42,7 @@ int main(int argc, char *argv[])
     }
 
     KLocalizedString::setApplicationDomain("kuickshare");
+    // The component name becomes the application name, which names the QStandardPaths::CacheLocation folder where the core writes its pid file (StaleCore::pidFile); tests/shell/bridgetest.h sets the same name in the test processes.
     KAboutData about(QStringLiteral("kuickshare"),
                      QStringLiteral("KuickShare"),
                      QStringLiteral(KUICKSHARE_VERSION),

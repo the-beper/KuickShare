@@ -142,7 +142,7 @@ mod pidfile {
     use std::fs;
     use std::path::PathBuf;
 
-    /// The file name the shell knows (see `corebridge.cpp`).
+    /// The file name the shell knows (`StaleCore::pidFile` in src/shell/stalecore.h).
     const NAME: &str = "kuickshared.pid";
 
     fn path() -> Option<PathBuf> {

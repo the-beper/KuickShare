@@ -5,33 +5,25 @@
 #include <QDBusReply>
 #include <QDBusVariant>
 #include <QFile>
-#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
-#include <QStandardPaths>
-#include <QTemporaryDir>
 #include <QtTest>
-
-#include <KLocalizedString>
 
 #include <memory>
 
+#include "bridgetest.h"
 #include "corebridge.h"
 #include "fakecore.h"
-#include "privatebus.h"
 
 // CoreBridge against FakeCore, which answers as the XML of the core's interface says and records every call. What a call carries (names, types) is checked by the fake: a violation fails the test in `cleanup`.
-// The bridge always talks to the session bus, so main() points DBUS_SESSION_BUS_ADDRESS at a bus of the test. No fixed delays: `settle` waits for the bus to carry what is in flight.
+// The bridge always talks to the session bus, so `BridgeTest::run()` points DBUS_SESSION_BUS_ADDRESS at a bus of the test. No fixed delays: `settle` waits for the bus to carry what is in flight.
+
+using namespace BridgeTest;
 
 namespace
 {
-    const QString coreService = QStringLiteral("io.github.the_beper.KuickShare");
-    const QString corePath = QStringLiteral("/io/github/the_beper/KuickShare");
-    const QString interfaceName = QStringLiteral("io.github.the_beper.KuickShare1");
-    const QString propertiesInterface = QStringLiteral("org.freedesktop.DBus.Properties");
-    const QString errorPrefix = QStringLiteral("io.github.the_beper.KuickShare1.Error.");
     const QString failed = QStringLiteral("org.freedesktop.DBus.Error.Failed");
 
     const QString phoneName = QStringLiteral("Pixel <7>");
@@ -40,10 +32,6 @@ namespace
     const QString lanId = QStringLiteral("ip:192.168.1.5:40000");
     const quint64 firstUid = 1700000000001ULL;
     const quint64 secondUid = 1700000000002ULL;
-
-    QString busAddress;
-    QString rootPath;
-    QString stubLogPath;
 
     QVariant u32(quint32 value)
     {
@@ -217,11 +205,7 @@ private Q_SLOTS:
     // The bridge talks to whatever owns the name on the session bus: it must be the bus of this test, or a core of the desktop could answer.
     void initTestCase()
     {
-        // `init` deletes files under these: never the user's.
-        for (const QStandardPaths::StandardLocation location : {QStandardPaths::GenericDataLocation, QStandardPaths::GenericConfigLocation, QStandardPaths::CacheLocation}) {
-            const QString folder = QStandardPaths::writableLocation(location);
-            QVERIFY2(folder.startsWith(rootPath + QLatin1Char('/')), qPrintable(folder));
-        }
+        QVERIFY(homeIsIsolated());
         QVERIFY(QDBusConnection::sessionBus().isConnected());
         FakeCore guard(busAddress);
         guard.takeName();
@@ -273,9 +257,7 @@ private Q_SLOTS:
 
     void init()
     {
-        QFile::remove(stubLogPath);
-        QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/kio/servicemenus/kuickshare-send.desktop"));
-        QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart/io.github.the_beper.KuickShare.desktop"));
+        removeDesktopFiles();
         m_core = std::make_unique<FakeCore>(busAddress);
         m_core->takeName();
     }
@@ -1198,37 +1180,7 @@ private:
 
 int main(int argc, char **argv)
 {
-    // Before the application object: Qt reads the variables when it first needs them. Nothing of the user's is read or written, and no core of the desktop is reached.
-    QTemporaryDir root;
-    PrivateBus::Daemon bus;
-    if (!root.isValid() || !bus.start()) {
-        qCritical("the private bus did not start");
-        return 1;
-    }
-    PrivateBus::isolateHome(root.path());
-    rootPath = root.path();
-    busAddress = bus.address();
-    stubLogPath = root.filePath(QStringLiteral("stub.log"));
-    qputenv("DBUS_SESSION_BUS_ADDRESS", busAddress.toUtf8());
-    qputenv("KUICKSHARE_STUB_LOG", stubLogPath.toLocal8Bit());
-    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
-        qputenv("QT_QPA_PLATFORM", "offscreen");
-    }
-
-    QGuiApplication app(argc, argv);
-    QGuiApplication::setApplicationName(QStringLiteral("kuickshare"));
-    KLocalizedString::setApplicationDomain("kuickshare");
-    // The daemon is running but may not listen yet, and the first use of the session bus does not retry.
-    if (!PrivateBus::connectWhenReady(busAddress, QStringLiteral("probe")).isConnected()) {
-        qCritical("the private bus does not accept connections");
-        return 1;
-    }
-    QDBusConnection::disconnectFromBus(QStringLiteral("probe"));
-    CoreBridgeContractTest test;
-    const int result = QTest::qExec(&test, argc, argv);
-    // Stopped before the application object goes: the daemon is a QProcess, which is stopped through the event machinery.
-    bus.stop();
-    return result;
+    return BridgeTest::run<CoreBridgeContractTest>(argc, argv);
 }
 
 #include "corebridge_contract_test.moc"
