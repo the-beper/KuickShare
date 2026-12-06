@@ -1,4 +1,4 @@
-"""Every core D-Bus member the shell names exists in the committed introspection XML, as the kind of member the shell uses and with the types it assumes. The C++ is read as text, by the forms its calls take: the name of an interface member in a form the test does not know fails, so a new form is added here instead of being skipped."""
+"""Every core D-Bus member the shell names exists in the committed introspection XML, as the kind of member the shell uses and with the types it assumes, and every key it takes from the a{sv} of TransferUpdated and DeviceFound is in the committed list of payload keys. The C++ is read as text, by the forms its calls take: the name of an interface member in a form the test does not know fails, so a new form is added here instead of being skipped."""
 
 import re
 import unittest
@@ -126,6 +126,86 @@ class ShellDbusContract(unittest.TestCase):
                     line = text.count("\n", 0, match.start(1)) + 1
                     with self.subTest(at=f"{source}:{line}"):
                         self.assertIn((source, match.start(1)), known, f"{source}:{line} names {match.group(1)} in a form this test does not check: add the form")
+
+
+PAYLOADS = ROOT / "src/core/dbus-payloads.txt"
+QML = ROOT / "src/shell/qml"
+# Keys the shell adds to the row of a transfer itself; the core never sends them.
+SHELL_TRANSFER_KEYS = {"time"}
+# Values, not keys, among the literals of the code that only handles payload maps.
+TRANSFER_VALUES = {"inbound", "outbound"}
+DEVICE_VALUES = {"lan"}
+LOWER_LIT = re.compile(r'QStringLiteral\("([a-z_]+)"\)')
+# How the rest of corebridge.cpp, which also handles other maps, reads and writes the keys of a transfer's map.
+TRANSFER_KEY = re.compile(r'(?:\binfo\b|\.info|\binfo\(\w+\)|\bfirst\b|\brow\b)\.(?:value|contains|insert)\(QStringLiteral\("([a-z_]+)"\)')
+# QML takes a transfer's map from transfers.info(id), directly or through a variable named info.
+QML_TRANSFER_KEY = re.compile(r'(?:\btransfers\.info\([^)]*\)|\binfo)\.([a-z_]+)')
+
+
+def payloads() -> dict[str, dict[str, str]]:
+    keys: dict[str, dict[str, str]] = {}
+    for line in PAYLOADS.read_text(encoding="utf-8").splitlines():
+        signal, key, signature = line.split()
+        keys.setdefault(signal, {})[key] = signature
+    return keys
+
+
+def function_body(text: str, start: str) -> str:
+    """The definition that begins with `start`, up to its closing brace at the start of a line."""
+    match = re.search(re.escape(start) + r".*?\n\}\n", text, re.S)
+    assert match, f"{start} not found"
+    return match.group(0)
+
+
+class ShellPayloads(unittest.TestCase):
+    """The keys the shell takes from the a{sv} of TransferUpdated and DeviceFound are keys the core sends: src/core/dbus-payloads.txt, which a test in src/core/dbus.rs keeps equal to what the core builds. TransferModel, CoreBridge::onTransferUpdated and CoreBridge::onDeviceFound handle only payload maps, so every literal in them must be a key or a declared value; the rest of corebridge.cpp is read by the forms above. docs/dbus-api.md lists the same keys and types."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.keys = payloads()
+        cls.bridge = (ROOT / "src/shell/corebridge.cpp").read_text(encoding="utf-8")
+        cls.model = (ROOT / "src/shell/transfermodel.cpp").read_text(encoding="utf-8")
+        cls.transfer_handler = function_body(cls.bridge, "void CoreBridge::onTransferUpdated(")
+        cls.device_handler = function_body(cls.bridge, "void CoreBridge::onDeviceFound(")
+
+    def unknown_transfer_keys(self, used: set[str]) -> list[str]:
+        return sorted(used - self.keys["TransferUpdated"].keys() - SHELL_TRANSFER_KEYS)
+
+    def test_the_payload_code_names_only_keys_the_core_sends(self) -> None:
+        for name, text in (("transfermodel.cpp", self.model), ("CoreBridge::onTransferUpdated", self.transfer_handler)):
+            with self.subTest(source=name):
+                literals = set(LOWER_LIT.findall(text)) - TRANSFER_VALUES
+                self.assertTrue(literals, f"no key literal in {name}")
+                self.assertFalse(self.unknown_transfer_keys(literals), f"{name} names keys the core does not send (or a value: add it to TRANSFER_VALUES)")
+        literals = set(LOWER_LIT.findall(self.device_handler)) - DEVICE_VALUES
+        self.assertTrue(literals, "no key literal in CoreBridge::onDeviceFound")
+        unknown = sorted(literals - self.keys["DeviceFound"].keys())
+        self.assertFalse(unknown, f"CoreBridge::onDeviceFound names keys the core does not send (or a value: add it to DEVICE_VALUES): {unknown}")
+
+    def test_the_rest_of_corebridge_uses_transfer_keys_the_core_sends(self) -> None:
+        rest = self.bridge.replace(self.transfer_handler, "").replace(self.device_handler, "")
+        used = set(TRANSFER_KEY.findall(rest))
+        self.assertTrue(used, "no transfer key found in corebridge.cpp: add the form")
+        self.assertFalse(self.unknown_transfer_keys(used), "corebridge.cpp uses transfer keys the core does not send")
+
+    def test_the_qml_reads_transfer_keys_the_core_sends(self) -> None:
+        readers = [p for p in sorted(QML.glob("*.qml")) if "transfers.info(" in p.read_text(encoding="utf-8")]
+        self.assertTrue(readers, "no QML file reads transfers.info(): the check has nothing to read")
+        for path in readers:
+            with self.subTest(file=path.name):
+                used = set(QML_TRANSFER_KEY.findall(path.read_text(encoding="utf-8")))
+                self.assertTrue(used, f"{path.name} calls transfers.info() but no key read was found: add the form")
+                self.assertFalse(self.unknown_transfer_keys(used), f"{path.name} reads transfer keys the core does not send")
+
+    def test_the_docs_list_the_keys_and_types_the_core_sends(self) -> None:
+        docs = (ROOT / "docs/dbus-api.md").read_text(encoding="utf-8")
+        for signal in ("TransferUpdated", "DeviceFound"):
+            with self.subTest(signal=signal):
+                section = re.search(rf"^### {signal}\n(.*?)(?=^#)", docs, re.S | re.M)
+                self.assertIsNotNone(section, f"no {signal} section in docs/dbus-api.md")
+                rows = re.findall(r"^\| `([a-z_]+)` \| `([a-z{}]+)` \|", section.group(1), re.M)
+                self.assertEqual(len(rows), len(dict(rows)), f"docs/dbus-api.md, {signal}: a key is listed twice")
+                self.assertEqual(dict(rows), self.keys[signal], f"docs/dbus-api.md, {signal}: the keys and types (| `key` | `type` | rows) differ from src/core/dbus-payloads.txt")
 
 
 if __name__ == "__main__":

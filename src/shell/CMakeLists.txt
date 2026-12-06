@@ -261,7 +261,9 @@ if(BUILD_TESTING)
     qt_add_resources(corebridge_contract_test coreinterface
         PREFIX /core
         BASE ${CMAKE_CURRENT_SOURCE_DIR}/../../src/core
-        FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../src/core/io.github.the_beper.KuickShare1.xml)
+        FILES
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/core/io.github.the_beper.KuickShare1.xml
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/core/dbus-payloads.txt)
     add_test(NAME corebridge_contract COMMAND corebridge_contract_test)
 
     # Against the real daemon, the one the link in the build folder names (cargo builds it, see build/check.sh).
