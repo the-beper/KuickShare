@@ -231,7 +231,7 @@ void CoreBridge::startService()
 // (its start sweeps leftover Wi-Fi profiles).
 void CoreBridge::killStaleCore()
 {
-    QFile pidFile(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/kuickshared.pid"));
+    QFile pidFile(StaleCore::pidFile());
     if (!pidFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
         return;
     }

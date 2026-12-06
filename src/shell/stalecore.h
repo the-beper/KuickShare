@@ -2,12 +2,21 @@
 
 #include <QElapsedTimer>
 #include <QFile>
+#include <QStandardPaths>
 #include <QThread>
 
 #include <signal.h>
 
 namespace StaleCore
 {
+    /// The pid file the core keeps while it serves. `pidfile` in src/core/main.rs writes it under
+    /// `${XDG_CACHE_HOME}/kuickshare`, which is the shell's `CacheLocation` for an application named `kuickshare`: main.cpp
+    /// and tests/shell/bridgetest.h each set that name, and corebridge_daemon_test checks that the core's file is here.
+    inline QString pidFile()
+    {
+        return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/kuickshared.pid");
+    }
+
     /// True while `pid` is a live process named `kuickshared`. `/proc/<pid>/stat` reads "pid (comm) state ...": a zombie
     /// (`Z`) or dead (`X`) one has exited already, and a pid from another sandbox (Flatpak) has no entry here or names another process.
     inline bool isRunningCore(qint64 pid)

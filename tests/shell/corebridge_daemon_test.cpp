@@ -4,16 +4,12 @@
 #include <QDBusReply>
 #include <QDBusServiceWatcher>
 #include <QFile>
-#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
-#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
-
-#include <KLocalizedString>
 
 #include <functional>
 #include <memory>
@@ -23,20 +19,17 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "bridgetest.h"
 #include "corebridge.h"
-#include "privatebus.h"
+#include "stalecore.h"
 
 // CoreBridge against the real kuickshared on a private bus, for what the fake core of corebridge_contract_test cannot check: the JSON the core really writes going through the parsers of the shell, the error names it really sends, and its own PropertiesChanged and TrustedChanged.
-// Every test function starts a daemon of its own on files it seeded in a temporary home, and no system bus. The a{sv} of TransferUpdated and DeviceFound need a phone or a peer on the network: no case here covers them.
+// Every test function starts a daemon of its own on files it seeded in a temporary home, and no system bus (the pid file case gives it the cache folder of the test process). The a{sv} of TransferUpdated and DeviceFound need a phone or a peer on the network: no case here covers them.
+
+using namespace BridgeTest;
 
 namespace
 {
-    const QString coreService = QStringLiteral("io.github.the_beper.KuickShare");
-    const QString corePath = QStringLiteral("/io/github/the_beper/KuickShare");
-    const QString interfaceName = QStringLiteral("io.github.the_beper.KuickShare1");
-    const QString propertiesInterface = QStringLiteral("org.freedesktop.DBus.Properties");
-    const QString errorPrefix = QStringLiteral("io.github.the_beper.KuickShare1.Error.");
-
     const QString phoneName = QStringLiteral("Pixel <7>");
     // The same name as the shell shows it: "<" and ">" are replaced by look-alikes (CoreBridge::plain).
     const QString phoneShown = QStringLiteral("Pixel ‹7›");
@@ -50,10 +43,6 @@ namespace
     const quint64 firstUid = 1700000000001ULL;
     const quint64 secondUid = 1700000000002ULL;
     const QString askedId = QStringLiteral("10.0.0.9:4000");
-
-    QString busAddress;
-    QString rootPath;
-    QString stubLogPath;
 
     // A TCP port nobody listens on now, for the settings that make the daemon bind one: a port that is taken stops its sharing engine.
     quint32 freePort()
@@ -201,7 +190,7 @@ private:
         environment.insert(QStringLiteral("HOME"), m_home->path());
         environment.insert(QStringLiteral("XDG_CONFIG_HOME"), homePath(QStringLiteral("config")));
         environment.insert(QStringLiteral("XDG_DATA_HOME"), homePath(QStringLiteral("data")));
-        environment.insert(QStringLiteral("XDG_CACHE_HOME"), homePath(QStringLiteral("cache")));
+        environment.insert(QStringLiteral("XDG_CACHE_HOME"), m_daemonCache.isEmpty() ? homePath(QStringLiteral("cache")) : m_daemonCache);
         m_daemon = std::make_unique<QProcess>();
         m_daemon->setProcessEnvironment(environment);
         m_daemon->setProcessChannelMode(QProcess::MergedChannels);
@@ -268,10 +257,7 @@ private Q_SLOTS:
     {
         const QString daemon = qEnvironmentVariable("KUICKSHARE_TEST_DAEMON");
         QVERIFY2(QFileInfo(daemon).isExecutable(), qPrintable(QStringLiteral("kuickshared is not built: run build/build-env.sh cargo build (KUICKSHARE_TEST_DAEMON is \"%1\")").arg(daemon)));
-        for (const QStandardPaths::StandardLocation location : {QStandardPaths::GenericDataLocation, QStandardPaths::GenericConfigLocation, QStandardPaths::CacheLocation}) {
-            const QString folder = QStandardPaths::writableLocation(location);
-            QVERIFY2(folder.startsWith(rootPath + QLatin1Char('/')), qPrintable(folder));
-        }
+        QVERIFY(homeIsIsolated());
         QVERIFY(QDBusConnection::sessionBus().isConnected());
         QVERIFY2(qEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") == busAddress, "the session bus is not the bus of the test");
         QVERIFY2(!QDBusConnection::sessionBus().interface()->isServiceRegistered(coreService).value(), "a core already runs on the bus of the test");
@@ -279,9 +265,8 @@ private Q_SLOTS:
 
     void init()
     {
-        QFile::remove(stubLogPath);
-        QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/kio/servicemenus/kuickshare-send.desktop"));
-        QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart/io.github.the_beper.KuickShare.desktop"));
+        removeDesktopFiles();
+        m_daemonCache.clear();
         m_home = std::make_unique<QTemporaryDir>(rootPath + QStringLiteral("/daemon-XXXXXX"));
         QVERIFY2(m_home->isValid(), "no temporary home for the daemon");
         for (const char *folder : {"config/kuickshare", "data/kuickshare", "cache", "in"}) {
@@ -528,7 +513,27 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(!m_bridge->connected(), 5000);
     }
 
+    // The core keeps its pid where killStaleCore looks for it: the daemon gets the cache folder of this process, which is named as the shell is.
+    void realPidFileIsWhereTheShellLooks()
+    {
+        m_daemonCache = qEnvironmentVariable("XDG_CACHE_HOME");
+        QVERIFY(!m_daemonCache.isEmpty());
+        QFile::remove(StaleCore::pidFile());
+        QVERIFY(start());
+        // Polled: the core creates the file and then writes it, so it can be empty for a moment.
+        const auto pidInFile = [] {
+            QFile file(StaleCore::pidFile());
+            return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed().toLongLong() : 0;
+        };
+        QTRY_COMPARE_WITH_TIMEOUT(pidInFile(), m_daemon->processId(), 5000);
+        // A clean stop removes it: only a core that dies leaves it for killStaleCore.
+        QVERIFY(m_bridge->stopService());
+        QTRY_VERIFY_WITH_TIMEOUT(!QFile::exists(StaleCore::pidFile()), 5000);
+    }
+
 private:
+    // Empty for the daemon's own cache folder in its temporary home.
+    QString m_daemonCache;
     std::unique_ptr<QTemporaryDir> m_home;
     std::unique_ptr<QProcess> m_daemon;
     std::unique_ptr<CoreBridge> m_bridge;
@@ -536,37 +541,7 @@ private:
 
 int main(int argc, char **argv)
 {
-    // Before the application object: Qt reads the variables when it first needs them. Nothing of the user's is read or written, and no core of the desktop is reached.
-    QTemporaryDir root;
-    PrivateBus::Daemon bus;
-    if (!root.isValid() || !bus.start()) {
-        qCritical("the private bus did not start");
-        return 1;
-    }
-    PrivateBus::isolateHome(root.path());
-    rootPath = root.path();
-    busAddress = bus.address();
-    stubLogPath = root.filePath(QStringLiteral("stub.log"));
-    qputenv("DBUS_SESSION_BUS_ADDRESS", busAddress.toUtf8());
-    qputenv("KUICKSHARE_STUB_LOG", stubLogPath.toLocal8Bit());
-    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
-        qputenv("QT_QPA_PLATFORM", "offscreen");
-    }
-
-    QGuiApplication app(argc, argv);
-    QGuiApplication::setApplicationName(QStringLiteral("kuickshare"));
-    KLocalizedString::setApplicationDomain("kuickshare");
-    // The bus is running but may not listen yet, and the first use of the session bus does not retry.
-    if (!PrivateBus::connectWhenReady(busAddress, QStringLiteral("probe")).isConnected()) {
-        qCritical("the private bus does not accept connections");
-        return 1;
-    }
-    QDBusConnection::disconnectFromBus(QStringLiteral("probe"));
-    CoreBridgeDaemonTest test;
-    const int result = QTest::qExec(&test, argc, argv);
-    // Stopped before the application object goes: the bus is a QProcess, which is stopped through the event machinery.
-    bus.stop();
-    return result;
+    return BridgeTest::run<CoreBridgeDaemonTest>(argc, argv);
 }
 
 #include "corebridge_daemon_test.moc"
