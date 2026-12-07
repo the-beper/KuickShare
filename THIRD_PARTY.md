@@ -104,7 +104,7 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | rand | 0.10.4 | MIT OR Apache-2.0 |
 | rqs_lib | 0.11.5 | GPL-3.0-only |
 | serde | 1.0.229 | MIT OR Apache-2.0 |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 |
 | sha2 | 0.11.3 | MIT OR Apache-2.0 |
 | snow | 0.10.3 | Apache-2.0 OR MIT |
 | tokio | 1.54.1 | MIT |
@@ -237,7 +237,7 @@ The list is generated from `cargo metadata` (`Cargo.lock`), restricted to normal
 | pem-rfc7468 | 1.0.0 | Apache-2.0 OR MIT |
 | pin-project | 1.2.0 | Apache-2.0 OR MIT |
 | pin-project-internal | 1.2.0 | Apache-2.0 OR MIT |
-| pin-project-lite | 0.2.18 | Apache-2.0 OR MIT |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
 | pkcs8 | 0.11.0 | Apache-2.0 OR MIT |
 | poly1305 | 0.9.1 | Apache-2.0 OR MIT |
 | polyval | 0.7.3 | Apache-2.0 OR MIT |
