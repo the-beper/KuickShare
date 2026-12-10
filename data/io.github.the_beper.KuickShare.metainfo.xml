@@ -28,19 +28,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Send files to a nearby device</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.1/docs/screenshots/send-files.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.2/docs/screenshots/send-files.png</image>
     </screenshot>
     <screenshot>
       <caption>Pick the device to send to</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.1/docs/screenshots/send.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.2/docs/screenshots/send.png</image>
     </screenshot>
     <screenshot>
       <caption>Transfer history</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.1/docs/screenshots/transfers.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.2/docs/screenshots/transfers.png</image>
     </screenshot>
     <screenshot>
       <caption>Preferences</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.1/docs/screenshots/preferences.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.2/docs/screenshots/preferences.png</image>
     </screenshot>
   </screenshots>
   <keywords>
@@ -76,6 +76,15 @@
     <control>keyboard</control>
   </recommends>
   <releases>
+    <release version="2.0.2" date="2026-12-10">
+      <description>
+        <p>Shrinks the AppImage download from 78.4 MB to 58.7 MB</p>
+        <ul>
+          <li>The AppImage is 58.7 MB instead of 78.4 MB</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/the-beper/KuickShare/releases/tag/v2.0.2</url>
+    </release>
     <release version="2.0.1" date="2026-12-06">
       <description>
         <p>Fixes the Transfer Details buttons, sends that fail too early, and Start Service after a stuck sharing service</p>
