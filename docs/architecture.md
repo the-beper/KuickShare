@@ -460,10 +460,10 @@ Built the [Anylinux](https://github.com/pkgforge-dev/Anylinux-AppImages) way, in
 | Bundle | Content |
 | --- | --- |
 | Binaries | `kuickshare`, `kuickshared` |
-| Runtime | The dynamic loader and libc, Qt 6 and KF6, the Qt and KF6 plugins (of the platform plugins only xcb, wayland, offscreen and minimal); Qt's own translations only into the languages of `po/LINGUAS` |
+| Runtime | The dynamic loader and libc, Qt 6 and KF6, the Qt and KF6 plugins (of the platform plugins only xcb, wayland, offscreen and minimal); Qt's own translations only into the languages of `po/LINGUAS`; of ICU's data, every collation and the locale and time-zone names of those languages, no legacy text codecs (`build/appimage/shrink_icu_data.py`) |
 | QML | Only the modules the UI imports (`DEPLOY_QML=1` would copy about 450 MB), without the parts it never loads: Qt Virtual Keyboard, `Qt.labs.StyleKit`, and the Material, Universal, Imagine and FluentWinUI3 Controls styles |
 | GPU drivers | None; the host's are used |
-| Size | About 64 MiB |
+| Size | About 56 MiB |
 
 - **Direct run.** The hook `build/appimage/anylinux.hook` (installed as `bin/00-kuickshare.hook`) lets a plain start run the bundled `kuickshare`. It sets `QT_QPA_PLATFORMTHEME=kde` (the bundle holds the Plasma platform theme and Breeze icons) so the app follows the host's theme, read from the host's `~/.config`.
 - **Core.** The shell starts `kuickshared` through its `sharun` link `$APPDIR/bin/kuickshared`, so the core uses the bundled libc. Outside the bundle the shell starts it from its own folder.

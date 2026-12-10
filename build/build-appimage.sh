@@ -9,7 +9,8 @@
 #      other helpers it downloads) bundles both binaries with their libraries, the Qt and KF6 plugins (the
 #      platform theme plasma-integration, so the app follows the host's Breeze theme) and the few QML modules
 #      the UI imports. strace mode finds what is dlopened. The parts of those modules KuickShare never loads are
-#      then removed.
+#      then removed, and build/appimage/shrink_icu_data.py cuts the ICU data to collation and the locale and
+#      time-zone names of our languages.
 #   3. Our .mo catalogs, icons, notifyrc, metainfo, the license files (build/license-files.txt) and the AppRun hook
 #      (build/appimage/anylinux.hook: Breeze theming) are added, and build/appimage/bundled_licenses.py adds the notices,
 #      versions and source locations of everything bundled from Arch packages.
@@ -130,6 +131,8 @@ done
 broken=$(find "$APPDIR" -type f \( -name '*.so*' -o -perm -u+x \) -exec readelf -d {} + 2>/dev/null \
     | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort -u | grep -Fxf "$removed" || true)
 [ -z "$broken" ] || { echo "a bundled file still needs a removed library: $broken" >&2; exit 1; }
+# The ICU data library holds the data of every language; keep collation and the names of ours.
+python3 -I build/appimage/shrink_icu_data.py "$lib"/libicudata.so.*.* po/LINGUAS
 
 # App data where Qt and KDE look: XDG_DATA_DIRS includes $APPDIR/share.
 share=$APPDIR/share
