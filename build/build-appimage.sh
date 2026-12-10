@@ -8,7 +8,8 @@
 #   2. quick-sharun (pinned by SHA-256 in the Containerfile; it pins and checks sharun, appimagetool and the
 #      other helpers it downloads) bundles both binaries with their libraries, the Qt and KF6 plugins (the
 #      platform theme plasma-integration, so the app follows the host's Breeze theme) and the few QML modules
-#      the UI imports. strace mode finds what is dlopened.
+#      the UI imports. strace mode finds what is dlopened. The parts of those modules KuickShare never loads are
+#      then removed.
 #   3. Our .mo catalogs, icons, notifyrc, metainfo, the license files (build/license-files.txt) and the AppRun hook
 #      (build/appimage/anylinux.hook: Breeze theming) are added, and build/appimage/bundled_licenses.py adds the notices,
 #      versions and source locations of everything bundled from Arch packages.
@@ -93,6 +94,43 @@ dbus-run-session -- quick-sharun "$stage/kuickshare" "$stage/kuickshared"
 # symlink in /tmp for it. Nothing reads that path, so drop the hook.
 rm -f "$APPDIR/bin/01-path-mapping-hardcoded.hook"
 
+# Remove what the copied Qt modules carry and KuickShare never loads, with the libraries only those parts need:
+# - Qt Virtual Keyboard, an on-screen keyboard for touch devices, loaded only with QT_IM_MODULE=qtvirtualkeyboard.
+# - The Material, Universal, Imagine and FluentWinUI3 Controls styles and Qt.labs.StyleKit: main.cpp picks org.kde.desktop, and Basic and Fusion stay for a QT_QUICK_CONTROLS_STYLE the user sets.
+# - The Qt Wayland compositor. qt6-wayland stays in the image for wayland-decoration-client/libadwaita.so, the title bar Qt draws on GNOME; the Wayland client is part of qt6-base.
+# - The platform plugins for devices without a desktop (eglfs, linuxfb, vkkhrdisplay, vnc, minimalegl), with the libraries only they need; xcb and wayland run the app, offscreen the tests. libdrm stays: quick-sharun lists it among the libraries of the host's GPU drivers.
+# - Qt's own translations into the languages KuickShare has no catalog for.
+# The build fails if a library left in the AppDir still needs a removed one.
+lib=$APPDIR/lib
+qt=$lib/qt6
+removed=$(mktemp)
+for f in "$lib"/libQt6VirtualKeyboard* "$lib"/libQt6HunspellInputMethod.so* "$lib"/libhunspell-*.so* \
+    "$lib"/libQt6QuickControls2Material* "$lib"/libQt6QuickControls2Universal* "$lib"/libQt6QuickControls2Imagine* \
+    "$lib"/libQt6QuickControls2FluentWinUI3* "$lib"/libQt6LabsStyleKit* \
+    "$lib"/libQt6WaylandCompositor* "$lib"/libQt6WaylandEglCompositorHwIntegration* \
+    "$lib"/libQt6EglFSDeviceIntegration.so* "$lib"/libinput.so* "$lib"/libwacom.so* "$lib"/liblua*.so* \
+    "$lib"/libgudev-1.0.so* "$lib"/libevdev.so* "$lib"/libmtdev.so* "$lib"/libts.so*; do
+    [ -e "$f" ] || continue
+    readelf -d "$f" | sed -n 's/.*(SONAME).*\[\(.*\)\]/\1/p' >>"$removed"
+    rm -f "$f"
+done
+[ -s "$removed" ] || { echo "no library to remove was found: has the AppDir layout changed?" >&2; exit 1; }
+rm -rf "$qt/qml/QtQuick/VirtualKeyboard" "$qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so" \
+    "$qt/qml/QtQuick/Controls/Material" "$qt/qml/QtQuick/Controls/Universal" "$qt/qml/QtQuick/Controls/Imagine" \
+    "$qt/qml/QtQuick/Controls/FluentWinUI3" "$qt/qml/Qt/labs/StyleKit" "$qt/plugins/wayland-graphics-integration-server" \
+    "$qt/plugins/platforms/libqeglfs.so" "$qt/plugins/platforms/libqlinuxfb.so" "$qt/plugins/platforms/libqvkkhrdisplay.so" \
+    "$qt/plugins/platforms/libqvnc.so" "$qt/plugins/platforms/libqminimalegl.so"
+for f in "$qt"/translations/*.qm; do
+    keep=
+    for lang in $(cat po/LINGUAS); do
+        case ${f##*/} in *_"$lang".qm | *_"${lang%%_*}".qm) keep=1 ;; esac
+    done
+    [ -n "$keep" ] || rm -f "$f"
+done
+broken=$(find "$APPDIR" -type f \( -name '*.so*' -o -perm -u+x \) -exec readelf -d {} + 2>/dev/null \
+    | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort -u | grep -Fxf "$removed" || true)
+[ -z "$broken" ] || { echo "a bundled file still needs a removed library: $broken" >&2; exit 1; }
+
 # App data where Qt and KDE look: XDG_DATA_DIRS includes $APPDIR/share.
 share=$APPDIR/share
 mkdir -p "$share/locale" "$share/knotifications6" "$share/metainfo" "$share/icons/hicolor/scalable/apps" "$share/icons/hicolor/symbolic/apps"
@@ -107,9 +145,9 @@ cp "data/icons/hicolor/scalable/apps/$app.svg" "$share/icons/hicolor/scalable/ap
 cp "data/icons/hicolor/symbolic/apps/$app-symbolic.svg" "$share/icons/hicolor/symbolic/apps/"
 mkdir -p "$share/licenses/$app"
 for f in $(grep -v '^#' build/license-files.txt); do cp "$f" "$share/licenses/$app/"; done
-# Breeze icons (compiled resource) and colour schemes, for hosts without KDE; a host's own Breeze is found as well.
+# The Breeze icons are compiled into libKF6BreezeIcons, which KIconThemes registers at startup, so the package's breeze-icons.rcc would be a second copy. Only the theme index and the colour schemes are copied, for hosts without KDE; a host's own Breeze is found as well.
 mkdir -p "$share/icons/breeze" "$share/icons/breeze-dark"
-cp /usr/share/icons/breeze/breeze-icons.rcc /usr/share/icons/breeze/index.theme "$share/icons/breeze/"
+cp /usr/share/icons/breeze/index.theme "$share/icons/breeze/"
 cp /usr/share/icons/breeze-dark/index.theme "$share/icons/breeze-dark/"
 cp -r /usr/share/color-schemes "$share/"
 
