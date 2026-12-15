@@ -2,8 +2,9 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    fs,
-    net::SocketAddr,
+    fs, io,
+    net::{Ipv4Addr, SocketAddr},
+    ops::Range,
     path::PathBuf,
     sync::{
         Arc, Mutex as StdMutex, Weak,
@@ -28,12 +29,16 @@ use crate::{
     consent::Consents,
     dbus::{self, TransferEvent},
     history::{self, History},
-    link::{HotspotPolicy, LinkNotice, NetworkEvent, NmLink},
+    link::{
+        HOME_ZONE, HotspotPolicy, LanNetwork, LanReceive, LinkNotice, NetworkEvent, NmApi, NmLink,
+        OpenFailed, PUBLIC_ZONE, PortRule, ReceiveState, TrustRefusal,
+    },
+    persist,
     requirements::{
         EnableVerdict, RequirementsEngine, RequirementsProbe, RuntimeEvidence, SystemEngine,
         enable_verdict,
     },
-    settings::{self, Settings},
+    settings::{self, FirewallRule, Settings},
     trust::{self, Trust, TrustEvent},
     wifi_credentials,
 };
@@ -411,6 +416,8 @@ pub struct Core {
     temp_visible_gen: u64,
     /// When the mDNS search was last restarted to look for a phone picked over Bluetooth.
     last_lan_lookup: Option<Instant>,
+    /// What the LAN lets in for receiving, as the last read found it (`refresh_lan_receive`).
+    lan_receive: LanReceive,
     /// The mutex this core lives in, for the tasks that lock it later (see `set_handle`).
     handle: Weak<Mutex<Core>>,
 }
@@ -460,6 +467,7 @@ impl Core {
             temp_visible: None,
             temp_visible_gen: 0,
             last_lan_lookup: None,
+            lan_receive: LanReceive::default(),
             handle: Weak::new(),
         }
     }
@@ -492,7 +500,9 @@ impl Core {
             tracing::warn!("trusted devices unavailable: {e:#}");
         }
         self.conn = Some(conn);
-        self.start_engine(false).await
+        self.start_engine(false, true).await?;
+        self.spawn_firewall_sync(true);
+        Ok(())
     }
 
     /// Stops the service within `SHUTDOWN_ENGINE_BOUND` (the caller bounds the wait for the lock).
@@ -631,6 +641,7 @@ impl Core {
 
     /// Puts every setting back to its default. The list of trusted devices is kept: it is data the user
     /// built up, not a preference. Fails, leaving things as they are, while a transfer is running.
+    /// The firewall rules KuickShare added are removed afterwards (`spawn_firewall_sync`).
     pub async fn reset_settings(&mut self) -> Result<()> {
         self.ensure_idle()?;
         // Off during the restart, so the defaults apply; put back if the restart fails.
@@ -639,6 +650,8 @@ impl Core {
         self.settings = Settings {
             allowed_devices: previous.allowed_devices.clone(),
             trusted_devices_reset_notice: previous.trusted_devices_reset_notice,
+            // Each record goes once its rule is gone.
+            firewall_rules: previous.firewall_rules.clone(),
             ..Settings::default()
         };
         self.trusted_enabled
@@ -648,7 +661,7 @@ impl Core {
             self.settings.history_keep_days,
         );
         // The name or the port may differ now: restart the service with the defaults.
-        if let Err(e) = self.restart_or_revert(previous.clone()).await {
+        if let Err(e) = self.restart_or_revert(previous.clone(), true).await {
             // restart_or_revert put the settings back; what depends on them goes back too.
             self.trusted_enabled
                 .store(previous.trusted_devices, Ordering::Relaxed);
@@ -669,6 +682,7 @@ impl Core {
         if self.dnd {
             self.apply_dnd();
         }
+        self.spawn_firewall_sync(false);
         Ok(())
     }
 
@@ -775,11 +789,12 @@ impl Core {
         self.ensure_idle()?;
         let previous = self.settings.clone();
         self.settings.device_name = name;
-        self.restart_or_revert(previous).await?;
+        self.restart_or_revert(previous, true).await?;
         self.trust.set_name(self.device_name());
         Ok(())
     }
 
+    /// Sets the port and restarts the service on it; a port that cannot be bound fails, leaving things as they are. The firewall rules KuickShare added move to the new port afterwards, or are removed for a random one (`spawn_firewall_sync`).
     pub async fn set_static_port(&mut self, port: u32) -> Result<()> {
         if port != 0 && !(1024..=65535).contains(&port) {
             bail!("Choose a port between 1024 and 65535");
@@ -791,12 +806,43 @@ impl Core {
         self.ensure_idle()?;
         let previous = self.settings.clone();
         self.settings.static_port = port;
-        self.restart_or_revert(previous).await.map_err(|e| {
-            anyhow!(
-                "Port {} can't be used (another program may be using it): {e:#}",
-                port.unwrap_or_default()
-            )
-        })
+        // A context, not a new error: `pinned_port` tells a taken port (`cannot_bind`) from the cause.
+        self.restart_or_revert(previous, false)
+            .await
+            .with_context(|| {
+                format!(
+                    "Port {} can't be used (another program may be using it)",
+                    port.unwrap_or_default()
+                )
+            })?;
+        self.spawn_firewall_sync(false);
+        Ok(())
+    }
+
+    /// Moves or removes the firewall rules KuickShare recorded to match the port (see `sync_firewall_rules`), in a task of its own: it waits for `FIREWALL_WRITES` and for firewalld, which may ask the user, and the `Core` lock is not held for that. `at_start`: only if nothing would ask (`retry_firewall_rules_on`).
+    fn spawn_firewall_sync(&self, at_start: bool) {
+        if self.settings.firewall_rules.is_empty() {
+            return;
+        }
+        let handle = self.handle.clone();
+        tokio::spawn(async move {
+            if let Some(core) = handle.upgrade() {
+                sync_firewall_rules(&core, at_start).await;
+            }
+        });
+    }
+
+    pub fn lan_receive(&self) -> &LanReceive {
+        &self.lan_receive
+    }
+
+    /// The port the service listens on, once it runs.
+    fn receive_port(&self) -> Option<u16> {
+        self.engine
+            .as_ref()?
+            .rqs
+            .port_number
+            .and_then(|port| u16::try_from(port).ok())
     }
 
     pub fn set_download_dir(&mut self, dir: &str) -> Result<()> {
@@ -1275,8 +1321,9 @@ impl Core {
 
     /// Applies the new settings by restarting the service; if that fails, the previous settings
     /// are restored (and the service restarted) so sharing keeps working.
-    async fn restart_or_revert(&mut self, previous: Settings) -> Result<()> {
-        match self.restart().await {
+    /// `fall_back`: see `start_engine`.
+    async fn restart_or_revert(&mut self, previous: Settings, fall_back: bool) -> Result<()> {
+        match self.restart(fall_back).await {
             Ok(()) => {
                 self.save();
                 Ok(())
@@ -1284,7 +1331,7 @@ impl Core {
             Err(e) => {
                 tracing::warn!("restart failed, reverting settings: {e:#}");
                 self.settings = previous;
-                if let Err(e) = self.restart().await {
+                if let Err(e) = self.restart(true).await {
                     tracing::error!("cannot restart with the previous settings: {e:#}");
                 }
                 Err(e)
@@ -1293,28 +1340,33 @@ impl Core {
     }
 
     /// Rebuilds the service, keeping discovery on if it was on.
-    async fn restart(&mut self) -> Result<()> {
+    async fn restart(&mut self, fall_back: bool) -> Result<()> {
         let discovery = self.engine.as_ref().is_some_and(|e| e.discovery_on);
         let unfinished = self.stop_engine(RESTART_STOP).await;
         self.emit_unfinished(unfinished).await;
         self.endpoints.lock().unwrap().clear();
         self.wifi_creds.lock().unwrap().clear();
-        self.start_engine(discovery).await
+        self.start_engine(discovery, fall_back).await
     }
 
-    async fn start_engine(&mut self, discovery: bool) -> Result<()> {
+    /// Starts the service on the fixed port, or on a random one when there is none. With `fall_back`, a fixed port that cannot be bound (another program has it) gives a random one too, so the daemon starts all the same; `LanReceive` then shows another port than `StaticPort`. A port the user has just chosen goes without it, so that the choice fails.
+    async fn start_engine(&mut self, discovery: bool, fall_back: bool) -> Result<()> {
         let conn = self.conn.clone().context("not connected to the bus")?;
-        let mut rqs = RQS::new(
-            visibility(self.effective_visible()),
-            self.settings.static_port,
-            self.settings.download_dir.clone(),
-            Some(self.device_name()),
-        );
-        rqs.set_wifi_link(wifi_link(self.settings.wifi_upgrade, &self.nm));
-        let (send_tx, _) = rqs
-            .run()
-            .await
-            .context("Could not start the sharing service. Restart KuickShare and try again")?;
+        let visible = visibility(self.effective_visible());
+        let download_dir = self.settings.download_dir.clone();
+        let name = self.device_name();
+        let link = wifi_link(self.settings.wifi_upgrade, &self.nm);
+        let (rqs, send_tx) = start_service(self.settings.static_port, fall_back, |port| {
+            let (download_dir, name, link) = (download_dir.clone(), name.clone(), link.clone());
+            async move {
+                let mut rqs = RQS::new(visible, port, download_dir, Some(name));
+                rqs.set_wifi_link(link);
+                let (send_tx, _) = rqs.run().await?;
+                anyhow::Ok((rqs, send_tx))
+            }
+        })
+        .await
+        .context("Could not start the sharing service. Restart KuickShare and try again")?;
 
         let (discovery_tx, _) = broadcast::channel(32);
         let forwarders = dbus::spawn_forwarders(
@@ -1346,6 +1398,10 @@ impl Core {
             discovery_on: false,
             lan_retries: HashMap::new(),
         });
+        // The port may be another one now: what the LAN lets in is read again for it.
+        if let Some(core) = self.handle.upgrade() {
+            spawn_lan_receive_update(core);
+        }
         if discovery {
             self.start_discovery()?;
         }
@@ -1359,6 +1415,68 @@ impl Core {
             tracing::warn!("cannot save settings: {e:#}");
         }
     }
+
+    /// Saves the settings or says why they could not be: for a write that must not go on unsaved. Without a settings file, or with one this run keeps aside (`persist::is_blocked`), nothing can be saved.
+    fn try_save(&self) -> Result<()> {
+        let path = self
+            .settings_path
+            .as_deref()
+            .context("there is no settings file")?;
+        if persist::is_blocked(path) {
+            bail!("{} is not written in this run", path.display());
+        }
+        self.settings.save(path)
+    }
+
+    /// Records `rule` as KuickShare's and saves, unless it is recorded already; returns whether it was. A record that cannot be saved is not kept: the rule must not be added then.
+    fn record_rule(&mut self, rule: &FirewallRule) -> Result<bool> {
+        if self.settings.firewall_rules.contains(rule) {
+            return Ok(true);
+        }
+        self.settings.firewall_rules.push(rule.clone());
+        if let Err(e) = self.try_save() {
+            self.settings.firewall_rules.retain(|r| r != rule);
+            return Err(e.context("Could not save the settings"));
+        }
+        Ok(false)
+    }
+
+    /// Forgets `rule`: it was removed, or it was never KuickShare's.
+    fn forget_rule(&mut self, rule: &FirewallRule) {
+        let before = self.settings.firewall_rules.len();
+        self.settings.firewall_rules.retain(|r| r != rule);
+        if self.settings.firewall_rules.len() != before {
+            self.save();
+        }
+    }
+}
+
+/// Runs `start` (a service on the port it is given, `None` for a random one) on `port`. With `fall_back`, a fixed port that cannot be bound gives a random one.
+async fn start_service<T, S, F>(port: Option<u32>, fall_back: bool, mut start: S) -> Result<T>
+where
+    S: FnMut(Option<u32>) -> F,
+    F: Future<Output = Result<T>>,
+{
+    match start(port).await {
+        Err(e) if fall_back && port.is_some() && cannot_bind(&e) => {
+            tracing::warn!(
+                "port {} cannot be used ({e:#}): listening on a random port instead",
+                port.unwrap_or_default()
+            );
+            start(None).await
+        }
+        result => result,
+    }
+}
+
+/// Whether the service failed because its port is taken or not allowed.
+fn cannot_bind(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<io::Error>().is_some_and(|e| {
+        matches!(
+            e.kind(),
+            io::ErrorKind::AddrInUse | io::ErrorKind::PermissionDenied
+        )
+    })
 }
 
 /// The control address (`ip` and the pairing port) of a device found over the LAN.
@@ -1919,12 +2037,42 @@ async fn probe(addr: &str) -> bool {
     )
 }
 
-/// Follows NetworkManager: `Core::network_lost` when the last connection drops and
-/// `Core::network_gained` when one comes back.
+/// Follows NetworkManager and firewalld: `Core::network_lost` when the last connection drops, `Core::network_gained` when one comes back, and what the LAN lets in read again once the changes settle (`LAN_RECEIVE_SETTLE`), whatever the Wi-Fi upgrade setting says.
 pub async fn watch_network(core: Arc<tokio::sync::Mutex<Core>>) {
     let (tx, mut events) = mpsc::unbounded_channel();
     tokio::spawn(crate::link::watch_network(tx));
-    while let Some(event) = events.recv().await {
+    let nm = core.lock().await.nm.clone();
+    let mut settle = Settle::default();
+    let mut deferred = false;
+    loop {
+        let event = tokio::select! {
+            event = events.recv() => event,
+            () = LAN_RECEIVE_DEFERRED.notified(), if !deferred => {
+                deferred = true;
+                continue;
+            }
+            // Polled: the link holds no channel to say it is free, and checking it takes no lock that waits.
+            () = tokio::time::sleep(LAN_RECEIVE_SETTLE), if deferred => {
+                if !nm.upgrade_active() {
+                    deferred = false;
+                    spawn_lan_receive_update(core.clone());
+                }
+                continue;
+            }
+            () = tokio::time::sleep_until(settle.due().unwrap_or_else(tokio::time::Instant::now)),
+                if settle.due().is_some() =>
+            {
+                // The read may take seconds; the next `Lost` or `Gained` does not wait for it, and `LAN_RECEIVE_READS` keeps the reads in order.
+                if settle.take(tokio::time::Instant::now()) {
+                    spawn_lan_receive_update(core.clone());
+                }
+                continue;
+            }
+        };
+        let Some(event) = event else {
+            break;
+        };
+        settle.event(tokio::time::Instant::now());
         match event {
             NetworkEvent::Lost => {
                 let lost = core.lock().await.network_lost();
@@ -1935,7 +2083,34 @@ pub async fn watch_network(core: Arc<tokio::sync::Mutex<Core>>) {
                 }
             }
             NetworkEvent::Gained => core.lock().await.network_gained(),
+            NetworkEvent::Changed => {}
         }
+    }
+}
+
+/// When what the LAN lets in is read again: `LAN_RECEIVE_SETTLE` after the last of the network events that came close together.
+#[derive(Debug, Default)]
+struct Settle {
+    due: Option<tokio::time::Instant>,
+}
+
+impl Settle {
+    /// An event came at `now`: the read waits for a quiet `LAN_RECEIVE_SETTLE` again.
+    fn event(&mut self, now: tokio::time::Instant) {
+        self.due = Some(now + LAN_RECEIVE_SETTLE);
+    }
+
+    fn due(&self) -> Option<tokio::time::Instant> {
+        self.due
+    }
+
+    /// Whether the read is due at `now`; true once per quiet spell.
+    fn take(&mut self, now: tokio::time::Instant) -> bool {
+        let due = self.due.is_some_and(|due| due <= now);
+        if due {
+            self.due = None;
+        }
+        due
     }
 }
 
@@ -2121,6 +2296,429 @@ pub async fn change_wifi_upgrade<P: RequirementsProbe>(
     Ok(change)
 }
 
+/// Orders the writers of the firewall rules KuickShare records and of the profiles' zones (`trust_network`, `sync_firewall_rules`): each reads the records, then waits for firewalld or NetworkManager, which may ask the user. Not the `Core` lock, which they must not hold then.
+static FIREWALL_WRITES: Mutex<()> = Mutex::const_new(());
+
+/// Bound of a `TrustNetwork` call, the wait for `FIREWALL_WRITES` included: two polkit prompts for a user outside `wheel`, and firewalld waits up to 60 s for one. Below the shell's wait.
+const TRUST_DEADLINE: Duration = Duration::from_secs(100);
+
+/// Where Trust looks for a port to keep: below the kernel's ephemeral ports (32768-60999 by default), which outgoing connections take, so the port stays free across restarts.
+const PINNED_PORTS: Range<u16> = 29400..29450;
+
+/// Reads of what the LAN lets in, one at a time: an older read never overwrites a newer one.
+static LAN_RECEIVE_READS: Mutex<()> = Mutex::const_new(());
+/// Set while a read started by `spawn_lan_receive_update` waits for `LAN_RECEIVE_READS`, cleared when a read takes it: until then a change needs no other read.
+static LAN_RECEIVE_QUEUED: AtomicBool = AtomicBool::new(false);
+/// A read was skipped because an upgrade held the link: `watch_network` reads again once the link is free. A LAN offer ends with no NetworkManager or firewalld signal that would trigger the read.
+static LAN_RECEIVE_DEFERRED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+/// Bound of one read of what the LAN lets in (normally milliseconds, polkit's checks included); past it the state is unknown.
+const LAN_RECEIVE_READ_BOUND: Duration = Duration::from_secs(5);
+/// How long NetworkManager and firewalld have to stay quiet before what the LAN lets in is read again: one change comes as several signals.
+const LAN_RECEIVE_SETTLE: Duration = Duration::from_secs(1);
+
+/// What the receive state, `trust_network` and `sync_firewall_rules` need from NetworkManager and firewalld (`NmLink`), so that a test can stand in for them.
+trait ReceiveLink {
+    fn upgrade_active(&self) -> bool;
+    async fn lan_receive(&self, port: u16) -> LanReceive;
+    async fn network_to_trust(
+        &self,
+        uuid: &str,
+        trusted: bool,
+    ) -> io::Result<Result<LanNetwork, TrustRefusal>>;
+    async fn set_network_trust(&self, network: &LanNetwork, trusted: bool) -> io::Result<()>;
+    async fn firewall_writable(&self) -> bool;
+    async fn saved_port(&self, zone: &str, port: u16) -> io::Result<bool>;
+    async fn open_receive_port(&self, zone: &str, port: u16) -> Result<PortRule, OpenFailed>;
+    async fn close_receive_port(&self, zone: &str, port: u16) -> io::Result<()>;
+}
+
+impl<A: NmApi> ReceiveLink for NmLink<A> {
+    fn upgrade_active(&self) -> bool {
+        NmLink::upgrade_active(self)
+    }
+
+    async fn lan_receive(&self, port: u16) -> LanReceive {
+        NmLink::lan_receive(self, port).await
+    }
+
+    async fn network_to_trust(
+        &self,
+        uuid: &str,
+        trusted: bool,
+    ) -> io::Result<Result<LanNetwork, TrustRefusal>> {
+        NmLink::network_to_trust(self, uuid, trusted).await
+    }
+
+    async fn set_network_trust(&self, network: &LanNetwork, trusted: bool) -> io::Result<()> {
+        NmLink::set_network_trust(self, network, trusted).await
+    }
+
+    async fn firewall_writable(&self) -> bool {
+        NmLink::firewall_writable(self).await
+    }
+
+    async fn saved_port(&self, zone: &str, port: u16) -> io::Result<bool> {
+        NmLink::saved_port(self, zone, port).await
+    }
+
+    async fn open_receive_port(&self, zone: &str, port: u16) -> Result<PortRule, OpenFailed> {
+        NmLink::open_receive_port(self, zone, port).await
+    }
+
+    async fn close_receive_port(&self, zone: &str, port: u16) -> io::Result<()> {
+        NmLink::close_receive_port(self, zone, port).await
+    }
+}
+
+/// Reads again what the LAN lets in for the port the service listens on, without the `Core` lock while it reads, and stores it. True when it changed: the caller announces `LanReceive`.
+pub async fn refresh_lan_receive(core: &Mutex<Core>) -> bool {
+    let nm = core.lock().await.nm.clone();
+    refresh_lan_receive_on(core, &*nm).await
+}
+
+async fn refresh_lan_receive_on<L: ReceiveLink>(core: &Mutex<Core>, link: &L) -> bool {
+    let _one_at_a_time = LAN_RECEIVE_READS.lock().await;
+    LAN_RECEIVE_QUEUED.store(false, Ordering::Release);
+    // The hotspot or the phone's network stands in for the LAN only during the transfer: the read after the link restores it is the one that counts.
+    if link.upgrade_active() {
+        LAN_RECEIVE_DEFERRED.notify_one();
+        return false;
+    }
+    let port = core.lock().await.receive_port();
+    let status = match port {
+        None => LanReceive::default(),
+        Some(port) => tokio::time::timeout(LAN_RECEIVE_READ_BOUND, link.lan_receive(port))
+            .await
+            .unwrap_or_else(|_| {
+                tracing::debug!(
+                    "reading what the LAN lets in took over {LAN_RECEIVE_READ_BOUND:?}"
+                );
+                LanReceive {
+                    state: ReceiveState::Unknown,
+                    port,
+                    ..LanReceive::default()
+                }
+            }),
+    };
+    let mut core = core.lock().await;
+    // A restart on another port meanwhile reads again by itself (`start_engine`).
+    if core.receive_port() != port || core.lan_receive == status {
+        return false;
+    }
+    core.lan_receive = status;
+    true
+}
+
+/// `refresh_lan_receive`, then `LanReceive` announced when it changed.
+async fn update_lan_receive(core: &Mutex<Core>) {
+    if !refresh_lan_receive(core).await {
+        return;
+    }
+    let conn = core.lock().await.connection();
+    if let Some(conn) = conn {
+        dbus::emit_lan_receive_changed(&conn).await;
+    }
+}
+
+/// `update_lan_receive` in a task of its own, unless one waits for its turn already: that one reads after this change too.
+fn spawn_lan_receive_update(core: Arc<Mutex<Core>>) {
+    if LAN_RECEIVE_QUEUED.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    tokio::spawn(async move { update_lan_receive(&core).await });
+}
+
+/// Why `trust_network` stopped. A refusal changed nothing; the others may come after part of the work (a port pinned, a rule added and recorded).
+#[derive(Debug)]
+pub enum TrustFailure {
+    Refused(TrustRefusal),
+    /// The port has to be pinned, which restarts the service, while a transfer runs.
+    Busy,
+    /// polkit, or the user at its prompt, refused a change of the firewall.
+    FirewallDenied,
+    /// polkit, or the user at its prompt, refused writing the zone of the network's profile.
+    ProfileDenied,
+    Failed(anyhow::Error),
+}
+
+impl std::fmt::Display for TrustFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Refused(TrustRefusal::Changed) => f.write_str("The network changed. Try again"),
+            Self::Refused(TrustRefusal::NoPassword) => {
+                f.write_str("A network without a password can't be trusted")
+            }
+            Self::Refused(TrustRefusal::NotSaved) => {
+                f.write_str("NetworkManager does not keep this connection")
+            }
+            Self::Refused(TrustRefusal::HomeIsDefault) => f.write_str(
+                "The firewall's default zone is Home: every network would accept transfers",
+            ),
+            Self::Busy => f.write_str("Wait for the transfer to end"),
+            Self::FirewallDenied => f.write_str("The firewall did not allow the change"),
+            Self::ProfileDenied => f.write_str("NetworkManager did not allow changing the network"),
+            Self::Failed(e) => std::fmt::Display::fmt(e, f),
+        }
+    }
+}
+
+/// Trusts the current network for receiving (`trusted`), or keeps it public, within `TRUST_DEADLINE`. `uuid` must still name the current network.
+pub async fn trust_network(
+    core: &Mutex<Core>,
+    uuid: &str,
+    trusted: bool,
+) -> Result<(), TrustFailure> {
+    let nm = core.lock().await.nm.clone();
+    tokio::time::timeout(TRUST_DEADLINE, trust_network_on(core, &*nm, uuid, trusted))
+        .await
+        .unwrap_or_else(|_| {
+            Err(TrustFailure::Failed(anyhow!(
+                "The firewall or NetworkManager did not answer in time. Try again"
+            )))
+        })
+}
+
+/// Trust: a fixed port (`pinned_port`), the main port and the paired computers' port opened in `home` and recorded as ours (`open_recorded`), then the profile's zone set to `home`. Keeping the network public writes `public` to the profile and leaves the rules, which other trusted networks may use. The profile is written last, unless both its zone and the zone firewalld applied at the last read of `LanReceive` are the one asked for already.
+async fn trust_network_on<L: ReceiveLink>(
+    core: &Mutex<Core>,
+    link: &L,
+    uuid: &str,
+    trusted: bool,
+) -> Result<(), TrustFailure> {
+    let _ordered = FIREWALL_WRITES.lock().await;
+    let network = link
+        .network_to_trust(uuid, trusted)
+        .await
+        .map_err(|e| {
+            TrustFailure::Failed(
+                anyhow::Error::from(e).context("Could not read the settings of the network"),
+            )
+        })?
+        .map_err(TrustFailure::Refused)?;
+    if trusted {
+        let port = pinned_port(core).await?;
+        for port in [port, trust::DEFAULT_PORT] {
+            open_recorded(core, link, HOME_ZONE, port).await?;
+        }
+    }
+    let zone = if trusted { HOME_ZONE } else { PUBLIC_ZONE };
+    let applied = {
+        let core = core.lock().await;
+        let lan = core.lan_receive();
+        lan.uuid == network.uuid && lan.zone == zone
+    };
+    if network.zone != zone || !applied {
+        link.set_network_trust(&network, trusted)
+            .await
+            .map_err(|e| match e.kind() {
+                io::ErrorKind::PermissionDenied => TrustFailure::ProfileDenied,
+                _ => TrustFailure::Failed(
+                    anyhow::Error::from(e).context("Could not change the zone of the network"),
+                ),
+            })?;
+    }
+    Ok(())
+}
+
+/// The fixed port Trust opens: the one set, or a free one (`PINNED_PORTS`) set now, which restarts the service and so waits for the transfers to end. A fixed port the service could not bind at start (`start_service`) is refused: its rule would let nothing in. Runs in a task of its own, which `TRUST_DEADLINE` does not cancel: a restart cut half-way would leave the service stopped.
+async fn pinned_port(core: &Mutex<Core>) -> Result<u16, TrustFailure> {
+    let core = core
+        .lock()
+        .await
+        .handle
+        .upgrade()
+        .context("The service is stopping")
+        .map_err(TrustFailure::Failed)?;
+    tokio::spawn(async move {
+        let mut core = core.lock().await;
+        pin_port(&mut core).await
+    })
+    .await
+    .map_err(|e| {
+        TrustFailure::Failed(anyhow::Error::from(e).context("Could not set a fixed port"))
+    })?
+}
+
+async fn pin_port(core: &mut Core) -> Result<u16, TrustFailure> {
+    if let Some(port) = core.settings.static_port {
+        let port = u16::try_from(port).map_err(|_| {
+            TrustFailure::Failed(anyhow!(
+                "Port {port} is not valid. Choose another fixed port"
+            ))
+        })?;
+        if core
+            .receive_port()
+            .is_some_and(|listening| listening != port)
+        {
+            return Err(TrustFailure::Failed(anyhow!(
+                "Port {port} can't be used (another program may be using it). Choose another fixed port"
+            )));
+        }
+        return Ok(port);
+    }
+    core.ensure_idle().map_err(|_| TrustFailure::Busy)?;
+    // `set_static_port` only logs a failed save: a port pinned in memory alone would be gone at the next start, its rules with no port to follow.
+    core.try_save()
+        .map_err(|e| TrustFailure::Failed(e.context("Could not save the settings")))?;
+    let mut candidates = PINNED_PORTS;
+    loop {
+        let port = free_port_in(&mut candidates).ok_or_else(|| {
+            TrustFailure::Failed(anyhow!(
+                "No free port was found to receive on. Choose a fixed port in the settings"
+            ))
+        })?;
+        match core.set_static_port(u32::from(port)).await {
+            Ok(()) => return Ok(port),
+            // Another program took the port between the probe and the restart; the settings were reverted.
+            Err(e) if cannot_bind(&e) => continue,
+            Err(e) => return Err(TrustFailure::Failed(e)),
+        }
+    }
+}
+
+/// The next of `ports` that nothing listens on now.
+fn free_port_in(ports: &mut Range<u16>) -> Option<u16> {
+    ports.find(|&port| std::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).is_ok())
+}
+
+/// Opens TCP `port` in `zone` for good (`NmLink::open_receive_port`). A rule the saved zone has already is the user's and is not recorded: it is read first, so that an add cut short (`TRUST_DEADLINE`, a crash) never leaves the user's rule recorded as ours. Any other rule not recorded yet is recorded as ours, and saved, before it is added; when the zone let the port in after all (`PortRule::AlreadyThere`), or the add failed and left no saved rule of ours, the record goes again. A rule recorded before keeps its record.
+async fn open_recorded<L: ReceiveLink>(
+    core: &Mutex<Core>,
+    link: &L,
+    zone: &str,
+    port: u16,
+) -> Result<(), TrustFailure> {
+    let rule = FirewallRule {
+        zone: zone.to_owned(),
+        port,
+    };
+    let known = core.lock().await.settings.firewall_rules.contains(&rule);
+    if !known {
+        // A record that cannot be saved stops the add: found out now, before firewalld may ask for a password to read the zone.
+        core.lock()
+            .await
+            .try_save()
+            .map_err(|e| TrustFailure::Failed(e.context("Could not save the settings")))?;
+    }
+    let users = !known
+        && link
+            .saved_port(zone, port)
+            .await
+            .map_err(firewall_failure)?;
+    if !known && !users {
+        core.lock()
+            .await
+            .record_rule(&rule)
+            .map_err(TrustFailure::Failed)?;
+    }
+    let opened = link.open_receive_port(zone, port).await;
+    let ours = match &opened {
+        Ok(added) => *added == PortRule::Ours,
+        Err(failed) => failed.saved_left,
+    };
+    if users && ours {
+        // The user's rule went between the read and the add: the one added now is ours.
+        if let Err(e) = core.lock().await.record_rule(&rule) {
+            tracing::warn!("port {port} in the {zone} zone stays open but not recorded: {e:#}");
+        }
+    } else if !known && !ours {
+        core.lock().await.forget_rule(&rule);
+    }
+    opened
+        .map(drop)
+        .map_err(|failed| firewall_failure(failed.error))
+}
+
+/// What a failed firewalld call of Trust means.
+fn firewall_failure(e: io::Error) -> TrustFailure {
+    match e.kind() {
+        io::ErrorKind::PermissionDenied => TrustFailure::FirewallDenied,
+        // `home` is never refused, so the zone is the firewall's default one.
+        io::ErrorKind::InvalidInput => TrustFailure::Refused(TrustRefusal::HomeIsDefault),
+        _ => TrustFailure::Failed(
+            anyhow::Error::from(e).context("Could not open the port in the firewall"),
+        ),
+    }
+}
+
+/// `sync_firewall_rules_on` (`retry_firewall_rules_on` `at_start`) under `FIREWALL_WRITES` and within `TRUST_DEADLINE`, then `LanReceive` read again.
+async fn sync_firewall_rules(core: &Mutex<Core>, at_start: bool) {
+    let nm = core.lock().await.nm.clone();
+    let synced = async {
+        let _ordered = FIREWALL_WRITES.lock().await;
+        if at_start {
+            retry_firewall_rules_on(core, &*nm).await;
+        } else {
+            sync_firewall_rules_on(core, &*nm).await;
+        }
+    };
+    if tokio::time::timeout(TRUST_DEADLINE, synced).await.is_err() {
+        tracing::warn!("the firewall rules were not moved in {TRUST_DEADLINE:?}");
+    }
+    update_lan_receive(core).await;
+}
+
+/// Brings the rules KuickShare recorded in line with the port. With a fixed one, the port is first opened in every zone with a rule of ours that lacks it (the paired computers' zone too, when the main port was open there before Trust), then the rules for another main port go; with a random one every rule goes, the paired computers' one too. A record goes only after its rule is removed; what fails is logged and stays recorded for the next run.
+async fn sync_firewall_rules_on<L: ReceiveLink>(core: &Mutex<Core>, link: &L) {
+    let (port, rules) = {
+        let core = core.lock().await;
+        let port = core
+            .settings
+            .static_port
+            .and_then(|port| u16::try_from(port).ok());
+        (port, core.settings.firewall_rules.clone())
+    };
+    let stale: Vec<&FirewallRule> = rules
+        .iter()
+        .filter(|rule| {
+            port.is_none_or(|port| rule.port != port && rule.port != trust::DEFAULT_PORT)
+        })
+        .collect();
+    if let Some(port) = port {
+        let mut zones: Vec<&str> = rules
+            .iter()
+            .map(|rule| rule.zone.as_str())
+            .filter(|&zone| {
+                !rules
+                    .iter()
+                    .any(|rule| rule.zone == zone && rule.port == port)
+            })
+            .collect();
+        zones.sort_unstable();
+        zones.dedup();
+        for zone in zones {
+            if let Err(e) = open_recorded(core, link, zone, port).await {
+                tracing::warn!("could not open port {port} in the {zone} zone: {e}");
+            }
+        }
+    }
+    for rule in stale {
+        match link.close_receive_port(&rule.zone, rule.port).await {
+            Ok(()) => core.lock().await.forget_rule(rule),
+            Err(e) => tracing::warn!(
+                "could not remove port {} from the {} zone: {e}",
+                rule.port,
+                rule.zone
+            ),
+        }
+    }
+}
+
+/// At start, `sync_firewall_rules_on` again, so that a removal that failed before (firewalld was stopped, or its prompt was refused) is tried once more; only when polkit lets this process change firewalld's configuration without asking, so that nothing prompts at login. Otherwise the records wait for the next port change or reset.
+async fn retry_firewall_rules_on<L: ReceiveLink>(core: &Mutex<Core>, link: &L) {
+    if !link.firewall_writable().await {
+        tracing::info!(
+            "the firewall rules KuickShare recorded are left for the next port change or reset: firewalld is not running, or changing it needs a password"
+        );
+        return;
+    }
+    sync_firewall_rules_on(core, link).await;
+    let rules = core.lock().await.settings.firewall_rules.clone();
+    tracing::info!(
+        "the firewall rules KuickShare recorded were checked at start; recorded now: {rules:?}"
+    );
+}
+
 /// What `release_wifi` works on: the shared link. `main` takes it once at start
 /// (`Core::wifi_release`) and keeps it, so the cleanup at exit never waits for the `Core` lock.
 #[derive(Clone)]
@@ -2234,6 +2832,7 @@ mod tests {
     use tokio::sync::Notify;
 
     use super::*;
+    use crate::{link::NetworkKind, persist::testutil::TempDir};
 
     #[test]
     fn temporary_visibility_overrides_visible_but_not_suspended() {
@@ -3349,5 +3948,751 @@ mod tests {
         let (tx, mut rx) = broadcast::channel::<ChannelMessage>(8);
         drop(tx);
         assert!(send_started(&mut rx, "ble:A", SHORT).await);
+    }
+
+    /// The link as the receive state, Trust and the rule moves see it. It logs each call, fails with polkit's refusal the calls whose line starts with `denied`, and fails the test when it is called with the `Core` lock held. A read of the saved zone and an open log whether the rule was recorded first, in memory and in the saved file.
+    struct FakeLink<'a> {
+        core: &'a Mutex<Core>,
+        log: StdMutex<Vec<String>>,
+        network: Result<LanNetwork, TrustRefusal>,
+        /// Ports the saved zone let in before KuickShare asked.
+        already: Vec<u16>,
+        /// The open of this port fails and leaves its saved rule behind.
+        leaves: Option<u16>,
+        denied: Option<&'static str>,
+        state: ReceiveState,
+        /// polkit lets firewalld's configuration change without asking.
+        writable: bool,
+        /// A hotspot, a joined network or a LAN offer holds the link.
+        upgrade: bool,
+    }
+
+    impl<'a> FakeLink<'a> {
+        fn new(core: &'a Mutex<Core>) -> Self {
+            Self {
+                core,
+                log: StdMutex::default(),
+                network: Ok(home_wifi()),
+                already: Vec::new(),
+                leaves: None,
+                denied: None,
+                state: ReceiveState::Undecided,
+                writable: true,
+                upgrade: false,
+            }
+        }
+
+        /// ` recorded` when `port` in `zone` is recorded as KuickShare's.
+        fn record_mark(&self, zone: &str, port: u16) -> &'static str {
+            if recorded(self.core, zone, port) {
+                " recorded"
+            } else {
+                ""
+            }
+        }
+
+        fn step(&self, line: String) -> io::Result<()> {
+            assert!(
+                self.core.try_lock().is_ok(),
+                "`{line}` with the Core lock held"
+            );
+            let refused = self.denied.is_some_and(|denied| line.starts_with(denied));
+            self.log.lock().unwrap().push(line);
+            if refused {
+                Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "NOT_AUTHORIZED",
+                ))
+            } else {
+                Ok(())
+            }
+        }
+
+        fn calls(&self) -> Vec<String> {
+            self.log.lock().unwrap().clone()
+        }
+    }
+
+    impl ReceiveLink for FakeLink<'_> {
+        fn upgrade_active(&self) -> bool {
+            self.upgrade
+        }
+
+        async fn lan_receive(&self, port: u16) -> LanReceive {
+            let _ = self.step(format!("lan_receive {port}"));
+            LanReceive {
+                state: self.state,
+                port,
+                ..LanReceive::default()
+            }
+        }
+
+        async fn network_to_trust(
+            &self,
+            uuid: &str,
+            trusted: bool,
+        ) -> io::Result<Result<LanNetwork, TrustRefusal>> {
+            self.step(format!("network_to_trust {uuid} {trusted}"))?;
+            Ok(self.network.clone())
+        }
+
+        async fn set_network_trust(&self, network: &LanNetwork, trusted: bool) -> io::Result<()> {
+            self.step(format!("set_network_trust {} {trusted}", network.settings))
+        }
+
+        async fn firewall_writable(&self) -> bool {
+            let _ = self.step("firewall_writable".to_owned());
+            self.writable
+        }
+
+        async fn saved_port(&self, zone: &str, port: u16) -> io::Result<bool> {
+            self.step(format!(
+                "saved {zone} {port}{}",
+                self.record_mark(zone, port)
+            ))?;
+            Ok(self.already.contains(&port))
+        }
+
+        async fn open_receive_port(&self, zone: &str, port: u16) -> Result<PortRule, OpenFailed> {
+            self.step(format!(
+                "open {zone} {port}{}",
+                self.record_mark(zone, port)
+            ))?;
+            if self.leaves == Some(port) {
+                return Err(OpenFailed {
+                    error: io::Error::other("the runtime add and its undo failed"),
+                    saved_left: true,
+                });
+            }
+            Ok(if self.already.contains(&port) {
+                PortRule::AlreadyThere
+            } else {
+                PortRule::Ours
+            })
+        }
+
+        async fn close_receive_port(&self, zone: &str, port: u16) -> io::Result<()> {
+            self.step(format!("close {zone} {port}"))
+        }
+    }
+
+    /// Whether TCP `port` in `zone` is recorded as KuickShare's, in memory and in the saved file.
+    fn recorded(core: &Mutex<Core>, zone: &str, port: u16) -> bool {
+        let rule = FirewallRule {
+            zone: zone.to_owned(),
+            port,
+        };
+        let core = core
+            .try_lock()
+            .expect("a firewall call with the Core lock held");
+        let saved = core
+            .settings_path
+            .as_deref()
+            .and_then(|path| fs::read_to_string(path).ok())
+            .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
+            .is_some_and(|saved| saved.firewall_rules.contains(&rule));
+        saved && core.settings.firewall_rules.contains(&rule)
+    }
+
+    fn home_wifi() -> LanNetwork {
+        LanNetwork {
+            settings: "/settings/1".into(),
+            uuid: "uuid-home".into(),
+            id: "Home".into(),
+            zone: String::new(),
+            secured: true,
+            saved: true,
+            kind: NetworkKind::Wifi,
+        }
+    }
+
+    /// A core with the fixed port 40000 that saves its settings at `path`, and knows its mutex (`pinned_port` needs it).
+    fn saving_core(path: PathBuf) -> Arc<Mutex<Core>> {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let trust = Trust::load(None, "test".into(), tx).unwrap();
+        let settings = Settings {
+            static_port: Some(40000),
+            ..Settings::default()
+        };
+        let core = Arc::new(Mutex::new(Core::new(
+            settings,
+            Some(path),
+            History::load(None),
+            trust,
+            rx,
+        )));
+        core.try_lock().unwrap().set_handle(Arc::downgrade(&core));
+        core
+    }
+
+    /// `LanReceive` as read on the home network in `zone`.
+    fn read_in(core: &Mutex<Core>, zone: &str) {
+        core.try_lock().unwrap().lan_receive = LanReceive {
+            uuid: "uuid-home".into(),
+            zone: zone.into(),
+            ..LanReceive::default()
+        };
+    }
+
+    async fn rules(core: &Mutex<Core>) -> Vec<String> {
+        core.lock()
+            .await
+            .settings
+            .firewall_rules
+            .iter()
+            .map(|rule| format!("{} {}", rule.zone, rule.port))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn trust_records_each_rule_before_adding_it_and_writes_the_zone_last() {
+        let dir = TempDir::new("trust-order");
+        let core = saving_core(dir.0.join("settings.json"));
+        let link = FakeLink::new(&core);
+        trust_network_on(&core, &link, "uuid-home", true)
+            .await
+            .unwrap();
+        assert_eq!(
+            link.calls(),
+            [
+                "network_to_trust uuid-home true",
+                "saved home 40000",
+                "open home 40000 recorded",
+                "saved home 47891",
+                "open home 47891 recorded",
+                "set_network_trust /settings/1 true",
+            ]
+        );
+        assert_eq!(rules(&core).await, ["home 40000", "home 47891"]);
+
+        // Trusted already, and firewalld applies `home`: the rules are opened again and stay ours, the profile is not written.
+        read_in(&core, HOME_ZONE);
+        let mut link = FakeLink::new(&core);
+        link.network = Ok(LanNetwork {
+            zone: HOME_ZONE.into(),
+            ..home_wifi()
+        });
+        link.already = vec![40000, trust::DEFAULT_PORT];
+        trust_network_on(&core, &link, "uuid-home", true)
+            .await
+            .unwrap();
+        assert_eq!(
+            link.calls(),
+            [
+                "network_to_trust uuid-home true",
+                "open home 40000 recorded",
+                "open home 47891 recorded",
+            ]
+        );
+        assert_eq!(rules(&core).await, ["home 40000", "home 47891"]);
+    }
+
+    #[tokio::test]
+    async fn a_profile_in_home_is_written_again_while_firewalld_applies_another_zone() {
+        let dir = TempDir::new("trust-applied");
+        let core = saving_core(dir.0.join("settings.json"));
+        let in_home = LanNetwork {
+            zone: HOME_ZONE.into(),
+            ..home_wifi()
+        };
+        // Moved to `public` at runtime, or not read: the write is the one way to ask for `home`.
+        for applied in [Some(PUBLIC_ZONE), None] {
+            match applied {
+                Some(zone) => read_in(&core, zone),
+                None => core.lock().await.lan_receive = LanReceive::default(),
+            }
+            let mut link = FakeLink::new(&core);
+            link.network = Ok(in_home.clone());
+            trust_network_on(&core, &link, "uuid-home", true)
+                .await
+                .unwrap();
+            assert_eq!(
+                link.calls().last().map(String::as_str),
+                Some("set_network_trust /settings/1 true"),
+                "{applied:?}"
+            );
+        }
+        // Keeping a network public: the same.
+        read_in(&core, HOME_ZONE);
+        let mut link = FakeLink::new(&core);
+        link.network = Ok(LanNetwork {
+            zone: PUBLIC_ZONE.into(),
+            ..home_wifi()
+        });
+        trust_network_on(&core, &link, "uuid-home", false)
+            .await
+            .unwrap();
+        assert_eq!(
+            link.calls(),
+            [
+                "network_to_trust uuid-home false",
+                "set_network_trust /settings/1 false"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refused_trust_leaves_no_record_and_the_profile_alone() {
+        let dir = TempDir::new("trust-refused");
+        let core = saving_core(dir.0.join("settings.json"));
+        let mut link = FakeLink::new(&core);
+        link.network = Err(TrustRefusal::NoPassword);
+        let refused = trust_network_on(&core, &link, "uuid-home", true).await;
+        assert!(matches!(
+            refused,
+            Err(TrustFailure::Refused(TrustRefusal::NoPassword))
+        ));
+        assert_eq!(link.calls(), ["network_to_trust uuid-home true"]);
+
+        let mut link = FakeLink::new(&core);
+        link.denied = Some("open");
+        let denied = trust_network_on(&core, &link, "uuid-home", true).await;
+        assert!(matches!(denied, Err(TrustFailure::FirewallDenied)));
+        assert_eq!(
+            link.calls(),
+            [
+                "network_to_trust uuid-home true",
+                "saved home 40000",
+                "open home 40000 recorded"
+            ]
+        );
+        assert!(rules(&core).await.is_empty());
+
+        // Refused already when the saved zone is read: nothing recorded.
+        let mut link = FakeLink::new(&core);
+        link.denied = Some("saved");
+        let denied = trust_network_on(&core, &link, "uuid-home", true).await;
+        assert!(matches!(denied, Err(TrustFailure::FirewallDenied)));
+        assert_eq!(
+            link.calls(),
+            ["network_to_trust uuid-home true", "saved home 40000"]
+        );
+        assert!(rules(&core).await.is_empty());
+
+        // NetworkManager refuses the zone: the rules stay, in `home` only.
+        let mut link = FakeLink::new(&core);
+        link.denied = Some("set_network_trust");
+        let denied = trust_network_on(&core, &link, "uuid-home", true).await;
+        assert!(matches!(denied, Err(TrustFailure::ProfileDenied)));
+        assert_eq!(rules(&core).await, ["home 40000", "home 47891"]);
+    }
+
+    #[tokio::test]
+    async fn settings_that_cannot_be_saved_stop_trust_before_the_firewall() {
+        let dir = TempDir::new("trust-unsaved");
+        fs::write(dir.0.join("file"), "").unwrap();
+        let core = saving_core(dir.0.join("file").join("settings.json"));
+        let link = FakeLink::new(&core);
+        let failed = trust_network_on(&core, &link, "uuid-home", true).await;
+        assert!(matches!(failed, Err(TrustFailure::Failed(_))));
+        assert_eq!(link.calls(), ["network_to_trust uuid-home true"]);
+        assert!(rules(&core).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn settings_that_cannot_be_saved_stop_trust_before_the_port_is_pinned() {
+        let dir = TempDir::new("trust-unsaved-pin");
+        fs::write(dir.0.join("file"), "").unwrap();
+        let core = saving_core(dir.0.join("file").join("settings.json"));
+        core.lock().await.settings.static_port = None;
+        let _queue = install_engine(&mut *core.lock().await);
+        let generation = core.lock().await.consents.generation();
+        let link = FakeLink::new(&core);
+        let failed = trust_network_on(&core, &link, "uuid-home", true).await;
+        assert!(matches!(failed, Err(TrustFailure::Failed(_))));
+        assert_eq!(link.calls(), ["network_to_trust uuid-home true"]);
+        let core = core.lock().await;
+        assert_eq!(core.consents.generation(), generation, "no restart");
+        assert_eq!(core.settings.static_port, None);
+    }
+
+    #[tokio::test]
+    async fn a_fixed_port_the_service_could_not_bind_is_not_opened() {
+        let dir = TempDir::new("trust-fallback");
+        let core = saving_core(dir.0.join("settings.json"));
+        let _queue = install_engine(&mut *core.lock().await);
+        // The fixed port 40000 was taken at start: the service listens on another one.
+        core.lock().await.engine.as_mut().unwrap().rqs.port_number = Some(41000);
+        let link = FakeLink::new(&core);
+        let failed = trust_network_on(&core, &link, "uuid-home", true).await;
+        assert!(matches!(failed, Err(TrustFailure::Failed(_))));
+        assert_eq!(link.calls(), ["network_to_trust uuid-home true"]);
+        assert!(rules(&core).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_saved_rule_a_failed_open_left_stays_recorded() {
+        let dir = TempDir::new("trust-left");
+        let core = saving_core(dir.0.join("settings.json"));
+        let mut link = FakeLink::new(&core);
+        link.leaves = Some(40000);
+        let failed = trust_network_on(&core, &link, "uuid-home", true).await;
+        assert!(matches!(failed, Err(TrustFailure::Failed(_))));
+        assert_eq!(
+            link.calls(),
+            [
+                "network_to_trust uuid-home true",
+                "saved home 40000",
+                "open home 40000 recorded"
+            ]
+        );
+        // So that the next port change or reset removes it.
+        assert_eq!(rules(&core).await, ["home 40000"]);
+    }
+
+    #[tokio::test]
+    async fn a_rule_the_zone_already_had_is_never_recorded() {
+        let dir = TempDir::new("trust-already");
+        let core = saving_core(dir.0.join("settings.json"));
+        let mut link = FakeLink::new(&core);
+        link.already = vec![trust::DEFAULT_PORT];
+        trust_network_on(&core, &link, "uuid-home", true)
+            .await
+            .unwrap();
+        // Read before anything is recorded: an add cut short cannot leave the user's rule recorded as ours.
+        assert_eq!(link.calls()[3..5], ["saved home 47891", "open home 47891"]);
+        assert_eq!(rules(&core).await, ["home 40000"]);
+    }
+
+    #[tokio::test]
+    async fn keeping_a_network_public_writes_public_and_keeps_the_rules() {
+        let dir = TempDir::new("trust-public");
+        let core = saving_core(dir.0.join("settings.json"));
+        trust_network_on(&core, &FakeLink::new(&core), "uuid-home", true)
+            .await
+            .unwrap();
+        let link = FakeLink::new(&core);
+        trust_network_on(&core, &link, "uuid-home", false)
+            .await
+            .unwrap();
+        assert_eq!(
+            link.calls(),
+            [
+                "network_to_trust uuid-home false",
+                "set_network_trust /settings/1 false"
+            ]
+        );
+        assert_eq!(rules(&core).await, ["home 40000", "home 47891"]);
+
+        read_in(&core, PUBLIC_ZONE);
+        let mut link = FakeLink::new(&core);
+        link.network = Ok(LanNetwork {
+            zone: PUBLIC_ZONE.into(),
+            ..home_wifi()
+        });
+        trust_network_on(&core, &link, "uuid-home", false)
+            .await
+            .unwrap();
+        assert_eq!(link.calls(), ["network_to_trust uuid-home false"]);
+    }
+
+    #[tokio::test]
+    async fn a_port_change_moves_only_our_rules_and_a_random_port_removes_them() {
+        let dir = TempDir::new("trust-move");
+        let core = saving_core(dir.0.join("settings.json"));
+        // 47891 was open in `home` before: not ours, never removed.
+        let mut link = FakeLink::new(&core);
+        link.already = vec![trust::DEFAULT_PORT];
+        trust_network_on(&core, &link, "uuid-home", true)
+            .await
+            .unwrap();
+
+        core.lock().await.settings.static_port = Some(40001);
+        let link = FakeLink::new(&core);
+        sync_firewall_rules_on(&core, &link).await;
+        assert_eq!(
+            link.calls(),
+            [
+                "saved home 40001",
+                "open home 40001 recorded",
+                "close home 40000"
+            ]
+        );
+        assert_eq!(rules(&core).await, ["home 40001"]);
+
+        // A removal that is refused keeps its record for the next time.
+        core.lock().await.settings.static_port = None;
+        let mut link = FakeLink::new(&core);
+        link.denied = Some("close");
+        sync_firewall_rules_on(&core, &link).await;
+        assert_eq!(link.calls(), ["close home 40001"]);
+        assert_eq!(rules(&core).await, ["home 40001"]);
+        let link = FakeLink::new(&core);
+        sync_firewall_rules_on(&core, &link).await;
+        assert_eq!(link.calls(), ["close home 40001"]);
+        assert!(rules(&core).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_new_fixed_port_is_opened_where_only_the_paired_computers_rule_is_ours() {
+        let dir = TempDir::new("trust-move-paired");
+        let core = saving_core(dir.0.join("settings.json"));
+        // 40000 was open in `home` before: only 47891 is ours.
+        let mut link = FakeLink::new(&core);
+        link.already = vec![40000];
+        trust_network_on(&core, &link, "uuid-home", true)
+            .await
+            .unwrap();
+        assert_eq!(rules(&core).await, ["home 47891"]);
+
+        core.lock().await.settings.static_port = Some(40001);
+        let link = FakeLink::new(&core);
+        sync_firewall_rules_on(&core, &link).await;
+        assert_eq!(
+            link.calls(),
+            ["saved home 40001", "open home 40001 recorded"]
+        );
+        assert_eq!(rules(&core).await, ["home 47891", "home 40001"]);
+
+        // Recorded there now: not opened again.
+        let link = FakeLink::new(&core);
+        sync_firewall_rules_on(&core, &link).await;
+        assert!(link.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_random_port_removes_the_paired_computers_rule_too() {
+        let dir = TempDir::new("trust-reset");
+        let core = saving_core(dir.0.join("settings.json"));
+        trust_network_on(&core, &FakeLink::new(&core), "uuid-home", true)
+            .await
+            .unwrap();
+        // What a reset leaves: the default port, the records kept.
+        core.lock().await.settings.static_port = None;
+        let link = FakeLink::new(&core);
+        sync_firewall_rules_on(&core, &link).await;
+        assert_eq!(link.calls(), ["close home 40000", "close home 47891"]);
+        assert!(rules(&core).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_rule_moves_wait_for_the_other_firewall_writes() {
+        let core = Mutex::new(test_core());
+        let held = FIREWALL_WRITES.lock().await;
+        let waited =
+            tokio::time::timeout(Duration::from_millis(50), sync_firewall_rules(&core, false))
+                .await;
+        assert!(waited.is_err());
+        drop(held);
+        sync_firewall_rules(&core, false).await;
+    }
+
+    #[tokio::test]
+    async fn at_start_the_rules_are_brought_in_line_only_when_nothing_would_ask() {
+        let dir = TempDir::new("trust-retry");
+        let core = saving_core(dir.0.join("settings.json"));
+        trust_network_on(&core, &FakeLink::new(&core), "uuid-home", true)
+            .await
+            .unwrap();
+        // A random port whose removal failed in the last run.
+        core.lock().await.settings.static_port = None;
+
+        let mut link = FakeLink::new(&core);
+        link.writable = false;
+        retry_firewall_rules_on(&core, &link).await;
+        assert_eq!(link.calls(), ["firewall_writable"]);
+        assert_eq!(rules(&core).await, ["home 40000", "home 47891"]);
+
+        let link = FakeLink::new(&core);
+        retry_firewall_rules_on(&core, &link).await;
+        assert_eq!(
+            link.calls(),
+            ["firewall_writable", "close home 40000", "close home 47891"]
+        );
+        assert!(rules(&core).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn pinning_the_port_restarts_the_service_and_waits_for_the_transfers() {
+        let dir = TempDir::new("trust-pin");
+        let core = saving_core(dir.0.join("settings.json"));
+        core.lock().await.settings.static_port = None;
+        seed_active(
+            &*core.lock().await,
+            "10.0.0.5:4000",
+            "inbound",
+            "ReceivingFiles",
+            "phone",
+        );
+        let link = FakeLink::new(&core);
+        let busy = trust_network_on(&core, &link, "uuid-home", true).await;
+        assert!(matches!(busy, Err(TrustFailure::Busy)));
+        assert_eq!(link.calls(), ["network_to_trust uuid-home true"]);
+
+        core.lock().await.active.lock().unwrap().clear();
+        let _queue = install_engine(&mut *core.lock().await);
+        let generation = core.lock().await.consents.generation();
+        let link = FakeLink::new(&core);
+        // There is no bus here, so the service does not start again: the port goes back to random and nothing is opened.
+        let failed = trust_network_on(&core, &link, "uuid-home", true).await;
+        assert!(matches!(failed, Err(TrustFailure::Failed(_))));
+        assert_eq!(link.calls(), ["network_to_trust uuid-home true"]);
+        let core = core.lock().await;
+        assert_ne!(
+            core.consents.generation(),
+            generation,
+            "the service was restarted"
+        );
+        assert_eq!(core.settings.static_port, None);
+        assert!(core.settings.firewall_rules.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_deadline_during_the_pinning_does_not_cut_the_restart() {
+        let dir = TempDir::new("trust-pin-cut");
+        let core = saving_core(dir.0.join("settings.json"));
+        core.lock().await.settings.static_port = None;
+        let _queue = install_engine(&mut *core.lock().await);
+        let generation = core.lock().await.consents.generation();
+        // The deadline: the pinning is polled once, then dropped.
+        let cut = tokio::select! {
+            biased;
+            _ = pinned_port(&core) => false,
+            () = std::future::ready(()) => true,
+        };
+        assert!(cut, "the pinning waits for its task");
+        // The restart holds the `Core` lock until it is done, the engine stopped and the old consents cleared.
+        let mut restarted = false;
+        for _ in 0..100 {
+            tokio::task::yield_now().await;
+            if core.lock().await.consents.generation() != generation {
+                restarted = true;
+                break;
+            }
+        }
+        assert!(
+            restarted,
+            "the restart went on after its caller was dropped"
+        );
+    }
+
+    #[test]
+    fn a_pinned_port_is_a_free_one_below_the_ephemeral_ports() {
+        const { assert!(PINNED_PORTS.start >= 1024 && PINNED_PORTS.end <= 32768) };
+        let held = std::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
+        let port = held.local_addr().unwrap().port();
+        let mut ports = port..port + 2;
+        assert_eq!(free_port_in(&mut (port..port + 1)), None);
+        drop(held);
+        assert_eq!(free_port_in(&mut ports), Some(port));
+        assert_eq!(
+            ports,
+            port + 1..port + 2,
+            "the search goes on after the port it returned"
+        );
+    }
+
+    #[test]
+    fn a_taken_port_is_recognised_through_the_contexts_of_a_restart() {
+        // As `set_static_port` returns it: the bind error, then `start_engine`'s context, then its own.
+        let restart = |kind: io::ErrorKind| {
+            anyhow::Error::from(io::Error::from(kind))
+                .context("Could not start the sharing service")
+                .context("Port 29400 can't be used")
+        };
+        assert!(cannot_bind(&restart(io::ErrorKind::AddrInUse)));
+        assert!(cannot_bind(&restart(io::ErrorKind::PermissionDenied)));
+        assert!(!cannot_bind(&restart(io::ErrorKind::NotFound)));
+        assert!(!cannot_bind(&anyhow!("Port 29400 can't be used")));
+    }
+
+    #[tokio::test]
+    async fn a_fixed_port_another_program_holds_gives_a_random_one_at_start() {
+        let held = std::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
+        let taken = held.local_addr().unwrap().port();
+        let bind = |port: Option<u32>| async move {
+            let port = port.map_or(Ok(0), u16::try_from)?;
+            let listener = tokio::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await?;
+            anyhow::Ok(listener.local_addr()?.port())
+        };
+        let started = start_service(Some(u32::from(taken)), true, bind)
+            .await
+            .unwrap();
+        assert_ne!(started, taken);
+        // A port the user has just chosen fails instead.
+        assert!(
+            start_service(Some(u32::from(taken)), false, bind)
+                .await
+                .is_err()
+        );
+        // Any other failure is not tried again.
+        let tries = std::cell::Cell::new(0);
+        let failing = |_: Option<u32>| {
+            tries.set(tries.get() + 1);
+            async { Err::<u16, _>(anyhow!("mDNS did not start")) }
+        };
+        assert!(
+            start_service(Some(u32::from(taken)), true, failing)
+                .await
+                .is_err()
+        );
+        assert_eq!(tries.get(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_lan_state_is_stored_and_reported_only_when_it_changes() {
+        let mut core = test_core();
+        let _queue = install_engine(&mut core);
+        let core = Mutex::new(core);
+        let link = FakeLink::new(&core);
+        // The service has no port yet: nothing to read.
+        assert!(!refresh_lan_receive_on(&core, &link).await);
+        assert!(link.calls().is_empty());
+
+        core.lock().await.engine.as_mut().unwrap().rqs.port_number = Some(40000);
+        assert!(refresh_lan_receive_on(&core, &link).await);
+        let stored = core.lock().await.lan_receive().clone();
+        assert_eq!(
+            (stored.state, stored.port),
+            (ReceiveState::Undecided, 40000)
+        );
+        assert!(
+            !refresh_lan_receive_on(&core, &link).await,
+            "nothing changed"
+        );
+        assert_eq!(link.calls(), ["lan_receive 40000", "lan_receive 40000"]);
+    }
+
+    #[tokio::test]
+    async fn the_lan_is_not_read_while_an_upgrade_holds_the_link() {
+        let mut core = test_core();
+        let _queue = install_engine(&mut core);
+        core.engine.as_mut().unwrap().rqs.port_number = Some(40000);
+        let core = Mutex::new(core);
+        let mut link = FakeLink::new(&core);
+        link.upgrade = true;
+        assert!(!refresh_lan_receive_on(&core, &link).await);
+        assert!(link.calls().is_empty());
+        assert_eq!(*core.lock().await.lan_receive(), LanReceive::default());
+        link.upgrade = false;
+        assert!(refresh_lan_receive_on(&core, &link).await);
+        assert_eq!(link.calls(), ["lan_receive 40000"]);
+    }
+
+    #[test]
+    fn the_lan_is_read_once_the_network_events_have_been_quiet_for_a_while() {
+        let start = tokio::time::Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut settle = Settle::default();
+        assert_eq!(settle.due(), None);
+        assert!(!settle.take(at(5000)));
+        settle.event(at(0));
+        settle.event(at(600));
+        assert_eq!(settle.due(), Some(at(600) + LAN_RECEIVE_SETTLE));
+        assert!(!settle.take(at(1500)));
+        assert!(settle.take(at(1600)));
+        assert_eq!(settle.due(), None, "once per quiet spell");
+        assert!(!settle.take(at(1700)));
+        settle.event(at(2000));
+        assert!(settle.take(at(3500)));
+    }
+
+    #[test]
+    fn a_trust_ends_before_the_shell_stops_waiting() {
+        // `TrustNetwork` reads the LAN state again before it answers.
+        assert!(
+            TRUST_DEADLINE + LAN_RECEIVE_READ_BOUND + Duration::from_secs(5)
+                <= shell_timeout("trustNetworkTimeoutMs")
+        );
     }
 }

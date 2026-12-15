@@ -34,6 +34,10 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 zbus = { version = "6.6", default-features = false, features = ["tokio", "service", "proxy"] }
 
+[dev-dependencies]
+# The tests that pause the clock (`start_paused`).
+tokio = { version = "1.54", features = ["test-util"] }
+
 [profile.release]
 lto = true
 

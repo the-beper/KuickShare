@@ -24,6 +24,9 @@ props = {
     "HideHistoryFilters": V("b", False), "WindowOpen": V("b", False), "TransferBusy": V("b", False),
     "VisibleUntil": V("x", 0), "WifiUpgrade": V("b", True), "WifiAutoJoin": V("b", False),
     "InsecureHotspotAllowed": V("b", False), "TrustedDevicesReset": V("b", False), "Version": V("s", VERSION),
+    # A trusted network: no box above the pages.
+    "LanReceive": V("a{ss}", {"state": "open", "network": "Home", "uuid": "u1", "zone": "home", "port": "29400",
+                              "wired": "false"}),
 }
 
 DEVICES = [

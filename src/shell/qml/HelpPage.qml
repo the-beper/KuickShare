@@ -62,7 +62,7 @@ FormCard.FormCardPage {
         Entry {
             icon.name: "network-connect"
             text: KI18n.i18n("Paired Devices")
-            description: KI18n.i18n("Two systems running KuickShare can pair with an 8-digit code, then send to each other without asking. The port 47891 must be reachable.")
+            description: KI18n.i18n("Two systems running KuickShare can pair with an 8-digit code, then send to each other without asking. The port 47891 must be reachable: trusting the network opens it.")
         }
         Entry {
             icon.name: "security-high"
@@ -84,12 +84,12 @@ FormCard.FormCardPage {
         Entry {
             icon.name: "smartphone-symbolic"
             text: KI18n.i18n("On Android")
-            description: KI18n.i18n("Keep Quick Share’s Receive screen open and set to Everyone. A device on the same network as this system is reached over the network instead.")
+            description: KI18n.i18n("Keep Quick Share’s Receive screen open and set to Everyone. A device on the same network as this system is reached over the network instead, once the network is trusted.")
         }
         Entry {
             icon.name: "security-medium"
             text: KI18n.i18n("Wi-Fi Connection and Firewall")
-            description: KI18n.i18n("With one Wi-Fi card, the normal connection of this system may drop while the temporary link is active. Without firewalld, the device that joins the hotspot can reach every service on this system.")
+            description: KI18n.i18n("With one Wi-Fi card, the normal connection of this system may drop while the temporary link is active. On a Wi-Fi network the firewall does not treat as public, such as one in its Home zone, the transfer stays on Bluetooth so that the connection is not dropped. This works only when KuickShare can read the firewall without a password. Without firewalld, the device that joins the hotspot can reach every service on this system.")
         }
     }
 
@@ -116,7 +116,7 @@ FormCard.FormCardPage {
         Entry {
             icon.name: "security-medium"
             text: KI18n.i18n("Firewall")
-            description: KI18n.i18n("Nearby devices are found through announcements on the local network (mDNS). The transfer port is random unless one is fixed in Preferences: open that port in the firewall.")
+            description: KI18n.i18n("Nearby devices find this system through announcements on the local network (mDNS), but can send over the network only if the firewall lets them in: use “Trust This Network” in Preferences. Without firewalld, set a fixed port in Preferences and open it in the firewall.")
         }
     }
 }

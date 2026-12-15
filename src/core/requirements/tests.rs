@@ -3,8 +3,8 @@
 //! change; the rows and capabilities it does not mention must equal the baseline.
 //!
 //! No sleeps: the engine is driven with tiny configured durations, a probe that waits on a
-//! gate until released, and call counters. The engine's `Instant`s are the real ones (the
-//! crate's dev-dependencies have no tokio `test-util`), so the tests never depend on a
+//! gate until released, and call counters. The engine's `Instant`s are the real ones (these
+//! tests never pause tokio's clock), so the tests never depend on a
 //! duration elapsing for their result, except the group timeout, which waits for the engine's
 //! own (configured) deadline.
 

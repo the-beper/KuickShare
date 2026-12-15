@@ -21,10 +21,11 @@ finish-args:
   # Bluetooth is used to find devices; sending over Bluetooth dials an L2CAP socket, which the sandbox's seccomp filter blocks without the bluetooth feature.
   - --system-talk-name=org.bluez
   - --allow=bluetooth
+  # Receiving on the LAN: reads what firewalld lets in on the current network and, on Trust This Network, opens the ports in its home zone and writes the profile's zone.
   # Wi-Fi upgrade: hotspot and join through NetworkManager (off unless enabled in the settings).
   - --system-talk-name=org.freedesktop.NetworkManager
   - --system-talk-name=org.fedoraproject.FirewallD1
-  # Used only by the requirements check: asks, without interaction, if firewalld lets this user open the hotspot port.
+  # Asked only without interaction: by the requirements check, if firewalld lets this user open the hotspot port; before firewalld's zones are read, if that needs no prompt.
   # The grant reaches all of polkit's interface (inferred: authorization checks for any action, also with a prompt).
   - --system-talk-name=org.freedesktop.PolicyKit1
   - --talk-name=org.kde.StatusNotifierWatcher

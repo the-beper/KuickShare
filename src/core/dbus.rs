@@ -28,12 +28,12 @@ use zbus::{
 use crate::{
     allowed::{self, Allowed},
     app::{
-        ActiveTransfers, Core, Endpoints, LibActions, Redirects, SharedHistory, TrustedIps,
-        UpgradeRefused, change_wifi_upgrade, needs_lan_retry,
+        ActiveTransfers, Core, Endpoints, LibActions, Redirects, SharedHistory, TrustFailure,
+        TrustedIps, UpgradeRefused, change_wifi_upgrade, needs_lan_retry,
     },
     consent::{Answer, By, ConsentError, Consents, Opened},
     history::{self, HistoryEntry},
-    link::LinkNotice,
+    link::{LanReceive, LinkNotice, TrustRefusal},
     requirements::{RequirementsReport, SystemEngine},
     safety,
     trust::{self, Trust, TrustEvent},
@@ -107,38 +107,41 @@ enum RequirementsError {
     RequirementsBlocked(String),
 }
 
-/// The errors of `RequestWifiUpgrade`: `InvalidArgs` of the bus, or `RequirementsBlocked`.
+/// The errors of a method that fails with errors of the bus (`InvalidArgs`, `Failed`) and with errors of its own (`E`, named under `<interface>.Error`).
 #[derive(Debug)]
-enum UpgradeError {
+enum CallError<E> {
     Bus(fdo::Error),
-    Requirements(RequirementsError),
+    Named(E),
 }
 
-impl zbus::DBusError for UpgradeError {
+impl<E: zbus::DBusError> zbus::DBusError for CallError<E> {
     fn create_reply(
         &self,
         msg: &zbus::message::Header<'_>,
     ) -> zbus::Result<zbus::message::Message> {
         match self {
             Self::Bus(e) => zbus::DBusError::create_reply(e, msg),
-            Self::Requirements(e) => zbus::DBusError::create_reply(e, msg),
+            Self::Named(e) => zbus::DBusError::create_reply(e, msg),
         }
     }
 
     fn name(&self) -> zbus::names::ErrorName<'_> {
         match self {
             Self::Bus(e) => zbus::DBusError::name(e),
-            Self::Requirements(e) => zbus::DBusError::name(e),
+            Self::Named(e) => zbus::DBusError::name(e),
         }
     }
 
     fn description(&self) -> Option<&str> {
         match self {
             Self::Bus(e) => zbus::DBusError::description(e),
-            Self::Requirements(e) => zbus::DBusError::description(e),
+            Self::Named(e) => zbus::DBusError::description(e),
         }
     }
 }
+
+/// The errors of `RequestWifiUpgrade`: `InvalidArgs` of the bus, or `RequirementsBlocked`.
+type UpgradeError = CallError<RequirementsError>;
 
 impl From<UpgradeRefused> for UpgradeError {
     fn from(e: UpgradeRefused) -> Self {
@@ -147,10 +150,62 @@ impl From<UpgradeRefused> for UpgradeError {
                 Self::Bus(fdo::Error::InvalidArgs(e.to_string()))
             }
             UpgradeRefused::RequirementsBlocked => {
-                Self::Requirements(RequirementsError::RequirementsBlocked(e.to_string()))
+                Self::Named(RequirementsError::RequirementsBlocked(e.to_string()))
             }
         }
     }
+}
+
+/// Why `TrustNetwork` stopped, for the failures the shell has a sentence of its own for (`<interface>.Error.<Name>`).
+#[derive(Debug, zbus::DBusError)]
+#[zbus(prefix = "io.github.the_beper.KuickShare1.Error")]
+enum TrustNetworkError {
+    /// polkit, or the user at its prompt, refused a change of the firewall.
+    FirewallDenied(String),
+    /// polkit, or the user at its prompt, refused writing the zone of the profile.
+    ProfileDenied(String),
+    /// `uuid` is not the current network's (any more).
+    NetworkChanged(String),
+    /// An open Wi-Fi network: anyone can set one up with the same name.
+    NoPassword(String),
+    /// The port had to be pinned, which restarts the service, while a transfer runs.
+    Busy(String),
+}
+
+/// The errors of `TrustNetwork`: those of `TrustNetworkError`, `InvalidArgs` for a network that cannot be trusted for another reason, `Failed` otherwise.
+type TrustError = CallError<TrustNetworkError>;
+
+impl From<TrustFailure> for TrustError {
+    fn from(e: TrustFailure) -> Self {
+        let text = e.to_string();
+        match e {
+            TrustFailure::Refused(TrustRefusal::Changed) => {
+                Self::Named(TrustNetworkError::NetworkChanged(text))
+            }
+            TrustFailure::Refused(TrustRefusal::NoPassword) => {
+                Self::Named(TrustNetworkError::NoPassword(text))
+            }
+            TrustFailure::Refused(TrustRefusal::NotSaved | TrustRefusal::HomeIsDefault) => {
+                Self::Bus(fdo::Error::InvalidArgs(text))
+            }
+            TrustFailure::Busy => Self::Named(TrustNetworkError::Busy(text)),
+            TrustFailure::FirewallDenied => Self::Named(TrustNetworkError::FirewallDenied(text)),
+            TrustFailure::ProfileDenied => Self::Named(TrustNetworkError::ProfileDenied(text)),
+            TrustFailure::Failed(e) => Self::Bus(failed(e)),
+        }
+    }
+}
+
+/// The `LanReceive` property: the keys and values it documents.
+fn lan_receive_info(status: &LanReceive) -> HashMap<String, String> {
+    HashMap::from([
+        ("state".to_owned(), status.state.code().to_owned()),
+        ("network".to_owned(), status.network.clone()),
+        ("uuid".to_owned(), status.uuid.clone()),
+        ("zone".to_owned(), status.zone.clone()),
+        ("port".to_owned(), status.port.to_string()),
+        ("wired".to_owned(), status.wired.to_string()),
+    ])
 }
 
 impl Service {
@@ -164,6 +219,13 @@ impl Service {
             core.remember_device(resolved.device, mac);
         }
         Ok(())
+    }
+
+    /// Reads again what the LAN lets in, without the `Core` lock, and announces `LanReceive` when it changed: for a call that must not return before the shell can read it.
+    async fn refresh_lan_receive(&self, emitter: &SignalEmitter<'_>) {
+        if crate::app::refresh_lan_receive(&self.core).await {
+            let _ = self.lan_receive_changed(emitter).await;
+        }
     }
 }
 
@@ -298,18 +360,28 @@ impl Service {
         core.set_download_dir(&dir).map_err(|e| failed(e).into())
     }
 
-    /// 0 means a random port at every start.
+    /// 0 means a random port at every start. A write restarts the service on the port and reads `LanReceive` again before it returns.
     #[zbus(property)]
     async fn static_port(&self) -> u32 {
         self.core.lock().await.settings().static_port.unwrap_or(0)
     }
 
     #[zbus(property)]
-    async fn set_static_port(&self, port: u32) -> zbus::Result<()> {
-        let mut core = self.core.lock().await;
-        core.set_static_port(port)
+    async fn set_static_port(
+        &self,
+        port: u32,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> zbus::Result<()> {
+        self.core
+            .lock()
             .await
-            .map_err(|e| failed(e).into())
+            .set_static_port(port)
+            .await
+            .map_err(|e| zbus::Error::from(failed(e)))?;
+        // Before `LanReceive`: a shell that sees the new listening port with the old `StaticPort` would warn that the port is taken.
+        let _ = self.static_port_changed(&emitter).await;
+        self.refresh_lan_receive(&emitter).await;
+        Ok(())
     }
 
     #[zbus(property)]
@@ -531,8 +603,32 @@ impl Service {
         self.core.lock().await.insecure_hotspot_allowed()
     }
 
-    /// Puts every setting back to its default (the trusted devices list stays). Fails while a
-    /// transfer is in progress.
+    /// Whether phones and computers on the LAN can send to this computer, as read when the network, the firewall or the port last changed. Keys: `state` (`none`, `open`, `port_closed`, `undecided`, `untrusted`, `no_firewalld`, `unknown`), `network` (the name of the profile, plain text), `uuid` (what `TrustNetwork` takes), `zone` (the firewalld zone that applies, when it was read), `port` (the port the service listens on: another one than a non-zero `StaticPort` when that one could not be bound at start), `wired` (`true` for a wired profile, which NetworkManager uses on every wired network).
+    #[zbus(property)]
+    async fn lan_receive(&self) -> HashMap<String, String> {
+        lan_receive_info(self.core.lock().await.lan_receive())
+    }
+
+    /// Trusts the current network for receiving (`trusted`): pins a fixed port when it is random (restarting the service, refused while a transfer runs), opens it and 47891 in the firewall's `home` zone, then moves the network's profile to `home`. `false` writes `public` to the profile and keeps the rules. `uuid` is the one of `LanReceive`. Errors (under `io.github.the_beper.KuickShare1.Error`): `NetworkChanged`, `NoPassword`, `Busy`, `FirewallDenied`, `ProfileDenied`; `InvalidArgs` of the bus for a profile NetworkManager does not keep or `home` as the default zone. Bounded by `app::TRUST_DEADLINE`, polkit prompts included.
+    async fn trust_network(
+        &self,
+        uuid: &str,
+        trusted: bool,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> Result<(), TrustError> {
+        let port_before = self.core.lock().await.settings().static_port;
+        let result = crate::app::trust_network(&self.core, uuid, trusted).await;
+        let port_after = self.core.lock().await.settings().static_port;
+        // Before `LanReceive`, as in the `StaticPort` setter.
+        if port_after != port_before {
+            let _ = self.static_port_changed(&emitter).await;
+        }
+        // Also after a failure, which may come after part of the work.
+        self.refresh_lan_receive(&emitter).await;
+        result.map_err(TrustError::from)
+    }
+
+    /// Puts every setting back to its default (the trusted devices list stays), and reads `LanReceive` again for the new port before it returns. Fails while a transfer is in progress.
     async fn reset_settings(
         &self,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
@@ -562,6 +658,7 @@ impl Service {
         let _ = self.tray_icon_changed(&emitter).await;
         let _ = self.dolphin_integration_changed(&emitter).await;
         let _ = self.hide_when_dnd_changed(&emitter).await;
+        self.refresh_lan_receive(&emitter).await;
         Ok(())
     }
 
@@ -683,9 +780,7 @@ impl Service {
     #[zbus(signal)]
     async fn trusted_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
-    /// The firewall did not allow the computer's hotspot, so the transfer stays on its first
-    /// channel (Bluetooth: very slow). `reason`: "firewall_denied" (firewalld refused to open the
-    /// port) or "firewall_missing" (firewalld is not running). More codes may be added.
+    /// The transfer stays on its first channel (Bluetooth: very slow). `reason`: "firewall_denied" (firewalld refused to open the port of the computer's hotspot), "firewall_missing" (firewalld is not running) or "wifi_in_use" (the Wi-Fi is on a trusted network, which the hotspot or the phone's network would replace). More codes may be added.
     #[zbus(signal)]
     async fn wifi_upgrade_blocked(emitter: &SignalEmitter<'_>, reason: &str) -> zbus::Result<()>;
 
@@ -1853,6 +1948,17 @@ fn engine_is_current(consents: &Consents, generation: u64) -> bool {
     consents.generation() == generation
 }
 
+pub async fn emit_lan_receive_changed(connection: &Connection) {
+    let emitted = async {
+        let iface = interface_ref(connection).await?;
+        let service = iface.get().await;
+        service.lan_receive_changed(iface.signal_emitter()).await
+    };
+    if let Err(e) = emitted.await {
+        tracing::warn!("failed to emit LanReceive: {e}");
+    }
+}
+
 pub async fn emit_visible_until_changed(connection: &Connection) {
     let emitted = async {
         let iface = interface_ref(connection).await?;
@@ -2734,6 +2840,58 @@ mod tests {
         let state = (ended.state.as_str(), ended.consent, ended.last_event);
         assert_eq!(state, ("Disconnected", 0, 123));
         assert_eq!((ended.kind, ended.device.as_str()), ("inbound", "tablet"));
+    }
+
+    #[test]
+    fn trust_failures_carry_the_names_the_shell_tells_apart() {
+        let name = |failure: TrustFailure| {
+            zbus::DBusError::name(&TrustError::from(failure))
+                .as_str()
+                .to_owned()
+        };
+        let ours = |name: &str| format!("io.github.the_beper.KuickShare1.Error.{name}");
+        assert_eq!(name(TrustFailure::FirewallDenied), ours("FirewallDenied"));
+        assert_eq!(name(TrustFailure::ProfileDenied), ours("ProfileDenied"));
+        assert_eq!(
+            name(TrustFailure::Refused(TrustRefusal::Changed)),
+            ours("NetworkChanged")
+        );
+        assert_eq!(
+            name(TrustFailure::Refused(TrustRefusal::NoPassword)),
+            ours("NoPassword")
+        );
+        assert_eq!(name(TrustFailure::Busy), ours("Busy"));
+        for refusal in [TrustRefusal::NotSaved, TrustRefusal::HomeIsDefault] {
+            assert_eq!(
+                name(TrustFailure::Refused(refusal)),
+                "org.freedesktop.DBus.Error.InvalidArgs"
+            );
+        }
+        assert_eq!(
+            name(TrustFailure::Failed(anyhow::anyhow!("no answer"))),
+            "org.freedesktop.DBus.Error.Failed"
+        );
+    }
+
+    #[test]
+    fn the_lan_state_has_the_documented_keys() {
+        let info = lan_receive_info(&LanReceive {
+            state: crate::link::ReceiveState::Undecided,
+            network: "Home".into(),
+            uuid: "uuid-home".into(),
+            zone: "public".into(),
+            port: 29400,
+            wired: false,
+        });
+        let mut keys: Vec<&str> = info.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["network", "port", "state", "uuid", "wired", "zone"]);
+        let values = (
+            info["state"].as_str(),
+            info["port"].as_str(),
+            info["wired"].as_str(),
+        );
+        assert_eq!(values, ("undecided", "29400", "false"));
     }
 
     #[test]

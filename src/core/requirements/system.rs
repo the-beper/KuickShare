@@ -47,12 +47,14 @@ const NM_PATH: &str = "/org/freedesktop/NetworkManager";
 const FIREWALLD: &str = "org.fedoraproject.FirewallD1";
 const FIREWALLD_PATH: &str = "/org/fedoraproject/FirewallD1";
 const POLKIT: &str = "org.freedesktop.PolicyKit1";
-/// The action firewalld requires for `addPort`, the call the runtime opens the hotspot port with
-/// (from firewalld 2.5.2's D-Bus server source; no test checks it against a running firewalld).
-const FIREWALL_ACTION: &str = "org.fedoraproject.FirewallD1.config";
-/// The action firewalld requires for `getZones` (read-only, but guarded, so it may prompt):
-/// checked first, with flags 0, and the call is made only when it is allowed (same source).
-const FIREWALL_INFO_ACTION: &str = "org.fedoraproject.FirewallD1.info";
+/// The action firewalld requires for `addPort`, the call the runtime opens the hotspot port with,
+/// and for every change of its saved configuration (from firewalld 2.5.2's D-Bus server source;
+/// no test checks it against a running firewalld).
+pub(crate) const FIREWALL_ACTION: &str = "org.fedoraproject.FirewallD1.config";
+/// The action firewalld requires for `getZones`, `getZoneOfInterface` and `getDefaultZone`
+/// (read-only, but guarded, so it may prompt): checked first, with flags 0, and the call is made
+/// only when it is allowed (same source).
+pub(crate) const FIREWALL_INFO_ACTION: &str = "org.fedoraproject.FirewallD1.info";
 const FLATPAK_INFO: &str = "/.flatpak-info";
 /// Where NetworkManager looks for the `dnsmasq` it runs for connection sharing.
 const DNSMASQ_PATHS: [&str; 6] = [
@@ -664,7 +666,11 @@ fn perm_of(m: &HashMap<String, String>, key: &str) -> Obs<Perm> {
 
 /// polkit's answer for `action`, flags 0: it never asks the user. The caller has seen polkit's
 /// name owned (`NoAutoStart` covers the race after that).
-async fn check_authorization(c: &Connection, b: &Budget, action: &str) -> Obs<PolkitVerdict> {
+pub(crate) async fn check_authorization(
+    c: &Connection,
+    b: &Budget,
+    action: &str,
+) -> Obs<PolkitVerdict> {
     let Some(me) = c.unique_name() else {
         return Obs::Failed(ProbeError::Other);
     };

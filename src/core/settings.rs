@@ -13,6 +13,13 @@ use crate::{
     persist::{self, PRIVATE},
 };
 
+/// A firewalld rule KuickShare added: TCP `port` in `zone`, saved and at runtime. Recorded before the rule is added and forgotten only after it is removed, so a crash in between leaves a record of a rule that may be missing (removing it again is harmless), never a rule of ours without a record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirewallRule {
+    pub zone: String,
+    pub port: u16,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -47,6 +54,8 @@ pub struct Settings {
     /// The user has not yet been told that the trusted devices were removed; kept until the shell
     /// acknowledges it, so a restart before the user saw the notice does not lose it.
     pub trusted_devices_reset_notice: bool,
+    /// The firewall rules KuickShare added for receiving: a port change moves them and a reset removes them, and no other rule.
+    pub firewall_rules: Vec<FirewallRule>,
 }
 
 impl Default for Settings {
@@ -69,6 +78,7 @@ impl Default for Settings {
             // A new install has nothing to reset.
             allowed_reset_v1: true,
             trusted_devices_reset_notice: false,
+            firewall_rules: Vec::new(),
         }
     }
 }
@@ -177,6 +187,10 @@ mod tests {
             wifi_auto_join: true,
             allowed_reset_v1: true,
             trusted_devices_reset_notice: true,
+            firewall_rules: vec![FirewallRule {
+                zone: "home".into(),
+                port: 40000,
+            }],
         };
         settings.save(&path).unwrap();
         assert_eq!(Settings::load(&path), settings);
@@ -207,6 +221,24 @@ mod tests {
         assert!(loaded.visible);
         assert!(loaded.hide_when_dnd);
         assert!(!loaded.wifi_auto_join);
+    }
+
+    #[test]
+    fn a_file_without_firewall_rules_keeps_its_values() {
+        let dir = TempDir::new("settings-no-rules");
+        let path = dir.0.join("settings.json");
+        let mut older = serde_json::to_value(Settings {
+            static_port: Some(40000),
+            wifi_upgrade: true,
+            ..Settings::default()
+        })
+        .unwrap();
+        older.as_object_mut().unwrap().remove("firewall_rules");
+        fs::write(&path, older.to_string()).unwrap();
+        let loaded = Settings::load(&path);
+        assert!(loaded.firewall_rules.is_empty());
+        assert_eq!(loaded.static_port, Some(40000));
+        assert!(loaded.wifi_upgrade);
     }
 
     /// REPRO (decision D1): the name+MAC trust list is emptied exactly once on

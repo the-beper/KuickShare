@@ -14,4 +14,5 @@ src/shell/qml/SettingsPage.qml
 src/shell/qml/ShortcutsDialog.qml
 src/shell/qml/ToastStack.qml
 src/shell/qml/TransfersPage.qml
+src/shell/qml/TrustNetworkDialog.qml
 src/shell/qml/WifiRequirementsDialog.qml

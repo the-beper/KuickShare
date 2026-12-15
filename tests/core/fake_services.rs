@@ -4,10 +4,14 @@
 //! Every method call that reaches a fake is logged as `<service>:<member>` (see [`Service`]), so
 //! a test can assert that the daemon only used the read-only calls of the contract. Methods that
 //! would change the machine (AddAndActivateConnection*, ActivateConnection, RequestScan,
-//! StartDiscovery, addPort, Set on Powered/WirelessEnabled, ...) exist on the fakes only to be
-//! logged: they answer with an error and change nothing. Property reads go through zbus's own
-//! `org.freedesktop.DBus.Properties` and are not logged (they are allowed anyway); property
-//! writes have a logging setter.
+//! StartDiscovery, Set on Powered/WirelessEnabled, ...) exist on the fakes only to be
+//! logged: they answer with an error and change nothing. The writes of `TrustNetwork` (firewalld's
+//! addPort and removePort, saved and at runtime, and a profile's Update2) do change the fakes, as
+//! [`FakeSystem::snapshot`] shows, and are logged with their arguments. As on a real system, a
+//! zone written by Update2 reaches firewalld only afterwards, when the test calls
+//! [`FakeSystem::apply_profile_zones`]. Property reads go through
+//! zbus's own `org.freedesktop.DBus.Properties` and are not logged (they are allowed anyway);
+//! property writes have a logging setter.
 //!
 //! A method listed in [`Config::hang`] (for example `"nm:GetDevices"`) never replies, to test the
 //! timeouts. Each service has its own connection, so a hanging method stalls that service only.
@@ -84,6 +88,21 @@ pub struct DeviceCfg {
     pub plugin_missing: bool,
     /// NM_WIFI_DEVICE_CAP_* bit set; 0 means "not reported".
     pub wireless_caps: u32,
+    /// The network the device is on (with `state` 100); `None`: no active connection.
+    pub lan: Option<LanCfg>,
+}
+
+/// An active connection and its saved profile: a WPA2 network on a Wi-Fi device, else a wired one.
+#[derive(Clone, Debug)]
+pub struct LanCfg {
+    pub address: String,
+    pub prefix: u32,
+    pub id: String,
+    pub uuid: String,
+    /// `connection.zone`, which `Update2` writes; empty: the firewall's default zone applies.
+    pub zone: String,
+    /// NMSettingsConnectionFlags.
+    pub flags: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -101,6 +120,11 @@ pub struct NmCfg {
 pub struct FirewalldCfg {
     pub default_zone: String,
     pub zones: Vec<String>,
+    /// Ports open at runtime and in the saved configuration, as (zone, port, protocol).
+    pub ports: Vec<(String, String, String)>,
+    pub saved_ports: Vec<(String, String, String)>,
+    /// The zones NetworkManager put interfaces in, as (interface, zone); an interface not listed, or listed with no zone, is in the default zone.
+    pub interfaces: Vec<(String, String)>,
 }
 
 /// What is on the fake system bus. `None` means the service is absent (its name is not owned).
@@ -109,8 +133,10 @@ pub struct Config {
     pub bluez: Option<BluezCfg>,
     pub nm: Option<NmCfg>,
     pub firewalld: Option<FirewalldCfg>,
-    /// polkit's Authority, answering every CheckAuthorization with "authorized".
+    /// polkit's Authority, answering every CheckAuthorization with "authorized" but for `polkit_challenge`.
     pub polkit: bool,
+    /// Actions polkit would ask the user about: "not authorized, challenge".
+    pub polkit_challenge: Vec<String>,
     /// Log keys (`nm:GetDevices`) of the methods that never reply.
     pub hang: Vec<String>,
 }
@@ -157,13 +183,18 @@ impl Config {
                     firmware_missing: false,
                     plugin_missing: false,
                     wireless_caps: CAP_CIPHER_CCMP | CAP_RSN | CAP_AP | CAP_FREQ_5GHZ,
+                    lan: None,
                 }],
             }),
             firewalld: Some(FirewalldCfg {
                 default_zone: "public".into(),
                 zones: vec!["public".into(), "nm-shared".into()],
+                ports: Vec::new(),
+                saved_ports: Vec::new(),
+                interfaces: Vec::new(),
             }),
             polkit: true,
+            polkit_challenge: Vec::new(),
             hang: Vec::new(),
         }
     }
@@ -171,6 +202,27 @@ impl Config {
     /// A system bus with no service on it at all.
     pub fn empty() -> Self {
         Self::default()
+    }
+
+    /// `healthy`, with the Wi-Fi device on the saved network "Home" (uuid `uuid-home`, no zone of its own, so in the default zone `public`) at 192.168.1.22/24, and the zone `home` known to firewalld.
+    pub fn on_lan() -> Self {
+        let mut cfg = Self::healthy();
+        let wifi = cfg.wifi_mut();
+        wifi.state = 100;
+        wifi.lan = Some(LanCfg {
+            address: "192.168.1.22".into(),
+            prefix: 24,
+            id: "Home".into(),
+            uuid: "uuid-home".into(),
+            zone: String::new(),
+            flags: 0,
+        });
+        cfg.firewalld
+            .as_mut()
+            .expect("no firewalld fake")
+            .zones
+            .push("home".into());
+        cfg
     }
 
     /// The first Wi-Fi device of the NM fake.
@@ -238,6 +290,16 @@ impl Shared {
             .unwrap()
             .firewalld
             .as_ref()
+            .expect("firewalld fake is not configured"))
+    }
+
+    fn firewalld_mut<R>(&self, f: impl FnOnce(&mut FirewalldCfg) -> R) -> R {
+        f(self
+            .cfg
+            .lock()
+            .unwrap()
+            .firewalld
+            .as_mut()
             .expect("firewalld fake is not configured"))
     }
 
@@ -460,6 +522,19 @@ fn nm_device_path(i: usize) -> String {
     format!("/org/freedesktop/NetworkManager/Devices/{i}")
 }
 
+/// The active connection, IPv4 configuration and profile of the device with index `i`, when it has a `LanCfg`.
+fn nm_active_path(i: usize) -> String {
+    format!("/org/freedesktop/NetworkManager/ActiveConnection/{i}")
+}
+
+fn nm_ip4_path(i: usize) -> String {
+    format!("/org/freedesktop/NetworkManager/IP4Config/{i}")
+}
+
+fn nm_profile_path(i: usize) -> String {
+    format!("/org/freedesktop/NetworkManager/Settings/{i}")
+}
+
 struct NmManager(Arc<Shared>);
 
 #[interface(name = "org.freedesktop.NetworkManager")]
@@ -499,6 +574,14 @@ impl NmManager {
     async fn get_permissions(&self) -> HashMap<String, String> {
         self.0.enter("nm:GetPermissions").await;
         self.0.nm(|n| n.permissions.iter().cloned().collect())
+    }
+
+    async fn get_device_by_ip_iface(&self, iface: String) -> fdo::Result<OwnedObjectPath> {
+        self.0.enter("nm:GetDeviceByIpIface").await;
+        self.0
+            .nm(|n| n.devices.iter().position(|d| d.interface == iface))
+            .map(|i| path(&nm_device_path(i)))
+            .ok_or_else(|| fdo::Error::Failed(format!("no device {iface}")))
     }
 
     async fn activate_connection(
@@ -552,6 +635,15 @@ impl NmDevice {
     fn with<R>(&self, f: impl FnOnce(&DeviceCfg) -> R) -> R {
         self.sh.nm(|n| f(&n.devices[self.idx]))
     }
+
+    /// The object `at` gives for this device while it is on a network, else none (`/`).
+    fn on_lan(&self, at: fn(usize) -> String) -> OwnedObjectPath {
+        if self.with(|d| d.lan.is_some()) {
+            path(&at(self.idx))
+        } else {
+            path("/")
+        }
+    }
 }
 
 #[interface(name = "org.freedesktop.NetworkManager.Device")]
@@ -584,6 +676,132 @@ impl NmDevice {
     #[zbus(property)]
     fn nm_plugin_missing(&self) -> bool {
         self.with(|d| d.plugin_missing)
+    }
+
+    #[zbus(property)]
+    fn active_connection(&self) -> OwnedObjectPath {
+        self.on_lan(nm_active_path)
+    }
+
+    #[zbus(property)]
+    fn ip4_config(&self) -> OwnedObjectPath {
+        self.on_lan(nm_ip4_path)
+    }
+}
+
+/// The active connection of the device with this index.
+struct NmActive(usize);
+
+#[interface(name = "org.freedesktop.NetworkManager.Connection.Active")]
+impl NmActive {
+    #[zbus(property)]
+    fn connection(&self) -> OwnedObjectPath {
+        path(&nm_profile_path(self.0))
+    }
+}
+
+struct NmIp4 {
+    sh: Arc<Shared>,
+    idx: usize,
+}
+
+#[interface(name = "org.freedesktop.NetworkManager.IP4Config")]
+impl NmIp4 {
+    #[zbus(property)]
+    fn address_data(&self) -> Vec<HashMap<String, OwnedVariant>> {
+        let (address, prefix) = self.sh.nm(|n| {
+            let lan = n.devices[self.idx]
+                .lan
+                .as_ref()
+                .expect("a device on a network");
+            (lan.address.clone(), lan.prefix)
+        });
+        vec![HashMap::from([
+            ("address".to_string(), ov(address)),
+            ("prefix".to_string(), ov(prefix)),
+        ])]
+    }
+}
+
+/// The saved profile of the connection active on the device with this index.
+struct NmProfile {
+    sh: Arc<Shared>,
+    idx: usize,
+}
+
+impl NmProfile {
+    fn with<R>(&self, f: impl FnOnce(&DeviceCfg, &LanCfg) -> R) -> R {
+        self.sh.nm(|n| {
+            let device = &n.devices[self.idx];
+            f(device, device.lan.as_ref().expect("a device on a network"))
+        })
+    }
+}
+
+#[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
+impl NmProfile {
+    #[zbus(property)]
+    fn flags(&self) -> u32 {
+        self.with(|_, lan| lan.flags)
+    }
+
+    /// Like NetworkManager's: no secrets, and no zone when none is set.
+    async fn get_settings(&self) -> HashMap<String, HashMap<String, OwnedVariant>> {
+        self.sh.enter("nm:GetSettings").await;
+        self.with(|device, lan| {
+            let text = |value: &str| ov(value.to_string());
+            let wifi = device.device_type == 2;
+            let kind = if wifi {
+                "802-11-wireless"
+            } else {
+                "802-3-ethernet"
+            };
+            let mut connection = HashMap::from([
+                ("id".to_string(), text(&lan.id)),
+                ("uuid".to_string(), text(&lan.uuid)),
+                ("type".to_string(), text(kind)),
+            ]);
+            if !lan.zone.is_empty() {
+                connection.insert("zone".to_string(), text(&lan.zone));
+            }
+            let mut settings = HashMap::from([("connection".to_string(), connection)]);
+            if wifi {
+                settings.insert(
+                    "802-11-wireless".to_string(),
+                    HashMap::from([("mode".to_string(), text("infrastructure"))]),
+                );
+                settings.insert(
+                    "802-11-wireless-security".to_string(),
+                    HashMap::from([("key-mgmt".to_string(), text("wpa-psk"))]),
+                );
+            }
+            settings
+        })
+    }
+
+    /// Keeps only the zone of `settings`, the one thing `TrustNetwork` changes.
+    async fn update2(
+        &self,
+        settings: HashMap<String, HashMap<String, OwnedVariant>>,
+        flags: u32,
+        _args: HashMap<String, OwnedVariant>,
+    ) -> HashMap<String, OwnedVariant> {
+        let zone = settings
+            .get("connection")
+            .and_then(|connection| connection.get("zone"))
+            .and_then(|zone| <&str>::try_from(zone).ok())
+            .unwrap_or_default()
+            .to_string();
+        self.sh
+            .enter(&format!("nm:Update2 flags={flags} zone={zone}"))
+            .await;
+        let idx = self.idx;
+        self.sh.nm_mut(|n| {
+            if let Some(lan) = n.devices[idx].lan.as_mut() {
+                lan.zone = zone;
+            }
+        });
+        HashMap::new()
     }
 }
 
@@ -623,6 +841,52 @@ impl FirewalldRoot {
     }
 }
 
+/// firewalld's own error: its message starts with the code, such as `ALREADY_ENABLED`.
+#[derive(Debug, zbus::DBusError)]
+#[zbus(prefix = "org.fedoraproject.FirewallD1")]
+enum FirewalldError {
+    Exception(String),
+}
+
+/// Adds `port`/`protocol` to `zone` in `ports`; one that is there already is refused, as firewalld does.
+fn insert_port(
+    ports: &mut Vec<(String, String, String)>,
+    zone: &str,
+    port: &str,
+    protocol: &str,
+) -> Result<(), FirewalldError> {
+    let rule = (zone.to_string(), port.to_string(), protocol.to_string());
+    if ports.contains(&rule) {
+        return Err(FirewalldError::Exception(format!(
+            "ALREADY_ENABLED: '{port}:{protocol}' already in '{zone}'"
+        )));
+    }
+    ports.push(rule);
+    Ok(())
+}
+
+/// Removes `port`/`protocol` from `zone` in `ports`; one that is not there is refused, as firewalld does.
+fn take_port(
+    ports: &mut Vec<(String, String, String)>,
+    zone: &str,
+    port: &str,
+    protocol: &str,
+) -> Result<(), FirewalldError> {
+    let rule = (zone.to_string(), port.to_string(), protocol.to_string());
+    let before = ports.len();
+    ports.retain(|r| *r != rule);
+    if ports.len() == before {
+        return Err(FirewalldError::Exception(format!(
+            "NOT_ENABLED: '{port}:{protocol}' not in '{zone}'"
+        )));
+    }
+    Ok(())
+}
+
+fn fw_config_zone_path(i: usize) -> String {
+    format!("/org/fedoraproject/FirewallD1/config/zone/{i}")
+}
+
 struct FirewalldZone(Arc<Shared>);
 
 #[interface(name = "org.fedoraproject.FirewallD1.zone")]
@@ -636,13 +900,130 @@ impl FirewalldZone {
     #[zbus(name = "addPort")]
     async fn add_port(
         &self,
-        _zone: String,
-        _port: String,
-        _protocol: String,
-        _timeout: i32,
-    ) -> fdo::Result<String> {
-        self.0.enter("fw:addPort").await;
-        Err(refused("addPort"))
+        zone: String,
+        port: String,
+        protocol: String,
+        timeout: i32,
+    ) -> Result<String, FirewalldError> {
+        self.0
+            .enter(&format!(
+                "fw:addPort {zone} {port}/{protocol} timeout={timeout}"
+            ))
+            .await;
+        self.0
+            .firewalld_mut(|f| insert_port(&mut f.ports, &zone, &port, &protocol))?;
+        Ok(zone)
+    }
+
+    #[zbus(name = "removePort")]
+    async fn remove_port(
+        &self,
+        zone: String,
+        port: String,
+        protocol: String,
+    ) -> Result<String, FirewalldError> {
+        self.0
+            .enter(&format!("fw:removePort {zone} {port}/{protocol}"))
+            .await;
+        self.0
+            .firewalld_mut(|f| take_port(&mut f.ports, &zone, &port, &protocol))?;
+        Ok(zone)
+    }
+
+    /// The zone NetworkManager put the interface in; empty when it named none (the default zone applies).
+    #[zbus(name = "getZoneOfInterface")]
+    async fn get_zone_of_interface(&self, iface: String) -> String {
+        self.0.enter("fw:getZoneOfInterface").await;
+        self.0.firewalld(|f| {
+            f.interfaces
+                .iter()
+                .find(|(i, _)| *i == iface)
+                .map(|(_, zone)| zone.clone())
+                .unwrap_or_default()
+        })
+    }
+
+    /// The runtime settings of `zone`: its target and ports, all the daemon reads.
+    #[zbus(name = "getZoneSettings2")]
+    async fn get_zone_settings2(&self, zone: String) -> HashMap<String, OwnedVariant> {
+        self.0.enter("fw:getZoneSettings2").await;
+        let ports: Vec<(String, String)> = self.0.firewalld(|f| {
+            f.ports
+                .iter()
+                .filter(|(z, ..)| *z == zone)
+                .map(|(_, port, protocol)| (port.clone(), protocol.clone()))
+                .collect()
+        });
+        HashMap::from([
+            ("target".to_string(), ov("default".to_string())),
+            (
+                "ports".to_string(),
+                OwnedVariant::try_from(Variant::Array(zbus::Array::from(ports)))
+                    .expect("array of pairs"),
+            ),
+        ])
+    }
+}
+
+struct FirewalldConfig(Arc<Shared>);
+
+#[interface(name = "org.fedoraproject.FirewallD1.config")]
+impl FirewalldConfig {
+    #[zbus(name = "getZoneByName")]
+    async fn get_zone_by_name(&self, zone: String) -> Result<OwnedObjectPath, FirewalldError> {
+        self.0
+            .enter(&format!("fw:config.getZoneByName {zone}"))
+            .await;
+        self.0
+            .firewalld(|f| f.zones.iter().position(|z| *z == zone))
+            .map(|i| path(&fw_config_zone_path(i)))
+            .ok_or_else(|| FirewalldError::Exception(format!("INVALID_ZONE: {zone}")))
+    }
+}
+
+/// The saved configuration of one zone.
+struct FirewalldConfigZone {
+    sh: Arc<Shared>,
+    zone: String,
+}
+
+#[interface(name = "org.fedoraproject.FirewallD1.config.zone")]
+impl FirewalldConfigZone {
+    #[zbus(name = "addPort")]
+    async fn add_port(&self, port: String, protocol: String) -> Result<(), FirewalldError> {
+        self.sh
+            .enter(&format!(
+                "fw:config.zone.addPort {} {port}/{protocol}",
+                self.zone
+            ))
+            .await;
+        self.sh
+            .firewalld_mut(|f| insert_port(&mut f.saved_ports, &self.zone, &port, &protocol))
+    }
+
+    #[zbus(name = "removePort")]
+    async fn remove_port(&self, port: String, protocol: String) -> Result<(), FirewalldError> {
+        self.sh
+            .enter(&format!(
+                "fw:config.zone.removePort {} {port}/{protocol}",
+                self.zone
+            ))
+            .await;
+        self.sh
+            .firewalld_mut(|f| take_port(&mut f.saved_ports, &self.zone, &port, &protocol))
+    }
+
+    /// Single ports only: no test saves a range.
+    #[zbus(name = "queryPort")]
+    async fn query_port(&self, port: String, protocol: String) -> bool {
+        self.sh
+            .enter(&format!(
+                "fw:config.zone.queryPort {} {port}/{protocol}",
+                self.zone
+            ))
+            .await;
+        let rule = (self.zone.clone(), port, protocol);
+        self.sh.firewalld(|f| f.saved_ports.contains(&rule))
     }
 }
 
@@ -664,7 +1045,14 @@ impl PolkitAuthority {
                 "polkit:CheckAuthorization flags={flags} action={action_id}"
             ))
             .await;
-        (true, false, HashMap::new())
+        let challenge = self
+            .0
+            .cfg
+            .lock()
+            .unwrap()
+            .polkit_challenge
+            .contains(&action_id);
+        (!challenge, challenge, HashMap::new())
     }
 }
 
@@ -791,6 +1179,38 @@ impl FakeSystem {
     pub fn snapshot(&self) -> String {
         format!("{:?}", self.shared.cfg.lock().unwrap())
     }
+
+    /// What NetworkManager does after an Update2 of an active profile has returned: it moves the interface to the profile's zone in firewalld, which announces `ZoneOfInterfaceChanged`.
+    pub async fn apply_profile_zones(&self) {
+        let moved: Vec<(String, String)> = self.shared.nm(|n| {
+            n.devices
+                .iter()
+                .filter_map(|d| Some((d.interface.clone(), d.lan.as_ref()?.zone.clone())))
+                .collect()
+        });
+        self.shared.firewalld_mut(|f| {
+            for (iface, zone) in &moved {
+                f.interfaces.retain(|(i, _)| i != iface);
+                f.interfaces.push((iface.clone(), zone.clone()));
+            }
+        });
+        let firewalld = self
+            .conns
+            .get(&Service::Firewalld)
+            .expect("firewalld fake is not running");
+        for (iface, zone) in &moved {
+            firewalld
+                .emit_signal(
+                    None::<()>,
+                    "/org/fedoraproject/FirewallD1",
+                    "org.fedoraproject.FirewallD1.zone",
+                    "ZoneOfInterfaceChanged",
+                    &(zone.as_str(), iface.as_str()),
+                )
+                .await
+                .expect("ZoneOfInterfaceChanged");
+        }
+    }
 }
 
 impl Drop for FakeSystem {
@@ -826,9 +1246,14 @@ fn builder_for(sh: &Arc<Shared>, address: &str, service: Service) -> Builder<'st
             b
         }
         Service::NetworkManager => {
-            let devices: Vec<u32> = sh.nm(|n| n.devices.iter().map(|d| d.device_type).collect());
+            let devices: Vec<(u32, bool)> = sh.nm(|n| {
+                n.devices
+                    .iter()
+                    .map(|d| (d.device_type, d.lan.is_some()))
+                    .collect()
+            });
             let mut b = builder.serve_at(NM_PATH, NmManager(sh.clone()));
-            for (idx, kind) in devices.into_iter().enumerate() {
+            for (idx, (kind, on_lan)) in devices.into_iter().enumerate() {
                 let p = nm_device_path(idx);
                 b = b.serve_at(
                     p.clone(),
@@ -846,12 +1271,47 @@ fn builder_for(sh: &Arc<Shared>, address: &str, service: Service) -> Builder<'st
                         },
                     );
                 }
+                if on_lan {
+                    b = b
+                        .serve_at(nm_active_path(idx), NmActive(idx))
+                        .serve_at(
+                            nm_ip4_path(idx),
+                            NmIp4 {
+                                sh: sh.clone(),
+                                idx,
+                            },
+                        )
+                        .serve_at(
+                            nm_profile_path(idx),
+                            NmProfile {
+                                sh: sh.clone(),
+                                idx,
+                            },
+                        );
+                }
             }
             b
         }
-        Service::Firewalld => builder
-            .serve_at("/org/fedoraproject/FirewallD1", FirewalldRoot(sh.clone()))
-            .serve_at("/org/fedoraproject/FirewallD1", FirewalldZone(sh.clone())),
+        Service::Firewalld => {
+            let zones: Vec<String> = sh.firewalld(|f| f.zones.clone());
+            let mut b = builder
+                .serve_at("/org/fedoraproject/FirewallD1", FirewalldRoot(sh.clone()))
+                .serve_at("/org/fedoraproject/FirewallD1", FirewalldZone(sh.clone()))
+                .serve_at(
+                    "/org/fedoraproject/FirewallD1/config",
+                    FirewalldConfig(sh.clone()),
+                );
+            for (i, zone) in zones.into_iter().enumerate() {
+                b = b.serve_at(
+                    fw_config_zone_path(i),
+                    FirewalldConfigZone {
+                        sh: sh.clone(),
+                        zone,
+                    },
+                );
+            }
+            b
+        }
         Service::Polkit => builder.serve_at(
             "/org/freedesktop/PolicyKit1/Authority",
             PolkitAuthority(sh.clone()),

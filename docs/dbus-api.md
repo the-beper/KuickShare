@@ -100,7 +100,8 @@ Bluetooth devices are listed only while `WifiUpgrade` is on, can be sent to but 
 | `ForgetAllowed` | `(s name, s mac)` | Remove an entry from the list; unknown entries are ignored | none |
 | `AllowedDevices` | `() -> s` | Always-accepted devices, JSON (see [Always-accepted devices](#always-accepted-devices)) | none |
 | `MakeVisibleFor` | `(u seconds)` | Be visible for `seconds` even when `Visible` is false (capped at 24 h; 0 cancels). Not persisted; setting `Visible`, `ResetSettings` or a core restart ends it. `VisibleUntil` reports the end. The window keeps running while `Suspended` (the computer stays hidden) | none |
-| `ResetSettings` | `()` | Put every persisted property back to its default and restart sharing. This also takes back the firewall consent (`InsecureHotspotAllowed` becomes `false`). The always-accepted list and the `TrustedDevicesReset` notice are kept; `Suspended` follows Do Not Disturb again (`HideWhenDnd`) | A transfer is in progress; restart failed (settings are put back) |
+| `TrustNetwork` | `(s uuid, b trusted)` | Trust the current network for receiving (`true`), or keep it public (`false`). `uuid` is the one of [`LanReceive`](#lanreceive); the network is read again and must still be that one. `true` fixes a port when `StaticPort` is `0` (`StaticPort` changes and sharing restarts), opens the transfer port and 47891 in firewalld's `home` zone and writes `home` as the profile's zone. `false` writes `public` to the profile and leaves the rules, which other networks in `home` may use. Steps, records and ordering: [architecture.md](architecture.md#firewall-and-trusted-networks). firewalld and NetworkManager may each show a polkit prompt; the call is bounded at 100 s and a restart for the fixed port is never cut, so the reply waits for it. Afterwards, after an error too, `LanReceive` and `StaticPort` are read again and announced when they changed. The `LanReceive` of the reply can still show the old state: `PropertiesChanged` brings the new one. Any client of the session bus can call it ([threat model](architecture.md#threat-model)) | [Trust errors](#trust-errors) |
+| `ResetSettings` | `()` | Put every persisted property back to its default and restart sharing. This also takes back the firewall consent (`InsecureHotspotAllowed` becomes `false`), and removes the firewall rules KuickShare recorded (`firewall_rules`) in a task of its own, which the call does not wait for; one that cannot be removed is logged and stays recorded, as for a `StaticPort` of `0`. Networks stay in the zone `TrustNetwork` wrote. `LanReceive` is read again for the new port before the call returns. The always-accepted list and the `TrustedDevicesReset` notice are kept; `Suspended` follows Do Not Disturb again (`HideWhenDnd`) | A transfer is in progress; restart failed (settings are put back) |
 | `Quit` | `()` | Stop the service the way a SIGTERM reaches it: the engine first, then the Wi-Fi cleanup, then the process ends and the bus name goes. The shell asks before it quits itself, so the tray disappears with the whole app | none |
 
 `Cancel` only fails when the service is not running; an unknown or already finished `id` is not reported as an error (inferred from the code, which has no check for it).
@@ -135,15 +136,30 @@ The `consent` value is a guard against stale prompts, not a secret: every client
 
 One direction usable, or something that could not be checked, is not an error: the setting is saved and the shell shows a warning.
 
+### Trust errors
+
+`TrustNetwork` fails with these errors. The message is the core's English sentence; the shell shows its own translated one for the five names under `io.github.the_beper.KuickShare1.Error`.
+
+| Error | Meaning | Left changed |
+|---|---|---|
+| `io.github.the_beper.KuickShare1.Error.NetworkChanged` | `uuid` is not the current network's, or there is none: no network to judge, or a hotspot or temporary link | nothing |
+| `io.github.the_beper.KuickShare1.Error.NoPassword` | `true` for an open Wi-Fi network (no key, or Enhanced Open), which anyone can set up under the same name, or a WEP one, static or dynamic (`key-mgmt` `none` or `ieee8021x`), whose keys can be broken | nothing |
+| `io.github.the_beper.KuickShare1.Error.Busy` | `true` with `StaticPort` `0` while a transfer runs: fixing the port would restart sharing | nothing |
+| `io.github.the_beper.KuickShare1.Error.FirewallDenied` | polkit, or the user at its prompt, refused a change of firewalld, or the read of the saved zone before it, which needs the same action (`org.fedoraproject.FirewallD1.config`) | a port fixed by the call and the rules added before the refusal (recorded); the profile is untouched |
+| `io.github.the_beper.KuickShare1.Error.ProfileDenied` | polkit, or the user at its prompt, refused writing the profile | the rules, recorded, in `home`, where every network already in that zone gets them |
+| `org.freedesktop.DBus.Error.InvalidArgs` | A profile NetworkManager does not keep (flagged volatile or external; an unsaved or generated one is saved to disk by `Update2`) or a `kuickshare-*` one; or `true` while `home` is the firewall's default zone, where every network without a zone of its own would accept transfers | nothing |
+| `org.freedesktop.DBus.Error.Failed` | Anything else: no answer within 100 s, `settings.json` cannot be written (checked before a port is fixed and before each new rule is looked up in the saved zone), no free port in 29400-29449, a fixed `StaticPort` the service could not bind at start (`port` of `LanReceive` differs), a read or a change that failed; a saved rule left by a failed runtime add whose undo failed too stays recorded | what was done before the failure; `LanReceive` shows the result |
+
 ## Properties
 
-All properties are read-write except `VisibleUntil`, `WifiUpgrade`, `InsecureHotspotAllowed`, `TrustedDevicesReset`, `TransferBusy` and `Version`. Persisted ones are saved to `~/.config/kuickshare/settings.json` (JSON keys in snake case, e.g. `history_keep_days`); a partial or missing file falls back to the defaults, an unparsable one is moved to `settings.json.bak`.
+All properties are read-write except `VisibleUntil`, `WifiUpgrade`, `InsecureHotspotAllowed`, `TrustedDevicesReset`, `TransferBusy`, `LanReceive` and `Version`. Persisted ones are saved to `~/.config/kuickshare/settings.json` (JSON keys in snake case, e.g. `history_keep_days`); a partial or missing file falls back to the defaults, an unparsable one is moved to `settings.json.bak`.
 
 | Property | Type | Default | Persisted | Effect and errors |
 |---|---|---|---|---|
 | `DeviceName` | `s` | machine hostname (`Unknown device` if unreadable) | yes | Name shown to other devices. Trimmed and cut to 64 bytes (at a character boundary); empty restores the default. Restarts sharing; fails during a transfer. A value equal to the current one does nothing |
 | `DownloadDir` | `s` | `""` (the library default, the XDG download directory) | yes | Trimmed; created if missing (fails if it cannot be). Applied immediately, no restart |
-| `StaticPort` | `u` | `0` (random port at each start) | yes | `0` or 1024-65535, else an error. Restarts sharing; fails during a transfer, or if the port cannot be bound (settings go back to the previous value) |
+| `StaticPort` | `u` | `0` (random port at each start) | yes | `0` or 1024-65535, else an error. Restarts sharing; fails during a transfer, or if the port cannot be bound (settings go back to the previous value). `LanReceive` is read again for the new port before the write returns. After a change, in a task of its own, the firewall rules KuickShare recorded move to a new fixed port (opened first in every zone with a recorded rule, 47891's included) and are removed with `0`, 47891's included; one that cannot be moved is logged and stays recorded, and is retried later ([when](architecture.md#ports-and-retries)). When the service starts, or restarts for another setting, a fixed port that cannot be bound (in use, or not allowed) gives a random one and a warning in the log; `port` of `LanReceive` then differs from this value, the shell shows a warning and disables Trust, and `TrustNetwork` fails. `TrustNetwork` sets it when it is `0` |
+| `LanReceive` | `a{ss}` | `state` `none`, `port` `0` | no | Read-only. Whether devices on the LAN can send to this computer, as read without a prompt: see [LanReceive](#lanreceive). Read again when the service starts or restarts, 1 s after NetworkManager or firewalld last announced a change, after the rules moved, and before `TrustNetwork`, a `StaticPort` write and `ResetSettings` return; not while a hotspot, a join or a LAN offer of KuickShare holds the link, so a reply given then carries the earlier value, and the read follows once the link is free. Announced with `PropertiesChanged` when it changes |
 | `Visible` | `b` | `true` | yes | Visible to nearby devices. The effective state is `(Visible or a temporary visibility) and not Suspended` |
 | `VisibleUntil` | `x` | `0` | no | Unix seconds when the temporary visibility from `MakeVisibleFor` ends; `0` when none is active. Read-only, not persisted. The window keeps running while `Suspended` |
 | `Suspended` | `b` | `false` | no | Hides the computer without changing `Visible`. The core sets it while Do Not Disturb is on and `HideWhenDnd` too |
@@ -164,6 +180,31 @@ All properties are read-write except `VisibleUntil`, `WifiUpgrade`, `InsecureHot
 
 `ResetSettings` emits `PropertiesChanged` for every property it resets *(not run against a real client)*.
 
+### LanReceive
+
+The network judged is the one a LAN upgrade would be offered on: an activated Ethernet or Wi-Fi device with a private IPv4 address (the rule is under LAN sessions in [wifi-direct.md](wifi-direct.md#behaviour)). The zone is read from firewalld only after polkit says `org.fedoraproject.FirewallD1.info` and `org.fedoraproject.FirewallD1.config.info` need no prompt, and each read is bounded at 5 s. All six keys are always there.
+
+| Key | Meaning |
+|---|---|
+| `state` | One of the states below |
+| `network` | Name of the NetworkManager profile (`connection.id`), plain text: control and invisible format characters and `<` `>` removed, at most 64 characters. Empty with `none` |
+| `uuid` | The profile's uuid, the argument of `TrustNetwork`. Empty with `none` |
+| `zone` | The firewalld zone that applies to the device (the profile's own, else the default zone); empty when it was not read |
+| `port` | The TCP port the service listens on, in decimal |
+| `wired` | `true` for an Ethernet profile, which can serve every wired network the computer is plugged into; else `false` |
+
+| `state` | Meaning |
+|---|---|
+| `none` | No network of the user's to judge: no network, several on different networks with the default route on none, a hotspot or temporary link of KuickShare, an access-point, ad-hoc or mesh profile, or the service is not running |
+| `open` | The zone lets the port in: its target is `ACCEPT`, or a TCP port or range of its runtime settings holds the port. Services in the zone are not looked at |
+| `port_closed` | The zone is not refused but does not let the port in |
+| `undecided` | The zone is refused (`public`, `external`, `dmz`, `block`, `drop`) and the profile names no zone of its own: the default zone applies |
+| `untrusted` | The zone is refused and written in the profile |
+| `no_firewalld` | firewalld is not running, or a Flatpak sandbox hides it. Another firewall is not looked at |
+| `unknown` | polkit would ask before the zones can be read (`network` and `uuid` are set, and `TrustNetwork` may still be called), or a read failed or took more than 5 s |
+
+More states may be added: treat an unknown one as `unknown`.
+
 ## Signals
 
 | Signal | Signature | Emitted when |
@@ -174,10 +215,10 @@ All properties are read-write except `VisibleUntil`, `WifiUpgrade`, `InsecureHot
 | `PairingCode` | `(s code, s peer)` | A pairing needs confirmation. `code` is 8 digits formatted `1234 5678`, derived from the handshake; compare it with the other screen, then call `ConfirmPairing` |
 | `PairingFinished` | `(b ok, s peer, s message)` | A pairing ended. `message` is empty on success |
 | `TrustedChanged` | `()` | The paired computers list changed (pairing completed or `Unpair`) |
-| `WifiUpgradeBlocked` | `(s reason)` | The firewall did not allow the computer's hotspot, so the transfer stays on its first channel (Bluetooth, very slow). `reason`: `firewall_denied` (firewalld is running but refused to open the port, or failed in another way) or `firewall_missing` (firewalld is not running or not reachable). More codes may be added, so treat an unknown one as a refusal. Not emitted when the session consent let the hotspot start in an open zone. The shell offers that consent in a box ([wifi-direct.md](wifi-direct.md#requirements)) |
+| `WifiUpgradeBlocked` | `(s reason)` | The transfer stays on its first channel (Bluetooth, very slow). `reason`: `firewall_denied` (firewalld is running but refused to open the port of the computer's hotspot, or failed in another way), `firewall_missing` (firewalld is not running or not reachable), or `wifi_in_use` (the hotspot, or joining the phone's network for a send, would replace the computer's Wi-Fi connection: [Trusted Wi-Fi](wifi-direct.md#requirements)). More codes may be added, so treat an unknown one as a refusal. The first two are not emitted when the session consent let the hotspot start in an open zone; the shell offers that consent in a box ([wifi-direct.md](wifi-direct.md#requirements)), not for `wifi_in_use`, which no consent changes |
 | `WifiRequirementsChanged` | `(s report_json)` | A check of `WifiRequirements` ended with a different result: the capabilities, the rows, `packaging`, `core_version` or `ttl_ms` differ from the previous report; the time of the check does not count, so a repeat of the same result is silent. `report_json` is the same document `WifiRequirements` returns. A check starts by itself, after a pause, when a service the report looks at appears or vanishes, a Bluetooth or Wi-Fi state changes, or the hotspot or firewall showed how they work ([what triggers it](wifi-direct.md#when-the-report-is-refreshed)). Not emitted for the first report the core builds (whoever asked for it has it), and nothing refreshes before a first report was asked for, so a client that starts later reads the current one with `WifiRequirements` |
 
-A restart of sharing (name, port, reset) forgets the discovered devices without emitting `DeviceLost`; discovery continues if it was on.
+A restart of sharing (name, port, reset, `TrustNetwork` fixing a port) forgets the discovered devices without emitting `DeviceLost`; discovery continues if it was on.
 
 ### TransferUpdated
 
@@ -375,7 +416,16 @@ Pairing and paired-computer checks use a separate fixed TCP port (see [architect
 
 ## How the shell uses it
 
-The core now owns the desktop legs (tray, notifications, Do Not Disturb), so the shell's use of the interface is much smaller: `src/shell/corebridge.cpp` starts `kuickshared` detached (through the Flatpak portal or `startDetached`), watches the bus name for owner changes, reads all properties and the three JSON lists when the core appears, and subscribes to all the signals. The parts of the window that answer an incoming transfer (the Transfers page rows, the toast) use `AnswerTransfer` with the `consent` of the latest event, and get `answerRefused`/`answerNotApplied` back when an answer cannot apply. It shows the `TrustedDevicesReset` notice until `AcknowledgeTrustedDevicesReset`, and shows a box on `WifiUpgradeBlocked` that offers the session consent through `RequestWifiUpgrade`. It asks `WifiRequirements` (without `force_refresh` when the Preferences page opens or the core appears, after a change of the switch, and when the requirements dialog opens with no report or an out-of-date one; with it on the dialog's Refresh button), applies `WifiRequirementsChanged` at once, reads the document with its own limits and never judges the services itself, and treats `RequirementsBlocked` as a refusal of the switch. It reloads the paired computers on `TrustedChanged`, calls `HistorySize` after a transfer ends to warn about a big history, sets `WindowOpen` while the window shows, and stops discovery 30 seconds after the Send page is left. Its `Start service` button kills a stuck core by its pid file and starts a new one, and whole-app quits end with a `Quit` call. The prompts, the notices and the Do Not Disturb state are handled inside the core (see the [process model](architecture.md#process-model)); the shell only carries what a user reads and clicks in its own window.
+The core owns the desktop legs (tray, notifications, Do Not Disturb), so the shell uses little of the interface (`src/shell/corebridge.cpp`):
+
+- Start and connection: starts `kuickshared` detached (through the Flatpak portal or `startDetached`), watches the bus name for owner changes, reads all properties and the three JSON lists when the core appears, and subscribes to all the signals. Its `Start service` button kills a stuck core by its pid file and starts a new one, and whole-app quits end with a `Quit` call.
+- Transfers: the Transfers page rows and the toast use `AnswerTransfer` with the `consent` of the latest event, and get `answerRefused`/`answerNotApplied` back when an answer cannot apply. It calls `HistorySize` after a transfer ends to warn about a big history.
+- Notices and boxes: shows the `TrustedDevicesReset` notice until `AcknowledgeTrustedDevicesReset`, and a box on `WifiUpgradeBlocked` that offers the session consent through `RequestWifiUpgrade` (not for `wifi_in_use`).
+- Receiving on the network: follows `LanReceive` through `PropertiesChanged` (a box for `undecided` and `port_closed`, a row in Preferences, Trust disabled while `port` differs from a non-zero `StaticPort`) and calls `TrustNetwork` ([shell side](architecture.md#inside-the-shell)).
+- Wi-Fi requirements: asks `WifiRequirements` without `force_refresh` when the Preferences page opens or the core appears, after a change of the switch, and when the requirements dialog opens with no report or an out-of-date one; with it on the dialog's Refresh button. It applies `WifiRequirementsChanged` at once, reads the document with its own limits, never judges the services itself, and treats `RequirementsBlocked` as a refusal of the switch.
+- Other: reloads the paired computers on `TrustedChanged`, sets `WindowOpen` while the window shows, and stops discovery 30 seconds after the Send page is left.
+
+The prompts, the notices and the Do Not Disturb state are handled inside the core (see the [process model](architecture.md#process-model)); the shell only carries what a user reads and clicks in its own window.
 
 ## Guaranteed by tests
 
@@ -387,6 +437,8 @@ The core now owns the desktop legs (tray, notifications, Do Not Disturb), so the
 - history retention removes old entries from the answer and from the file; `HistorySize`, `RemoveHistory` and `ClearHistory` work; entries without `uid` get one
 - `ForgetAllowed` accepts an unknown entry; `Accept`, `Decline` and `AllowDevice` fail as unknown methods; a write to `WifiUpgrade` fails and changes nothing
 - `JoinNetwork` fails for a transfer id without stored credentials
+- against fake NetworkManager, firewalld and polkit services: `LanReceive` is read in the background with polkit checks that cannot prompt and no write; `TrustNetwork` with another `uuid` fails with `NetworkChanged` and changes nothing; with the current one it fixes a port, adds both ports to `home`, writes `home` with `Update2` and records both rules in `settings.json`; `LanReceive` is still `undecided` when the call returns, and becomes `open` in `home` after the fake firewalld emits `ZoneOfInterfaceChanged`
+- a `StaticPort` write returns with `port` of `LanReceive` already on the new port
 - the live introspection of the interface equals the committed XML (members and their order, argument names, signatures, access, annotations); a mismatch names the first differing line and the command that rewrites the file
 
 `ScanBluetooth` and the refusal of `ble:` ids for pairing and sending are checked, but the tests cannot do Bluetooth. Transfers, discovery and pairing are not exercised through D-Bus by these tests; pairing has loopback tests in `src/core/trust.rs`.
@@ -405,4 +457,4 @@ A test in `src/core/dbus.rs` keeps `src/core/dbus-payloads.txt` equal to the key
 
 `tests/shell/corebridge_contract_test.cpp` runs `CoreBridge` against a fake core built from the same XML, which fails the test on an unknown member, on a call whose argument types differ from the XML (the static check above counts arguments, not types), and on a Set with another type or of a read-only property. It also checks what the shell does with the replies, errors and signals the fake sends, and that the payloads its fake sends (`thePayloadsAreTheCores`) have exactly the keys and types of `src/core/dbus-payloads.txt`.
 
-`tests/shell/corebridge_daemon_test.cpp` runs `CoreBridge` against the real daemon and checks that the JSON of `History`, `TrustedDevices`, `AllowedDevices` and `WifiRequirements` and the error names of `AnswerTransfer` are what the shell parses and classifies, and that the core accepts every property write of the bridge. The values of the `a{sv}` payloads of `TransferUpdated` and `DeviceFound` are not checked against the daemon, which only sends them for a phone or a peer on the network; their keys and types are checked against the code that builds them, through `src/core/dbus-payloads.txt`, as described above.
+`tests/shell/corebridge_daemon_test.cpp` runs `CoreBridge` against the real daemon and checks that the JSON of `History`, `TrustedDevices`, `AllowedDevices` and `WifiRequirements`, the `a{ss}` of `LanReceive` (without a system bus, so only its types and a state that offers nothing) and the error names of `AnswerTransfer` are what the shell parses and classifies, and that the core accepts every property write of the bridge. The error names of `TrustNetwork` are checked in `src/core/dbus.rs` and, on the shell's side, against the fake core. The values of the `a{sv}` payloads of `TransferUpdated` and `DeviceFound` are not checked against the daemon, which only sends them for a phone or a peer on the network; their keys and types are checked against the code that builds them, through `src/core/dbus-payloads.txt`, as described above.
