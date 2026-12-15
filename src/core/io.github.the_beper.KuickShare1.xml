@@ -77,6 +77,10 @@
       <arg name="force_refresh" type="b" direction="in"/>
       <arg type="s" direction="out"/>
     </method>
+    <method name="TrustNetwork">
+      <arg name="uuid" type="s" direction="in"/>
+      <arg name="trusted" type="b" direction="in"/>
+    </method>
     <method name="ResetSettings">
     </method>
     <method name="Quit">
@@ -117,6 +121,7 @@
     <property name="HistoryEnabled" type="b" access="readwrite"/>
     <property name="HistoryKeepDays" type="u" access="readwrite"/>
     <property name="InsecureHotspotAllowed" type="b" access="read"/>
+    <property name="LanReceive" type="a{ss}" access="read"/>
     <property name="StaticPort" type="u" access="readwrite"/>
     <property name="Suspended" type="b" access="readwrite"/>
     <property name="TransferBusy" type="b" access="read"/>

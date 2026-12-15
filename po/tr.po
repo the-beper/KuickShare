@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kuickshare 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 22:18+0000\n"
+"POT-Creation-Date: 2026-12-15 17:58+0000\n"
 "PO-Revision-Date: 2026-10-25 22:10+0300\n"
 "Last-Translator: dosulu <eray.ulu@tutamail.com>\n"
 "Language-Team: Turkish\n"
@@ -16,14 +16,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/core/desktop.rs:90 src/core/desktop.rs:1300 src/shell/corebridge.cpp:772
+#: src/core/desktop.rs:90 src/core/desktop.rs:1300 src/shell/corebridge.cpp:819
 msgid ""
 "The offer has too many files. Ask the sender to send fewer files at once"
 msgstr ""
 "Teklif çok fazla dosya içeriyor. Göndericiden bir seferde daha az dosya "
 "göndermesini isteyin"
 
-#: src/core/desktop.rs:94 src/core/desktop.rs:1305 src/shell/corebridge.cpp:775
+#: src/core/desktop.rs:94 src/core/desktop.rs:1305 src/shell/corebridge.cpp:822
 msgid ""
 "There is not enough free space in the download folder. Free some space or "
 "choose another download folder in Preferences"
@@ -31,7 +31,7 @@ msgstr ""
 "İndirilenler klasöründe yeterli boş alan yok. Biraz alan açın veya "
 "Tercihler’den başka bir indirilenler klasörü seçin"
 
-#: src/core/desktop.rs:98 src/core/desktop.rs:1311 src/shell/corebridge.cpp:778
+#: src/core/desktop.rs:98 src/core/desktop.rs:1311 src/shell/corebridge.cpp:825
 msgid ""
 "The download folder cannot be used. Choose another download folder in "
 "Preferences"
@@ -40,7 +40,7 @@ msgstr ""
 "klasörü seçin"
 
 #: src/core/desktop.rs:101 src/core/desktop.rs:1317
-#: src/shell/corebridge.cpp:781
+#: src/shell/corebridge.cpp:828
 msgid ""
 "A file name in the offer cannot be saved. Ask the sender to rename the file "
 "and send it again"
@@ -49,13 +49,13 @@ msgstr ""
 "adlandırıp yeniden göndermesini isteyin"
 
 #: src/core/desktop.rs:104 src/core/desktop.rs:1322 src/core/desktop.rs:1326
-#: src/shell/corebridge.cpp:784
+#: src/shell/corebridge.cpp:831
 msgid "The offer is malformed. Ask the sender to try again"
 msgstr ""
 "Teklif hatalı biçimlendirilmiş. Göndericiden yeniden denemesini isteyin"
 
 #: src/core/desktop.rs:107 src/core/desktop.rs:1331
-#: src/shell/corebridge.cpp:787
+#: src/shell/corebridge.cpp:834
 msgid ""
 "This kind of offer is not supported. Ask the sender to send files, a text, a "
 "link or a Wi-Fi network separately"
@@ -64,7 +64,7 @@ msgstr ""
 "bağlantıyı veya bir Wi-Fi ağını ayrı ayrı göndermesini isteyin"
 
 #: src/core/desktop.rs:113 src/core/desktop.rs:1337
-#: src/shell/corebridge.cpp:790
+#: src/shell/corebridge.cpp:837
 msgid ""
 "The offer was refused for an unknown reason. Ask the sender to try again"
 msgstr ""
@@ -273,7 +273,7 @@ msgctxt "@action:inmenu"
 msgid "Visible for 10 minutes"
 msgstr "10 dakika görünür"
 
-#: src/core/tray.rs:195 src/shell/qml/Main.qml:477
+#: src/core/tray.rs:195 src/shell/qml/Main.qml:550
 msgctxt "@action:inmenu"
 msgid "Preferences"
 msgstr "Tercihler"
@@ -339,23 +339,43 @@ msgstr ""
 "Bağlantı kurulamadı. Ağın menzilde olduğunu ve Wi-Fi’ın açık olduğunu "
 "denetleyip yeniden deneyin"
 
-#: src/shell/corebridge.cpp:91
+#: src/shell/corebridge.cpp:99
 msgid "The sharing service is not responding. Restart KuickShare and try again"
 msgstr ""
 "Paylaşım servisi yanıt vermiyor. KuickShare’ı yeniden başlatın ve yeniden "
 "deneyin"
 
-#: src/shell/corebridge.cpp:93
+#: src/shell/corebridge.cpp:101
 msgid "The sharing service is not running. Restart KuickShare and try again"
 msgstr ""
 "Paylaşım servisi çalışmıyor. KuickShare’ı yeniden başlatın ve yeniden deneyin"
 
-#: src/shell/corebridge.cpp:97
+#: src/shell/corebridge.cpp:105
 msgid ""
 "Something went wrong. Try again, and look in the log if it keeps happening"
 msgstr "Bir şeyler ters gitti. Yeniden deneyin; sorun sürerse günlüğe bakın"
 
-#: src/shell/corebridge.cpp:105
+#: src/shell/corebridge.cpp:114
+msgid "The firewall did not allow the change"
+msgstr "Güvenlik duvarı bu değişikliğe izin vermedi"
+
+#: src/shell/corebridge.cpp:117
+msgid "NetworkManager did not allow changing “%1”"
+msgstr "NetworkManager “%1” değiştirilmesine izin vermedi"
+
+#: src/shell/corebridge.cpp:120
+msgid "A network without a password can’t be trusted"
+msgstr "Parolasız bir ağa güvenilemez"
+
+#: src/shell/corebridge.cpp:123
+msgid "The network changed. Try again"
+msgstr "Ağ değişti. Yeniden deneyin"
+
+#: src/shell/corebridge.cpp:126
+msgid "Wait for the transfer to end"
+msgstr "Aktarımın bitmesini bekleyin"
+
+#: src/shell/corebridge.cpp:152
 msgctxt ""
 "@info reason the desktop's Background portal shows when it asks to allow the "
 "start at login"
@@ -363,7 +383,7 @@ msgid "Starts KuickShare hidden at login, so it can receive files"
 msgstr ""
 "KuickShare oturum açıldığında gizli olarak başlar, böylece dosya alabilir"
 
-#: src/shell/corebridge.cpp:139
+#: src/shell/corebridge.cpp:186
 msgid ""
 "Start at login needs the desktop’s Background portal (xdg-desktop-portal), "
 "which did not answer. Install or start it, then try again"
@@ -372,7 +392,7 @@ msgstr ""
 "portal) gerektirir ve bu portal yanıt vermedi. Kurun veya başlatın, ardından "
 "yeniden deneyin"
 
-#: src/shell/corebridge.cpp:142
+#: src/shell/corebridge.cpp:189
 msgid ""
 "Start at login is off: the desktop does not allow KuickShare to run in the "
 "background. Allow it with: flatpak permission-set background background %1 "
@@ -382,57 +402,57 @@ msgstr ""
 "çalışmasına izin vermiyor. Buna izin vermek için: flatpak permission-set "
 "background background %1 yes"
 
-#: src/shell/corebridge.cpp:145
+#: src/shell/corebridge.cpp:192
 msgid "Could not change Start at login. Try again"
 msgstr "Oturum açıldığında başlatma ayarı değiştirilemedi. Yeniden deneyin"
 
-#: src/shell/corebridge.cpp:751
+#: src/shell/corebridge.cpp:798
 msgid "This transfer is no longer waiting for an answer"
 msgstr "Bu paylaşım artık yanıt beklemiyor"
 
-#: src/shell/corebridge.cpp:758
+#: src/shell/corebridge.cpp:805
 msgid "This device cannot be trusted: its network address is not known"
 msgstr "Bu cihaza güvenilemiyor: ağ adresi bilinmiyor"
 
-#: src/shell/corebridge.cpp:760
+#: src/shell/corebridge.cpp:807
 msgid "This device cannot be trusted: it sent no name"
 msgstr "Bu cihaza güvenilemiyor: hiç isim göndermedi"
 
-#: src/shell/corebridge.cpp:762
+#: src/shell/corebridge.cpp:809
 msgid ""
 "This device cannot be trusted: its network address now belongs to another "
 "device"
 msgstr "Bu cihaza güvenilemiyor: ağ adresi artık başka bir cihaza ait"
 
-#: src/shell/corebridge.cpp:825
+#: src/shell/corebridge.cpp:872
 msgid "Bluetooth (BlueZ)"
 msgstr "Bluetooth (BlueZ)"
 
-#: src/shell/corebridge.cpp:828
+#: src/shell/corebridge.cpp:875
 msgid "NetworkManager"
 msgstr "NetworkManager"
 
-#: src/shell/corebridge.cpp:831
+#: src/shell/corebridge.cpp:878
 msgid "Wi-Fi adapter"
 msgstr "Wi-Fi adaptörü"
 
-#: src/shell/corebridge.cpp:834
+#: src/shell/corebridge.cpp:881
 msgid "Hotspot addresses (dnsmasq)"
 msgstr "Hotspot adresleri (dnsmasq)"
 
-#: src/shell/corebridge.cpp:837
+#: src/shell/corebridge.cpp:884
 msgid "Firewall (firewalld)"
 msgstr "Güvenlik duvarı (firewalld)"
 
-#: src/shell/corebridge.cpp:840
+#: src/shell/corebridge.cpp:887
 msgid "Flatpak permissions"
 msgstr "Flatpak izinleri"
 
-#: src/shell/corebridge.cpp:855
+#: src/shell/corebridge.cpp:902
 msgid "The check took too long"
 msgstr "Kontrol çok uzun sürdü"
 
-#: src/shell/corebridge.cpp:855
+#: src/shell/corebridge.cpp:902
 msgid ""
 "Refresh to check again; if it keeps happening, the service it asks may be "
 "busy or stuck"
@@ -440,71 +460,71 @@ msgstr ""
 "Yeniden kontrol etmek için yenileyin; bu durum sürerse, sorgulanan servis "
 "meşgul ya da takılmış olabilir"
 
-#: src/shell/corebridge.cpp:858
+#: src/shell/corebridge.cpp:905
 msgid "The system message bus could not be reached"
 msgstr "Sistem mesaj veriyoluna ulaşılamadı"
 
-#: src/shell/corebridge.cpp:858
+#: src/shell/corebridge.cpp:905
 msgid "The check needs the system D-Bus; refresh to try again"
 msgstr "Kontrol sistem D-Bus’ını gerektiriyor; yeniden denemek için yenileyin"
 
-#: src/shell/corebridge.cpp:861
+#: src/shell/corebridge.cpp:908
 msgid "The service gave an answer that could not be understood"
 msgstr "Servis anlaşılamayan bir yanıt verdi"
 
-#: src/shell/corebridge.cpp:861
+#: src/shell/corebridge.cpp:908
 msgid "Refresh to try again; if it persists, update the service"
 msgstr "Yeniden denemek için yenileyin; sorun sürerse servisi güncelleyin"
 
-#: src/shell/corebridge.cpp:864
+#: src/shell/corebridge.cpp:911
 msgid "The check failed"
 msgstr "Kontrol başarısız oldu"
 
-#: src/shell/corebridge.cpp:864
+#: src/shell/corebridge.cpp:911
 msgid "Refresh to try again"
 msgstr "Yeniden denemek için yenileyin"
 
-#: src/shell/corebridge.cpp:867
+#: src/shell/corebridge.cpp:914
 msgid "Not checked, because something it depends on is not ready"
 msgstr "Bağlı olduğu bir şey hazır olmadığı için kontrol edilmedi"
 
-#: src/shell/corebridge.cpp:867
+#: src/shell/corebridge.cpp:914
 msgid "Fix the items that are blocked or unknown first"
 msgstr "Önce engellenen veya bilinmeyen öğeleri düzeltin"
 
-#: src/shell/corebridge.cpp:872
+#: src/shell/corebridge.cpp:919
 msgid "The Bluetooth service is not running"
 msgstr "Bluetooth servisi çalışmıyor"
 
-#: src/shell/corebridge.cpp:872
+#: src/shell/corebridge.cpp:919
 msgid ""
 "Start the Bluetooth service; if BlueZ is not installed, install it first"
 msgstr "Bluetooth servisini başlatın; BlueZ kurulu değilse önce onu kurun"
 
-#: src/shell/corebridge.cpp:875
+#: src/shell/corebridge.cpp:922
 msgid "The Bluetooth service is installed but not running"
 msgstr "Bluetooth servisi kurulu ama çalışmıyor"
 
-#: src/shell/corebridge.cpp:875 src/shell/corebridge.cpp:928
+#: src/shell/corebridge.cpp:922 src/shell/corebridge.cpp:975
 msgid "It starts when something needs it; to start it now, use the command"
 msgstr ""
 "Gerektiğinde kendiliğinden başlar; şimdi başlatmak için komutu kullanın"
 
-#: src/shell/corebridge.cpp:878
+#: src/shell/corebridge.cpp:925
 msgid "The sandbox hides the Bluetooth service"
 msgstr "Sandbox Bluetooth servisini gizliyor"
 
-#: src/shell/corebridge.cpp:878
+#: src/shell/corebridge.cpp:925
 msgid "Allow the sandbox to talk to BlueZ, then restart KuickShare"
 msgstr ""
 "Sandbox’un BlueZ ile iletişim kurmasına izin verin, sonra KuickShare’i "
 "yeniden başlatın"
 
-#: src/shell/corebridge.cpp:882
+#: src/shell/corebridge.cpp:929
 msgid "No Bluetooth adapter was found"
 msgstr "Bluetooth adaptörü bulunamadı"
 
-#: src/shell/corebridge.cpp:882
+#: src/shell/corebridge.cpp:929
 msgid ""
 "Plug in or enable a Bluetooth adapter; if one is installed, check that its "
 "driver is loaded"
@@ -512,11 +532,11 @@ msgstr ""
 "Bir Bluetooth adaptörü takın veya etkinleştirin; zaten takılıysa sürücüsünün "
 "yüklendiğini kontrol edin"
 
-#: src/shell/corebridge.cpp:886
+#: src/shell/corebridge.cpp:933
 msgid "The Bluetooth adapter is turned off"
 msgstr "Bluetooth adaptörü kapalı"
 
-#: src/shell/corebridge.cpp:886
+#: src/shell/corebridge.cpp:933
 msgid ""
 "KuickShare turns it on when it needs it; you can also turn Bluetooth on in "
 "the system settings"
@@ -524,35 +544,35 @@ msgstr ""
 "KuickShare gerektiğinde onu açar; Bluetooth’u sistem ayarlarından da "
 "açabilirsiniz"
 
-#: src/shell/corebridge.cpp:889
+#: src/shell/corebridge.cpp:936
 msgid "Blocked by a radio switch"
 msgstr "Bir radyo anahtarı tarafından engellendi"
 
-#: src/shell/corebridge.cpp:889
+#: src/shell/corebridge.cpp:936
 msgid "Turn Bluetooth on in the system settings"
 msgstr "Bluetooth’u sistem ayarlarından açın"
 
-#: src/shell/corebridge.cpp:893
+#: src/shell/corebridge.cpp:940
 msgid "The Bluetooth adapter does not support Bluetooth Low Energy"
 msgstr "Bluetooth adaptörü Bluetooth Low Energy desteklemiyor"
 
-#: src/shell/corebridge.cpp:893
+#: src/shell/corebridge.cpp:940
 msgid "Use an adapter that supports Bluetooth 4.0 or newer"
 msgstr "Bluetooth 4.0 veya daha yenisini destekleyen bir adaptör kullanın"
 
-#: src/shell/corebridge.cpp:896
+#: src/shell/corebridge.cpp:943
 msgid "BlueZ does not report what the adapter can do"
 msgstr "BlueZ, adaptörün neler yapabildiğini bildirmiyor"
 
-#: src/shell/corebridge.cpp:896 src/shell/corebridge.cpp:910
+#: src/shell/corebridge.cpp:943 src/shell/corebridge.cpp:957
 msgid "This may still work; a newer BlueZ reports it"
 msgstr "Yine de çalışabilir; daha yeni bir BlueZ bunu bildirir"
 
-#: src/shell/corebridge.cpp:900
+#: src/shell/corebridge.cpp:947
 msgid "The Bluetooth adapter cannot advertise"
 msgstr "Bluetooth adaptörü duyuru yapamıyor"
 
-#: src/shell/corebridge.cpp:900
+#: src/shell/corebridge.cpp:947
 msgid ""
 "Receiving by Bluetooth needs an adapter that can advertise; sending is not "
 "affected"
@@ -560,39 +580,39 @@ msgstr ""
 "Bluetooth ile almak duyuru yapabilen bir adaptör gerektirir; göndermeye "
 "etkisi yoktur"
 
-#: src/shell/corebridge.cpp:903
+#: src/shell/corebridge.cpp:950
 msgid "The adapter has no free advertising slot now"
 msgstr "Adaptörde şu an boş duyuru yuvası yok"
 
-#: src/shell/corebridge.cpp:903
+#: src/shell/corebridge.cpp:950
 msgid "Another program uses them; close it and refresh"
 msgstr "Başka bir program bunları kullanıyor; onu kapatıp yenileyin"
 
-#: src/shell/corebridge.cpp:907
+#: src/shell/corebridge.cpp:954
 msgid "The Bluetooth adapter cannot scan for devices"
 msgstr "Bluetooth adaptörü cihazları tarayamıyor"
 
-#: src/shell/corebridge.cpp:907
+#: src/shell/corebridge.cpp:954
 msgid "Sending needs an adapter that can scan; use another one"
 msgstr "Göndermek, tarayabilen bir adaptör gerektirir; başka birini kullanın"
 
-#: src/shell/corebridge.cpp:910
+#: src/shell/corebridge.cpp:957
 msgid "BlueZ does not report how the adapter can scan"
 msgstr "BlueZ, adaptörün nasıl tarama yapabildiğini bildirmiyor"
 
-#: src/shell/corebridge.cpp:914
+#: src/shell/corebridge.cpp:961
 msgid "BlueZ offers no GATT services"
 msgstr "BlueZ GATT servisi sunmuyor"
 
-#: src/shell/corebridge.cpp:914
+#: src/shell/corebridge.cpp:961
 msgid "Update BlueZ to a version with GATT support"
 msgstr "BlueZ’u GATT desteği olan bir sürüme güncelleyin"
 
-#: src/shell/corebridge.cpp:918
+#: src/shell/corebridge.cpp:965
 msgid "The sandbox does not allow Bluetooth sockets"
 msgstr "Sandbox Bluetooth soketlerine izin vermiyor"
 
-#: src/shell/corebridge.cpp:918
+#: src/shell/corebridge.cpp:965
 msgid ""
 "Transfers still work over a slower path; allow Bluetooth for the Flatpak to "
 "use the faster one"
@@ -600,19 +620,19 @@ msgstr ""
 "Paylaşımlar hâlâ daha yavaş bir yoldan çalışır; daha hızlı olanı kullanmak "
 "için Flatpak’ın Bluetooth’a erişmesine izin verin"
 
-#: src/shell/corebridge.cpp:921
+#: src/shell/corebridge.cpp:968
 msgid "The kernel does not report Bluetooth socket support"
 msgstr "Çekirdek Bluetooth soket desteğini bildirmiyor"
 
-#: src/shell/corebridge.cpp:921
+#: src/shell/corebridge.cpp:968
 msgid "Transfers still work over a slower path if it is missing"
 msgstr "Eksikse paylaşımlar yine de daha yavaş bir yoldan çalışır"
 
-#: src/shell/corebridge.cpp:925
+#: src/shell/corebridge.cpp:972
 msgid "NetworkManager is not running"
 msgstr "NetworkManager çalışmıyor"
 
-#: src/shell/corebridge.cpp:925
+#: src/shell/corebridge.cpp:972
 msgid ""
 "Wi-Fi Direct needs NetworkManager; start it, or install it if this system "
 "uses another network tool"
@@ -620,57 +640,57 @@ msgstr ""
 "Wi-Fi Direct, NetworkManager gerektirir; onu başlatın ya da bu sistem başka "
 "bir ağ aracı kullanıyorsa kurun"
 
-#: src/shell/corebridge.cpp:928
+#: src/shell/corebridge.cpp:975
 msgid "NetworkManager is installed but not running"
 msgstr "NetworkManager kurulu ama çalışmıyor"
 
-#: src/shell/corebridge.cpp:931
+#: src/shell/corebridge.cpp:978
 msgid "The sandbox hides NetworkManager"
 msgstr "Sandbox NetworkManager’ı gizliyor"
 
-#: src/shell/corebridge.cpp:931
+#: src/shell/corebridge.cpp:978
 msgid "Allow the sandbox to talk to NetworkManager, then restart KuickShare"
 msgstr ""
 "Sandbox’un NetworkManager ile iletişim kurmasına izin verin, sonra "
 "KuickShare’i yeniden başlatın"
 
-#: src/shell/corebridge.cpp:935
+#: src/shell/corebridge.cpp:982
 msgid "Networking is turned off in NetworkManager"
 msgstr "NetworkManager’da ağ kapalı"
 
-#: src/shell/corebridge.cpp:935
+#: src/shell/corebridge.cpp:982
 msgid "Turn networking on in the network settings"
 msgstr "Ağı ağ ayarlarından açın"
 
-#: src/shell/corebridge.cpp:939
+#: src/shell/corebridge.cpp:986
 msgid "Wi-Fi is turned off"
 msgstr "Wi-Fi kapalı"
 
-#: src/shell/corebridge.cpp:939
+#: src/shell/corebridge.cpp:986
 msgid "Turn Wi-Fi on in the system settings"
 msgstr "Wi-Fi’yi sistem ayarlarından açın"
 
-#: src/shell/corebridge.cpp:943
+#: src/shell/corebridge.cpp:990
 msgid "A hardware switch has turned the Wi-Fi radio off"
 msgstr "Bir donanım anahtarı Wi-Fi radyosunu kapattı"
 
-#: src/shell/corebridge.cpp:943
+#: src/shell/corebridge.cpp:990
 msgid "Use the Wi-Fi switch or key of this system"
 msgstr "Bu sistemdeki Wi-Fi anahtarını veya tuşunu kullanın"
 
-#: src/shell/corebridge.cpp:947
+#: src/shell/corebridge.cpp:994
 msgid "There are several Wi-Fi adapters; the first one is used"
 msgstr "Birden çok Wi-Fi adaptörü var; ilki kullanılıyor"
 
-#: src/shell/corebridge.cpp:947
+#: src/shell/corebridge.cpp:994
 msgid "If transfers fail, turn off the adapters you do not need"
 msgstr "Paylaşımlar başarısız olursa, ihtiyacınız olmayan adaptörleri kapatın"
 
-#: src/shell/corebridge.cpp:950
+#: src/shell/corebridge.cpp:997
 msgid "No Wi-Fi adapter was found"
 msgstr "Wi-Fi adaptörü bulunamadı"
 
-#: src/shell/corebridge.cpp:950
+#: src/shell/corebridge.cpp:997
 msgid ""
 "Plug in a Wi-Fi adapter, or check that the driver of the built-in one is "
 "loaded"
@@ -678,11 +698,11 @@ msgstr ""
 "Bir Wi-Fi adaptörü takın ya da yerleşik olanın sürücüsünün yüklendiğini "
 "kontrol edin"
 
-#: src/shell/corebridge.cpp:954
+#: src/shell/corebridge.cpp:1001
 msgid "NetworkManager does not manage the Wi-Fi adapter"
 msgstr "NetworkManager Wi-Fi adaptörünü yönetmiyor"
 
-#: src/shell/corebridge.cpp:954
+#: src/shell/corebridge.cpp:1001
 msgid ""
 "Let NetworkManager manage it: another network tool or an unmanaged-devices "
 "setting may be holding it"
@@ -690,11 +710,11 @@ msgstr ""
 "NetworkManager’ın onu yönetmesine izin verin: başka bir ağ aracı ya da "
 "yönetilmeyen cihazlar ayarı onu tutuyor olabilir"
 
-#: src/shell/corebridge.cpp:958
+#: src/shell/corebridge.cpp:1005
 msgid "The Wi-Fi adapter needs firmware that is not installed"
 msgstr "Wi-Fi adaptörü, kurulu olmayan bir donanım yazılımına ihtiyaç duyuyor"
 
-#: src/shell/corebridge.cpp:958
+#: src/shell/corebridge.cpp:1005
 msgid ""
 "Install the firmware package for the adapter (often linux-firmware), then "
 "restart this system"
@@ -702,11 +722,11 @@ msgstr ""
 "Adaptör için donanım yazılımı paketini (çoğunlukla linux-firmware) kurun, "
 "sonra bu sistemi yeniden başlatın"
 
-#: src/shell/corebridge.cpp:962
+#: src/shell/corebridge.cpp:1009
 msgid "The NetworkManager plugin for the Wi-Fi adapter is missing"
 msgstr "Wi-Fi adaptörü için NetworkManager eklentisi eksik"
 
-#: src/shell/corebridge.cpp:962
+#: src/shell/corebridge.cpp:1009
 msgid ""
 "Install the NetworkManager Wi-Fi plugin package of your distribution, then "
 "restart NetworkManager"
@@ -714,19 +734,19 @@ msgstr ""
 "Dağıtımınızın NetworkManager Wi-Fi eklenti paketini kurun, sonra "
 "NetworkManager’ı yeniden başlatın"
 
-#: src/shell/corebridge.cpp:965
+#: src/shell/corebridge.cpp:1012
 msgid "NetworkManager reports the Wi-Fi adapter as unavailable"
 msgstr "NetworkManager, Wi-Fi adaptörünü kullanılamaz olarak bildiriyor"
 
-#: src/shell/corebridge.cpp:965
+#: src/shell/corebridge.cpp:1012
 msgid "Check that its driver loaded and its radio is on"
 msgstr "Sürücüsünün yüklendiğini ve radyosunun açık olduğunu kontrol edin"
 
-#: src/shell/corebridge.cpp:969
+#: src/shell/corebridge.cpp:1016
 msgid "NetworkManager asks for authentication to control the network"
 msgstr "NetworkManager, ağı denetlemek için kimlik doğrulaması istiyor"
 
-#: src/shell/corebridge.cpp:969
+#: src/shell/corebridge.cpp:1016
 msgid ""
 "The hotspot may prompt for a password or be refused; allow network control "
 "for your user in the PolicyKit settings"
@@ -734,11 +754,11 @@ msgstr ""
 "Hotspot parola isteyebilir ya da reddedilebilir; PolicyKit ayarlarında "
 "kullanıcınız için ağ denetimine izin verin"
 
-#: src/shell/corebridge.cpp:972
+#: src/shell/corebridge.cpp:1019
 msgid "NetworkManager does not allow this user to control the network"
 msgstr "NetworkManager bu kullanıcının ağı denetlemesine izin vermiyor"
 
-#: src/shell/corebridge.cpp:972
+#: src/shell/corebridge.cpp:1019
 msgid ""
 "Ask the administrator to allow network control and changes to system "
 "connections for your user"
@@ -746,15 +766,15 @@ msgstr ""
 "Yöneticiye, kullanıcınız için ağ denetimine ve sistem bağlantılarında "
 "değişikliğe izin vermesini isteyin"
 
-#: src/shell/corebridge.cpp:976
+#: src/shell/corebridge.cpp:1023
 msgid "Joining Wi-Fi cannot work: something it needs is blocked"
 msgstr "Wi-Fi ağına katılma çalışamaz: ihtiyaç duyduğu bir şey engellenmiş"
 
-#: src/shell/corebridge.cpp:976
+#: src/shell/corebridge.cpp:1023
 msgid "Fix the blocked items of NetworkManager and the Wi-Fi adapter"
 msgstr "Engellenen NetworkManager ve Wi-Fi adaptörü öğelerini düzeltin"
 
-#: src/shell/corebridge.cpp:979
+#: src/shell/corebridge.cpp:1026
 msgid ""
 "It is not known whether joining Wi-Fi works: something it needs could not be "
 "checked"
@@ -762,23 +782,23 @@ msgstr ""
 "Wi-Fi ağına katılmanın çalışıp çalışmadığı bilinmiyor: ihtiyaç duyduğu bir "
 "şey kontrol edilemedi"
 
-#: src/shell/corebridge.cpp:979
+#: src/shell/corebridge.cpp:1026
 msgid "Refresh when the items above are sorted out"
 msgstr "Yukarıdaki öğeler düzeltildiğinde yenileyin"
 
-#: src/shell/corebridge.cpp:982 src/shell/corebridge.cpp:1004
+#: src/shell/corebridge.cpp:1029 src/shell/corebridge.cpp:1051
 msgid "The sandbox has no network access"
 msgstr "Sandbox’un ağ erişimi yok"
 
-#: src/shell/corebridge.cpp:982 src/shell/corebridge.cpp:1004
+#: src/shell/corebridge.cpp:1029 src/shell/corebridge.cpp:1051
 msgid "Allow the network for the Flatpak"
 msgstr "Flatpak için ağa erişime izin verin"
 
-#: src/shell/corebridge.cpp:986
+#: src/shell/corebridge.cpp:1033
 msgid "The Wi-Fi adapter cannot create a hotspot"
 msgstr "Wi-Fi adaptörü bir hotspot oluşturamıyor"
 
-#: src/shell/corebridge.cpp:986
+#: src/shell/corebridge.cpp:1033
 msgid ""
 "Receiving by Wi-Fi needs an adapter with access point mode; Bluetooth still "
 "works"
@@ -786,36 +806,36 @@ msgstr ""
 "Wi-Fi ile almak erişim noktası modunu destekleyen bir adaptör gerektirir; "
 "Bluetooth yine de çalışır"
 
-#: src/shell/corebridge.cpp:989
+#: src/shell/corebridge.cpp:1036
 msgid "The Wi-Fi adapter cannot protect a hotspot with WPA2"
 msgstr "Wi-Fi adaptörü hotspot’u WPA2 ile koruyamıyor"
 
-#: src/shell/corebridge.cpp:989
+#: src/shell/corebridge.cpp:1036
 msgid "Receiving by Wi-Fi needs WPA2 on the adapter; Bluetooth still works"
 msgstr "Wi-Fi ile almak adaptörde WPA2 gerektirir; Bluetooth yine de çalışır"
 
-#: src/shell/corebridge.cpp:992
+#: src/shell/corebridge.cpp:1039
 msgid "The Wi-Fi adapter reports no 2.4 GHz or 5 GHz band for a hotspot"
 msgstr "Wi-Fi adaptörü hotspot için 2,4 GHz veya 5 GHz bandı bildirmiyor"
 
-#: src/shell/corebridge.cpp:992
+#: src/shell/corebridge.cpp:1039
 msgid "Receiving by Wi-Fi needs one of them; Bluetooth still works"
 msgstr "Wi-Fi ile almak bunlardan birini gerektirir; Bluetooth yine de çalışır"
 
-#: src/shell/corebridge.cpp:995
+#: src/shell/corebridge.cpp:1042
 msgid "The Wi-Fi driver does not report what the adapter can do"
 msgstr "Wi-Fi sürücüsü, adaptörün neler yapabildiğini bildirmiyor"
 
-#: src/shell/corebridge.cpp:995
+#: src/shell/corebridge.cpp:1042
 msgid "The hotspot may still work; it could not be checked"
 msgstr "Hotspot yine de çalışabilir; kontrol edilemedi"
 
-#: src/shell/corebridge.cpp:998
+#: src/shell/corebridge.cpp:1045
 msgid "NetworkManager asks for authentication to share a connection"
 msgstr ""
 "NetworkManager, bir bağlantıyı paylaşmak için kimlik doğrulaması istiyor"
 
-#: src/shell/corebridge.cpp:998
+#: src/shell/corebridge.cpp:1045
 msgid ""
 "The hotspot may prompt for a password or be refused; allow it in the "
 "PolicyKit settings"
@@ -823,28 +843,28 @@ msgstr ""
 "Hotspot parola isteyebilir ya da reddedilebilir; PolicyKit ayarlarında buna "
 "izin verin"
 
-#: src/shell/corebridge.cpp:1001
+#: src/shell/corebridge.cpp:1048
 msgid "This user may not share a connection"
 msgstr "Bu kullanıcı bir bağlantıyı paylaşamaz"
 
-#: src/shell/corebridge.cpp:1001
+#: src/shell/corebridge.cpp:1048
 msgid "Ask the administrator to allow sharing connections in NetworkManager"
 msgstr ""
 "Yöneticiye NetworkManager’da bağlantı paylaşımına izin vermesini isteyin"
 
-#: src/shell/corebridge.cpp:1008
+#: src/shell/corebridge.cpp:1055
 msgid "dnsmasq is installed"
 msgstr "dnsmasq kurulu"
 
-#: src/shell/corebridge.cpp:1011
+#: src/shell/corebridge.cpp:1058
 msgid "The hotspot already handed out addresses in this session"
 msgstr "Hotspot bu oturumda zaten adres dağıttı"
 
-#: src/shell/corebridge.cpp:1014
+#: src/shell/corebridge.cpp:1061
 msgid "dnsmasq was not found"
 msgstr "dnsmasq bulunamadı"
 
-#: src/shell/corebridge.cpp:1014
+#: src/shell/corebridge.cpp:1061
 msgid ""
 "The hotspot hands out addresses with dnsmasq; install the dnsmasq or dnsmasq-"
 "base package"
@@ -852,27 +872,27 @@ msgstr ""
 "Hotspot adreslerini dnsmasq ile dağıtır; dnsmasq veya dnsmasq-base paketini "
 "kurun"
 
-#: src/shell/corebridge.cpp:1017
+#: src/shell/corebridge.cpp:1064
 msgid "Checked when the first hotspot starts"
 msgstr "İlk hotspot başladığında kontrol edilir"
 
-#: src/shell/corebridge.cpp:1017
+#: src/shell/corebridge.cpp:1064
 msgid "The sandbox cannot look for dnsmasq on this system"
 msgstr "Sandbox bu sistemde dnsmasq’ı arayamıyor"
 
-#: src/shell/corebridge.cpp:1020
+#: src/shell/corebridge.cpp:1067
 msgid "The hotspot could not start its address service"
 msgstr "Hotspot adres servisini başlatamadı"
 
-#: src/shell/corebridge.cpp:1020
+#: src/shell/corebridge.cpp:1067
 msgid "Install the dnsmasq or dnsmasq-base package"
 msgstr "dnsmasq veya dnsmasq-base paketini kurun"
 
-#: src/shell/corebridge.cpp:1024
+#: src/shell/corebridge.cpp:1071
 msgid "The firewall service (firewalld) is not running"
 msgstr "Güvenlik duvarı servisi (firewalld) çalışmıyor"
 
-#: src/shell/corebridge.cpp:1024
+#: src/shell/corebridge.cpp:1071
 msgid ""
 "KuickShare cannot open the hotspot port by itself; it asks you before the "
 "hotspot uses an open zone"
@@ -880,142 +900,142 @@ msgstr ""
 "KuickShare hotspot bağlantı noktasını kendi başına açamaz; hotspot açık bir "
 "bölge kullanmadan önce size sorar"
 
-#: src/shell/corebridge.cpp:1027
+#: src/shell/corebridge.cpp:1074
 msgid "The sandbox hides the firewall service"
 msgstr "Sandbox güvenlik duvarı servisini gizliyor"
 
-#: src/shell/corebridge.cpp:1027
+#: src/shell/corebridge.cpp:1074
 msgid "Allow the sandbox to talk to firewalld, then restart KuickShare"
 msgstr ""
 "Sandbox’un firewalld ile iletişim kurmasına izin verin, sonra KuickShare’i "
 "yeniden başlatın"
 
-#: src/shell/corebridge.cpp:1030
+#: src/shell/corebridge.cpp:1077
 msgid "The firewall has no zone for the hotspot (nm-shared)"
 msgstr "Güvenlik duvarında hotspot için bir bölge yok (nm-shared)"
 
-#: src/shell/corebridge.cpp:1030
+#: src/shell/corebridge.cpp:1077
 msgid "The hotspot may be blocked or open; add the zone or check its rules"
 msgstr ""
 "Hotspot engellenmiş ya da açık olabilir; bölgeyi ekleyin veya kurallarını "
 "kontrol edin"
 
-#: src/shell/corebridge.cpp:1033
+#: src/shell/corebridge.cpp:1080
 msgid "Changing the firewall asks for authentication"
 msgstr "Güvenlik duvarını değiştirmek kimlik doğrulaması istiyor"
 
-#: src/shell/corebridge.cpp:1033
+#: src/shell/corebridge.cpp:1080
 msgid "Opening the hotspot port may prompt for a password or be refused"
 msgstr ""
 "Hotspot bağlantı noktasını açmak parola isteyebilir ya da reddedilebilir"
 
-#: src/shell/corebridge.cpp:1036
+#: src/shell/corebridge.cpp:1083
 msgid "This user may not change the firewall"
 msgstr "Bu kullanıcı güvenlik duvarını değiştiremez"
 
-#: src/shell/corebridge.cpp:1036
+#: src/shell/corebridge.cpp:1083
 msgid "The hotspot port cannot be opened; ask the administrator to allow it"
 msgstr ""
 "Hotspot bağlantı noktası açılamıyor; yöneticiye buna izin vermesini isteyin"
 
-#: src/shell/corebridge.cpp:1039
+#: src/shell/corebridge.cpp:1086
 msgid "It cannot be checked whether this user may change the firewall"
 msgstr ""
 "Bu kullanıcının güvenlik duvarını değiştirip değiştiremeyeceği kontrol "
 "edilemiyor"
 
-#: src/shell/corebridge.cpp:1039
+#: src/shell/corebridge.cpp:1086
 msgid "polkit could not be asked without a prompt; the hotspot is tried anyway"
 msgstr ""
 "polkit, kimlik doğrulaması istemeden sorulamadı; hotspot yine de denenir"
 
-#: src/shell/corebridge.cpp:1042
+#: src/shell/corebridge.cpp:1089
 msgid "The firewall refused the hotspot in this session"
 msgstr "Güvenlik duvarı bu oturumda hotspot’u reddetti"
 
-#: src/shell/corebridge.cpp:1042
+#: src/shell/corebridge.cpp:1089
 msgid ""
 "Allow the hotspot in the firewall, or let it use an open zone when asked"
 msgstr ""
 "Hotspot’a güvenlik duvarında izin verin ya da sorulduğunda açık bir bölge "
 "kullanmasına izin verin"
 
-#: src/shell/corebridge.cpp:1045
+#: src/shell/corebridge.cpp:1092
 msgid "You allowed the hotspot to use an open firewall zone in this session"
 msgstr ""
 "Bu oturumda hotspot’un açık bir güvenlik duvarı bölgesi kullanmasına izin "
 "verdiniz"
 
-#: src/shell/corebridge.cpp:1045
+#: src/shell/corebridge.cpp:1092
 msgid "Turning the setting off takes this back"
 msgstr "Ayarı kapatmak bunu geri alır"
 
-#: src/shell/corebridge.cpp:1050
+#: src/shell/corebridge.cpp:1097
 msgid "The Flatpak lacks permissions it needs"
 msgstr "Flatpak’ın ihtiyaç duyduğu izinler eksik"
 
-#: src/shell/corebridge.cpp:1050
+#: src/shell/corebridge.cpp:1097
 msgid "Allow them, then restart KuickShare"
 msgstr "Bunlara izin verin, sonra KuickShare’i yeniden başlatın"
 
-#: src/shell/corebridge.cpp:1053
+#: src/shell/corebridge.cpp:1100
 msgid "The Flatpak can see the whole file system"
 msgstr "Flatpak tüm dosya sistemini görebiliyor"
 
-#: src/shell/corebridge.cpp:1053
+#: src/shell/corebridge.cpp:1100
 msgid "It does not need to; take that permission away"
 msgstr "Buna gerek yok; bu izni kaldırın"
 
-#: src/shell/corebridge.cpp:1057
+#: src/shell/corebridge.cpp:1104
 msgid "No more information is available"
 msgstr "Başka bilgi yok"
 
-#: src/shell/corebridge.cpp:1064
+#: src/shell/corebridge.cpp:1111
 msgctxt "@info:status requirement check"
 msgid "Ready"
 msgstr "Hazır"
 
-#: src/shell/corebridge.cpp:1066
+#: src/shell/corebridge.cpp:1113
 msgctxt "@info:status requirement check"
 msgid "Warning"
 msgstr "Uyarı"
 
-#: src/shell/corebridge.cpp:1068
+#: src/shell/corebridge.cpp:1115
 msgctxt "@info:status requirement check"
 msgid "Blocked"
 msgstr "Engellendi"
 
-#: src/shell/corebridge.cpp:1070
+#: src/shell/corebridge.cpp:1117
 msgctxt "@info:status requirement check"
 msgid "Checking"
 msgstr "Kontrol ediliyor"
 
-#: src/shell/corebridge.cpp:1074
+#: src/shell/corebridge.cpp:1121
 msgctxt "@info:status requirement check"
 msgid "Unknown"
 msgstr "Bilinmiyor"
 
-#: src/shell/corebridge.cpp:1098
+#: src/shell/corebridge.cpp:1145
 msgctxt "@info:status capability"
 msgid "Available"
 msgstr "Kullanılabilir"
 
-#: src/shell/corebridge.cpp:1100
+#: src/shell/corebridge.cpp:1147
 msgctxt "@info:status capability"
 msgid "Limited"
 msgstr "Sınırlı"
 
-#: src/shell/corebridge.cpp:1102
+#: src/shell/corebridge.cpp:1149
 msgctxt "@info:status capability"
 msgid "Unavailable"
 msgstr "Kullanılamıyor"
 
-#: src/shell/corebridge.cpp:1106
+#: src/shell/corebridge.cpp:1153
 msgctxt "@info:status capability"
 msgid "Unknown"
 msgstr "Bilinmiyor"
 
-#: src/shell/corebridge.cpp:1406
+#: src/shell/corebridge.cpp:1453
 msgid ""
 "Could not update Dolphin’s context menu. Check the permissions of your home "
 "folder and try again"
@@ -1023,7 +1043,7 @@ msgstr ""
 "Dolphin’in bağlam menüsü güncellenemedi. Ana klasörünüzün izinlerini kontrol "
 "edip yeniden deneyin"
 
-#: src/shell/corebridge.cpp:1430
+#: src/shell/corebridge.cpp:1477
 msgid ""
 "Could not update the application menu. Check the permissions of your home "
 "folder and try again"
@@ -1031,7 +1051,7 @@ msgstr ""
 "Uygulama menüsü güncellenemedi. Ana klasörünüzün izinlerini kontrol edip "
 "yeniden deneyin"
 
-#: src/shell/corebridge.cpp:1441
+#: src/shell/corebridge.cpp:1488
 msgid ""
 "Could not add KuickShare to the menus. Check the permissions of your home "
 "folder and try again"
@@ -1039,11 +1059,11 @@ msgstr ""
 "KuickShare menülere eklenemedi. Ana klasörünüzün izinlerini kontrol edip "
 "yeniden deneyin"
 
-#: src/shell/corebridge.cpp:1500 src/shell/corebridge.cpp:1507
+#: src/shell/corebridge.cpp:1547 src/shell/corebridge.cpp:1554
 msgid "The sharing service did not accept the request"
 msgstr "Paylaşım hizmeti isteği kabul etmedi"
 
-#: src/shell/corebridge.cpp:1614
+#: src/shell/corebridge.cpp:1688
 msgid ""
 "The Flatpak has no access to %1. Allow it with: flatpak override --user --"
 "filesystem=\"%1\" %2"
@@ -1051,7 +1071,7 @@ msgstr ""
 "Flatpak ın %1 konumuna erişimi yok. Erişim vermek için: flatpak override --"
 "user --filesystem=\"%1\" %2"
 
-#: src/shell/corebridge.cpp:1674
+#: src/shell/corebridge.cpp:1748
 msgid ""
 "Could not update the autostart entry. Check the permissions of your home "
 "folder and try again"
@@ -1059,71 +1079,71 @@ msgstr ""
 "Otomatik başlatma girdisi güncellenemedi. Ana klasörünüzün izinlerini "
 "kontrol edip yeniden deneyin"
 
-#: src/shell/corebridge.cpp:1784
+#: src/shell/corebridge.cpp:1858
 msgid "The folder %1 has more than %2 files"
 msgstr "%1 klasörü %2 dosyadan fazla içeriyor"
 
-#: src/shell/corebridge.cpp:1787
+#: src/shell/corebridge.cpp:1861
 msgid "The folder %1 has no files to send"
 msgstr "%1 klasöründe gönderilecek dosya yok"
 
-#: src/shell/corebridge.cpp:1813
+#: src/shell/corebridge.cpp:1887
 msgid "Only local files and folders can be shared"
 msgstr "Yalnızca yerel dosyalar ve klasörler paylaşılabilir"
 
-#: src/shell/main.cpp:48 src/shell/qml/AboutDialog.qml:107
+#: src/shell/main.cpp:49 src/shell/qml/AboutDialog.qml:107
 msgid "Quick Share client for KDE Plasma"
 msgstr "KDE Plasma için bir Quick Share istemcisi"
 
-#: src/shell/main.cpp:56
+#: src/shell/main.cpp:57
 msgid "Start the sharing service and exit"
 msgstr "Paylaşım servisini başlat ve çık"
 
-#: src/shell/main.cpp:57
+#: src/shell/main.cpp:58
 msgid "Open the given page: send, transfers, settings or help"
 msgstr "Belirtilen sayfayı aç: gönder, aktarımlar, ayarlar veya yardım"
 
-#: src/shell/main.cpp:58
+#: src/shell/main.cpp:59
 msgid "Send the files to the nearby device with this name"
 msgstr "Dosyaları bu ada sahip yakındaki cihaza gönder"
 
-#: src/shell/main.cpp:59
+#: src/shell/main.cpp:60
 msgid "Quit a running instance and take its place"
 msgstr "Çalışan bir örneği kapat ve onun yerini al"
 
-#: src/shell/main.cpp:60
+#: src/shell/main.cpp:61
 msgid "Open the Send page with the file dialog open"
 msgstr "Gönder sayfasını dosya iletişim kutusu açık olarak aç"
 
-#: src/shell/main.cpp:61
+#: src/shell/main.cpp:62
 msgid "Open the Send page with the clipboard ready to paste"
 msgstr "Gönder sayfasını panoyu yapıştırmaya hazır olarak aç"
 
-#: src/shell/main.cpp:62
+#: src/shell/main.cpp:63
 msgid "Open the given transfer on the Transfers page"
 msgstr "Belirtilen aktarımı Paylaşımlar sayfasında aç"
 
-#: src/shell/main.cpp:63
+#: src/shell/main.cpp:64
 msgid "Quit, asking first when a transfer is in progress"
 msgstr "Paylaşım sürerken önce sorarak çık"
 
-#: src/shell/main.cpp:74
+#: src/shell/main.cpp:75
 msgid "Files to send"
 msgstr "Gönderilecek dosyalar"
 
-#: src/shell/main.cpp:286
+#: src/shell/main.cpp:287
 msgid "Several devices are named %1"
 msgstr "Birden fazla cihazın adı %1"
 
-#: src/shell/main.cpp:290
+#: src/shell/main.cpp:291
 msgid "No device named %1 found"
 msgstr "%1 adlı cihaz bulunamadı"
 
-#: src/shell/main.cpp:302
+#: src/shell/main.cpp:303
 msgid "A transfer is in progress. You can send again when it ends"
 msgstr "Bir paylaşım sürüyor. Bittiğinde yeniden gönderebilirsiniz"
 
-#: src/shell/main.cpp:322
+#: src/shell/main.cpp:323
 msgid "No files to send"
 msgstr "Gönderilecek dosya yok"
 
@@ -1253,11 +1273,12 @@ msgstr "Eşleştirilmiş cihazlar"
 #: src/shell/qml/HelpPage.qml:65
 msgid ""
 "Two systems running KuickShare can pair with an 8-digit code, then send to "
-"each other without asking. The port 47891 must be reachable."
+"each other without asking. The port 47891 must be reachable: trusting the "
+"network opens it."
 msgstr ""
 "KuickShare çalıştıran iki sistem 8 haneli bir kodla eşleşebilir, sonra "
-"birbirlerine onay istemeden dosya gönderebilir. 47891 numaralı bağlantı "
-"noktasına erişilebilir olmalıdır."
+"birbirlerine sormadan dosya gönderebilir. 47891 numaralı bağlantı noktasına "
+"ulaşılabilir olmalı: bir ağa güvenmek bu bağlantı noktasını açar."
 
 #: src/shell/qml/HelpPage.qml:69
 msgid "Trusted Devices"
@@ -1304,10 +1325,12 @@ msgstr "Android’de"
 #: src/shell/qml/HelpPage.qml:87
 msgid ""
 "Keep Quick Share’s Receive screen open and set to Everyone. A device on the "
-"same network as this system is reached over the network instead."
+"same network as this system is reached over the network instead, once the "
+"network is trusted."
 msgstr ""
 "Quick Share’in alma ekranını açık tutun ve “Herkes” olarak ayarlayın. Bu "
-"sistemle aynı ağdaki bir cihaza bunun yerine ağ üzerinden ulaşılır."
+"sistemle aynı ağdaki bir cihaza, ağ güvenilir olduğunda, bunun yerine ağ "
+"üzerinden ulaşılır."
 
 #: src/shell/qml/HelpPage.qml:91
 msgid "Wi-Fi Connection and Firewall"
@@ -1316,12 +1339,18 @@ msgstr "Wi-Fi bağlantısı ve güvenlik duvarı"
 #: src/shell/qml/HelpPage.qml:92
 msgid ""
 "With one Wi-Fi card, the normal connection of this system may drop while the "
-"temporary link is active. Without firewalld, the device that joins the "
-"hotspot can reach every service on this system."
+"temporary link is active. On a Wi-Fi network the firewall does not treat as "
+"public, such as one in its Home zone, the transfer stays on Bluetooth so "
+"that the connection is not dropped. This works only when KuickShare can read "
+"the firewall without a password. Without firewalld, the device that joins "
+"the hotspot can reach every service on this system."
 msgstr ""
-"Tek Wi-Fi kartıyla, geçici bağlantı etkinken bu sistemin normal bağlantısı "
-"kopabilir. firewalld olmadan, hotspot’a katılan cihaz bu sistemdeki tüm "
-"hizmetlere erişebilir."
+"Tek bir Wi-Fi kartıyla bu sistemin normal bağlantısı, geçici bağlantı etkin "
+"olduğunda kopabilir. Güvenlik duvarının genel ağ olarak ele almadığı bir Wi-"
+"Fi ağında, örneğin kendi Home bölgesindeki bir ağda, aktarım Bluetooth "
+"üzerinde kalır ve bağlantı kopmaz. Bu yalnızca KuickShare güvenlik duvarını "
+"parola istemeden okuyabildiğinde çalışır. firewalld olmadan, hotspot’a "
+"katılan cihaz bu sistemdeki her hizmete erişebilir."
 
 #: src/shell/qml/HelpPage.qml:97
 msgid "Troubleshooting"
@@ -1367,13 +1396,16 @@ msgstr "Güvenlik duvarı"
 
 #: src/shell/qml/HelpPage.qml:119
 msgid ""
-"Nearby devices are found through announcements on the local network (mDNS). "
-"The transfer port is random unless one is fixed in Preferences: open that "
-"port in the firewall."
+"Nearby devices find this system through announcements on the local network "
+"(mDNS), but can send over the network only if the firewall lets them in: use "
+"“Trust This Network” in Preferences. Without firewalld, set a fixed port in "
+"Preferences and open it in the firewall."
 msgstr ""
-"Yakındaki cihazlar yerel ağdaki duyurular (mDNS) ile bulunur. Paylaşım "
-"bağlantı noktası, Tercihler’de sabitlenmedikçe rastgeledir: bu bağlantı "
-"noktasını güvenlik duvarında açın."
+"Yakındaki cihazlar bu sistemi yerel ağdaki duyurular (mDNS) sayesinde bulur, "
+"ancak ağ üzerinden yalnızca güvenlik duvarı onları içeri alırsa dosya "
+"gönderebilir: Tercihler’de “Bu ağa güven” seçeneğini kullanın. firewalld "
+"olmadan, Tercihler’de sabit bir bağlantı noktası ayarlayın ve bunu güvenlik "
+"duvarında açın."
 
 #: src/shell/qml/Main.qml:35
 msgid "KuickShare"
@@ -1392,10 +1424,11 @@ msgctxt "@action:button"
 msgid "Quit"
 msgstr "Çık"
 
-#: src/shell/qml/Main.qml:178 src/shell/qml/Main.qml:647
-#: src/shell/qml/SettingsPage.qml:538 src/shell/qml/SettingsPage.qml:561
-#: src/shell/qml/SettingsPage.qml:583 src/shell/qml/TransfersPage.qml:147
+#: src/shell/qml/Main.qml:178 src/shell/qml/Main.qml:724
+#: src/shell/qml/SettingsPage.qml:604 src/shell/qml/SettingsPage.qml:627
+#: src/shell/qml/SettingsPage.qml:649 src/shell/qml/TransfersPage.qml:147
 #: src/shell/qml/TransfersPage.qml:177 src/shell/qml/TransfersPage.qml:210
+#: src/shell/qml/TrustNetworkDialog.qml:47
 msgctxt "@action:button"
 msgid "Cancel"
 msgstr "İptal"
@@ -1490,12 +1523,63 @@ msgctxt "@action:button"
 msgid "Add to Menus"
 msgstr "Menülere ekle"
 
-#: src/shell/qml/Main.qml:442
+#: src/shell/qml/Main.qml:442 src/shell/qml/Main.qml:509
 msgctxt "@action:button"
 msgid "Not Now"
 msgstr "Şimdi değil"
 
-#: src/shell/qml/Main.qml:461
+#: src/shell/qml/Main.qml:466
+msgid ""
+"Devices on “%1” can’t send files to this system: the firewall treats it as a "
+"public network"
+msgstr ""
+"“%1” ağındaki cihazlar bu sisteme dosya gönderemez: güvenlik duvarı ağı "
+"genel ağ olarak ele alıyor"
+
+#: src/shell/qml/Main.qml:466
+msgid ""
+"Devices on “%1” can’t send files to this system: the firewall blocks port %2"
+msgstr ""
+"“%1” ağındaki cihazlar bu sisteme dosya gönderemez: güvenlik duvarı %2 "
+"numaralı bağlantı noktasını engelliyor"
+
+#: src/shell/qml/Main.qml:468
+msgctxt "%1 is the sentence above, %2 a port number"
+msgid ""
+"%1. Port %2 is used by another program: choose another fixed port in "
+"Preferences"
+msgstr "%1. %2 numaralı bağlantı noktası başka bir program tarafından kullanılıyor: Tercihler’de başka sabit bir bağlantı noktası seçin"
+
+#: src/shell/qml/Main.qml:475 src/shell/qml/Main.qml:488
+#: src/shell/qml/SettingsPage.qml:201
+msgctxt "@info:status"
+msgid "Waiting for authorization…"
+msgstr "Yetkilendirme bekleniyor…"
+
+#: src/shell/qml/Main.qml:495
+msgctxt "@action:button in a message box with two other buttons"
+msgid "Trust This Network…"
+msgstr "Bu ağa güven…"
+
+#: src/shell/qml/Main.qml:502
+msgctxt "@action:button"
+msgid "Don’t Trust"
+msgstr "Güvenme"
+
+#: src/shell/qml/Main.qml:503
+msgctxt "@info:tooltip"
+msgid ""
+"Remember the choice for this network: its devices can’t send files to this "
+"system"
+msgstr ""
+"Bu ağ için seçimi hatırla: bu ağdaki cihazlar bu sisteme dosya gönderemez"
+
+#: src/shell/qml/Main.qml:510
+msgctxt "@info:tooltip"
+msgid "Ask again the next time KuickShare starts"
+msgstr "KuickShare bir sonraki başlatılışta yeniden sorar"
+
+#: src/shell/qml/Main.qml:527
 msgid ""
 "No firewall service that KuickShare can open a port in was found. The "
 "transfer continues over Bluetooth, which is very slow"
@@ -1503,7 +1587,17 @@ msgstr ""
 "KuickShare’in bağlantı noktası açabileceği bir güvenlik duvarı hizmeti "
 "bulunamadı. Paylaşım, çok yavaş olan Bluetooth üzerinden devam ediyor"
 
-#: src/shell/qml/Main.qml:461
+#: src/shell/qml/Main.qml:529
+msgid ""
+"To keep this system on its trusted Wi-Fi network, the transfer continues "
+"over Bluetooth, which is very slow. Connect the other device to the same "
+"network to send faster"
+msgstr ""
+"Bu sistemi güvenilen Wi-Fi ağında tutmak için aktarım Bluetooth üzerinden "
+"devam eder, bu da çok yavaştır. Daha hızlı göndermek için diğer cihazı aynı "
+"ağa bağlayın"
+
+#: src/shell/qml/Main.qml:532
 msgid ""
 "The firewall did not allow the Wi-Fi link. The transfer continues over "
 "Bluetooth, which is very slow"
@@ -1511,31 +1605,31 @@ msgstr ""
 "Güvenlik duvarı Wi-Fi bağlantısına izin vermedi. Paylaşım, çok yavaş olan "
 "Bluetooth üzerinden devam ediyor"
 
-#: src/shell/qml/Main.qml:464
+#: src/shell/qml/Main.qml:537
 msgctxt "@action:button"
 msgid "Allow for This Session…"
 msgstr "Bu oturum için izin ver…"
 
-#: src/shell/qml/Main.qml:484
+#: src/shell/qml/Main.qml:557
 msgctxt "@action:inmenu"
 msgid "Shortcuts"
 msgstr "Kısayollar"
 
-#: src/shell/qml/Main.qml:491
+#: src/shell/qml/Main.qml:564
 msgctxt "@action:inmenu"
 msgid "Help"
 msgstr "Yardım"
 
-#: src/shell/qml/Main.qml:498
+#: src/shell/qml/Main.qml:571
 msgctxt "@action:inmenu"
 msgid "About"
 msgstr "Hakkında"
 
-#: src/shell/qml/Main.qml:628
+#: src/shell/qml/Main.qml:705
 msgid "Allow the hotspot without a firewall rule?"
 msgstr "Hotspot’a güvenlik duvarı kuralı olmadan izin verilsin mi?"
 
-#: src/shell/qml/Main.qml:629
+#: src/shell/qml/Main.qml:706
 msgid ""
 "Until KuickShare is closed, the device that joins the hotspot can reach "
 "every service on this system. This applies to the next transfer, not to the "
@@ -1545,7 +1639,7 @@ msgstr ""
 "servise erişebilir. Bu, sıradaki paylaşım için geçerlidir, devam eden için "
 "değil"
 
-#: src/shell/qml/Main.qml:635
+#: src/shell/qml/Main.qml:712
 msgctxt "@action:button"
 msgid "Allow"
 msgstr "İzin ver"
@@ -1687,7 +1781,7 @@ msgid "Add files to send"
 msgstr "Gönderilecek dosyalar ekle"
 
 #: src/shell/qml/SendPage.qml:284 src/shell/qml/SendPage.qml:340
-#: src/shell/qml/TransfersPage.qml:488
+#: src/shell/qml/TransfersPage.qml:505
 msgid "%1 file"
 msgid_plural "%1 files"
 msgstr[0] "%1 dosya"
@@ -1858,85 +1952,146 @@ msgctxt "@title:window"
 msgid "Choose Download Folder"
 msgstr "İndirilenler klasörünü seç"
 
-#: src/shell/qml/SettingsPage.qml:97
+#: src/shell/qml/SettingsPage.qml:102
 msgctxt "@title:group"
 msgid "Visibility"
 msgstr "Görünürlük"
 
-#: src/shell/qml/SettingsPage.qml:104
+#: src/shell/qml/SettingsPage.qml:109
 msgctxt "@label:textbox"
 msgid "Device name"
 msgstr "Cihaz adı"
 
-#: src/shell/qml/SettingsPage.qml:111
+#: src/shell/qml/SettingsPage.qml:116
 msgid "Visible to nearby devices"
 msgstr "Yakındaki cihazlara görünür"
 
-#: src/shell/qml/SettingsPage.qml:112
+#: src/shell/qml/SettingsPage.qml:117
 msgid "Others can find this system and send to it"
 msgstr "Başkaları bu sistemi bulabilir ve buraya dosya gönderebilir"
 
-#: src/shell/qml/SettingsPage.qml:119
+#: src/shell/qml/SettingsPage.qml:124
 msgctxt "@option:check"
 msgid "Hide during Do Not Disturb"
 msgstr "Rahatsız etmeyin sırasında gizle"
 
-#: src/shell/qml/SettingsPage.qml:120
+#: src/shell/qml/SettingsPage.qml:125
 msgid "Nearby devices stop seeing this system while Do Not Disturb is on"
 msgstr "Rahatsız Etmeyin açıkken yakındaki cihazlar bu sistemi göremez"
 
-#: src/shell/qml/SettingsPage.qml:128
+#: src/shell/qml/SettingsPage.qml:133
 msgctxt "@title:group"
 msgid "Receiving"
 msgstr "Alma"
 
-#: src/shell/qml/SettingsPage.qml:134
+#: src/shell/qml/SettingsPage.qml:139
 msgctxt "@action:button"
 msgid "Choose Download Folder…"
 msgstr "İndirilenler klasörünü seç…"
 
-#: src/shell/qml/SettingsPage.qml:135
+#: src/shell/qml/SettingsPage.qml:140
 msgid "Default (Downloads)"
 msgstr "Varsayılan (İndirilenler)"
 
-#: src/shell/qml/SettingsPage.qml:142
+#: src/shell/qml/SettingsPage.qml:147
 msgctxt "@action:button"
 msgid "Use the Default Folder"
 msgstr "Varsayılan klasörü kullan"
 
-#: src/shell/qml/SettingsPage.qml:148
+#: src/shell/qml/SettingsPage.qml:153
 msgctxt "@option:check"
 msgid "Use a random port"
 msgstr "Rastgele bağlantı noktası"
 
-#: src/shell/qml/SettingsPage.qml:149
+#: src/shell/qml/SettingsPage.qml:154
 msgid "A different port at every start"
 msgstr "Her başlatışta farklı bir port"
 
-#: src/shell/qml/SettingsPage.qml:167
+#: src/shell/qml/SettingsPage.qml:172
 msgctxt "@label:spinbox"
 msgid "Fixed port"
 msgstr "Sabit bağlantı noktası"
 
-#: src/shell/qml/SettingsPage.qml:186
-msgid ""
-"A fixed port (1024–65535) can be opened in the firewall. Changing the name "
-"or the port restarts sharing."
-msgstr ""
-"Sabit bir port (1024–65535) güvenlik duvarında açılabilir. İsmi yada portu "
-"değiştirmek paylaşımı sıfırlar."
+#: src/shell/qml/SettingsPage.qml:198
+msgctxt "@label"
+msgid "This network"
+msgstr "Bu ağ"
 
-#: src/shell/qml/SettingsPage.qml:190
+#: src/shell/qml/SettingsPage.qml:205
+msgctxt "@info:status whether devices on this network can send files"
+msgid "Trusted"
+msgstr "Güvenilen"
+
+#: src/shell/qml/SettingsPage.qml:209
+msgctxt "@info:status whether devices on this network can send files"
+msgid "Not trusted"
+msgstr "Güvenilmeyen"
+
+#: src/shell/qml/SettingsPage.qml:211
+msgctxt "@info:status whether devices on this network can send files"
+msgid "Unknown (firewalld not found)"
+msgstr "Bilinmiyor (firewalld bulunamadı)"
+
+#: src/shell/qml/SettingsPage.qml:213
+msgctxt "@info:status whether devices on this network can send files"
+msgid "Unknown"
+msgstr "Bilinmiyor"
+
+#: src/shell/qml/SettingsPage.qml:219
+msgctxt "@action:button"
+msgid "Trust This Network…"
+msgstr "Bu ağa güven…"
+
+#: src/shell/qml/SettingsPage.qml:219
+msgctxt "@action:button"
+msgid "Stop Trusting This Network"
+msgstr "Bu ağa güvenmeyi durdur"
+
+#: src/shell/qml/SettingsPage.qml:234
+msgid ""
+"Changing the name or the port restarts sharing. With a fixed port, the "
+"firewall rules KuickShare added move to the new port; with a random port "
+"they are removed."
+msgstr ""
+"Cihaz adını ya da bağlantı noktasını değiştirmek paylaşımı yeniden başlatır. "
+"Sabit bir bağlantı noktasında KuickShare’in eklediği güvenlik duvarı "
+"kuralları yeni bağlantı noktasına taşınır; rastgele bir bağlantı noktasında "
+"ise kaldırılır."
+
+#: src/shell/qml/SettingsPage.qml:241
+msgid ""
+"Port %1 can’t be used (another program may be using it), so sharing listens "
+"on port %2 instead. Choose another fixed port or use a random one"
+msgstr ""
+"%1 numaralı bağlantı noktası kullanılamıyor (başka bir program kullanıyor "
+"olabilir), bu yüzden paylaşım bunun yerine %2 numaralı bağlantı noktasını "
+"dinliyor. Başka bir sabit bağlantı noktası seçin ya da rastgele birini "
+"kullanın"
+
+#: src/shell/qml/SettingsPage.qml:250
+msgid "No firewalld found: allow TCP port %1 in the firewall"
+msgstr ""
+"firewalld bulunamadı: güvenlik duvarında %1 numaralı TCP bağlantı noktasına "
+"izin verin"
+
+#: src/shell/qml/SettingsPage.qml:250
+msgid ""
+"No firewalld found: set a fixed port above, then allow it in the firewall"
+msgstr ""
+"firewalld bulunamadı: yukarıda sabit bir bağlantı noktası ayarlayın, sonra "
+"güvenlik duvarında buna izin verin"
+
+#: src/shell/qml/SettingsPage.qml:256
 msgctxt "@title:group"
 msgid "Wi-Fi Networks"
 msgstr "Wi-Fi Ağları"
 
-#: src/shell/qml/SettingsPage.qml:196
+#: src/shell/qml/SettingsPage.qml:262
 msgctxt "@option:check"
 msgid "Join shared networks automatically"
 msgstr "Paylaşılan ağlara otomatik bağlan"
 
-#: src/shell/qml/SettingsPage.qml:197
+#: src/shell/qml/SettingsPage.qml:263
 msgid ""
 "Connect this system when a phone shares a Wi-Fi network; the current Wi-Fi "
 "connection may be replaced"
@@ -1944,12 +2099,12 @@ msgstr ""
 "Bir telefon Wi-Fi ağını paylaştığında bu sistemi bağlayın; mevcut Wi-Fi "
 "bağlantısı değiştirilebilir"
 
-#: src/shell/qml/SettingsPage.qml:205
+#: src/shell/qml/SettingsPage.qml:271
 msgctxt "@title:group"
 msgid "Wi-Fi Direct"
 msgstr "Wi-Fi Direct"
 
-#: src/shell/qml/SettingsPage.qml:210
+#: src/shell/qml/SettingsPage.qml:276
 msgid ""
 "Experimental. Needs NetworkManager, its dnsmasq package and Bluetooth. While "
 "on, this system is visible over Bluetooth to devices in range, and its Wi-Fi "
@@ -1959,97 +2114,97 @@ msgstr ""
 "sistem menzildeki cihazlara Bluetooth üzerinden görünür olur ve geçici Wi-Fi "
 "bağlantısı etkinken Wi-Fi bağlantısı kopabilir"
 
-#: src/shell/qml/SettingsPage.qml:230
+#: src/shell/qml/SettingsPage.qml:296
 msgctxt "@option:check"
 msgid "Receive and send without a shared network"
 msgstr "Ortak ağ olmadan al ve gönder"
 
-#: src/shell/qml/SettingsPage.qml:231
+#: src/shell/qml/SettingsPage.qml:297
 msgid "Be found over Bluetooth and move the transfer to a temporary Wi-Fi link"
 msgstr ""
 "Bluetooth üzerinden bulunun ve aktarımı geçici bir Wi-Fi bağlantısına taşıyın"
 
-#: src/shell/qml/SettingsPage.qml:249
+#: src/shell/qml/SettingsPage.qml:315
 msgctxt "@action:button"
 msgid "Check System Requirements…"
 msgstr "Sistem gereksinimlerini kontrol et…"
 
-#: src/shell/qml/SettingsPage.qml:253
+#: src/shell/qml/SettingsPage.qml:319
 #: src/shell/qml/WifiRequirementsDialog.qml:257
 msgid "KuickShare service unavailable"
 msgstr "KuickShare servisi kullanılamıyor"
 
-#: src/shell/qml/SettingsPage.qml:256
+#: src/shell/qml/SettingsPage.qml:322
 #: src/shell/qml/WifiRequirementsDialog.qml:260
 msgid "The result could not be read. Refresh to try again"
 msgstr "Sonuç okunamadı. Yeniden denemek için yenileyin"
 
-#: src/shell/qml/SettingsPage.qml:259
+#: src/shell/qml/SettingsPage.qml:325
 msgid "See what this system needs for Wi-Fi Direct"
 msgstr "Bu sistemin Wi-Fi Direct için neye ihtiyacı olduğunu görün"
 
-#: src/shell/qml/SettingsPage.qml:262
+#: src/shell/qml/SettingsPage.qml:328
 msgid "Neither sending nor receiving can work on this system"
 msgstr "Bu sistemde ne gönderme ne de alma çalışamaz"
 
-#: src/shell/qml/SettingsPage.qml:267
+#: src/shell/qml/SettingsPage.qml:333
 msgid "Only sending works on this system"
 msgstr "Bu sistemde yalnızca gönderme çalışıyor"
 
-#: src/shell/qml/SettingsPage.qml:270
+#: src/shell/qml/SettingsPage.qml:336
 msgid "Only receiving works on this system"
 msgstr "Bu sistemde yalnızca alma çalışıyor"
 
-#: src/shell/qml/SettingsPage.qml:276 src/shell/qml/SettingsPage.qml:281
+#: src/shell/qml/SettingsPage.qml:342 src/shell/qml/SettingsPage.qml:347
 msgid "Some items could not be checked"
 msgstr "Bazı öğeler kontrol edilemedi"
 
-#: src/shell/qml/SettingsPage.qml:278
+#: src/shell/qml/SettingsPage.qml:344
 msgid "Everything Wi-Fi Direct needs is available"
 msgstr "Wi-Fi Direct için gereken her şey kullanılabilir"
 
-#: src/shell/qml/SettingsPage.qml:283
+#: src/shell/qml/SettingsPage.qml:349
 msgid "Some items need attention"
 msgstr "Bazı öğeler dikkat gerektiriyor"
 
-#: src/shell/qml/SettingsPage.qml:291
+#: src/shell/qml/SettingsPage.qml:357
 msgctxt "@label link to the documentation"
 msgid "Wi-Fi Direct documentation"
 msgstr "Wi-Fi Direct belgeleri"
 
-#: src/shell/qml/SettingsPage.qml:300
+#: src/shell/qml/SettingsPage.qml:366
 msgctxt "@title:group"
 msgid "Paired Devices"
 msgstr "Eşleştirilmiş cihazlar"
 
-#: src/shell/qml/SettingsPage.qml:313
+#: src/shell/qml/SettingsPage.qml:379
 msgctxt "@info %1 is a shortened identifier of the device"
 msgid "Device identifier: %1"
 msgstr "Cihaz kimliği: %1"
 
-#: src/shell/qml/SettingsPage.qml:317
+#: src/shell/qml/SettingsPage.qml:383
 msgctxt "@action:button %1 is a device name"
 msgid "Unpair %1"
 msgstr "%1 eşleşmesini kaldır"
 
-#: src/shell/qml/SettingsPage.qml:331
+#: src/shell/qml/SettingsPage.qml:397
 msgid "No paired devices yet"
 msgstr "Henüz eşleştirilmiş cihaz yok"
 
-#: src/shell/qml/SettingsPage.qml:332
+#: src/shell/qml/SettingsPage.qml:398
 msgid "Paired devices can send to each other without asking"
 msgstr "Eşleştirilmiş cihazlar, onay istemeden birbirlerine dosya gönderebilir"
 
-#: src/shell/qml/SettingsPage.qml:336
+#: src/shell/qml/SettingsPage.qml:402
 msgctxt "@action:button"
 msgid "Pair a Device…"
 msgstr "Cihaz eşleştir…"
 
-#: src/shell/qml/SettingsPage.qml:343
+#: src/shell/qml/SettingsPage.qml:409
 msgid "Pairing works only between devices on the same local network"
 msgstr "Eşleştirme yalnızca aynı yerel ağdaki cihazlar arasında çalışır"
 
-#: src/shell/qml/SettingsPage.qml:350
+#: src/shell/qml/SettingsPage.qml:416
 msgid ""
 "A paired system is recognised by its network address, which another device "
 "on the network could copy. Pair only systems you own. Phones cannot pair"
@@ -2058,39 +2213,39 @@ msgstr ""
 "adresiyle tanınır. Yalnızca size ait sistemleri eşleştirin. Telefonlar "
 "eşleştirilemez"
 
-#: src/shell/qml/SettingsPage.qml:356
+#: src/shell/qml/SettingsPage.qml:422
 msgctxt "@title:group"
 msgid "Trusted Devices"
 msgstr "Güvenilen cihazlar"
 
-#: src/shell/qml/SettingsPage.qml:362
+#: src/shell/qml/SettingsPage.qml:428
 msgid "Trust devices"
 msgstr "Cihazlara güven"
 
-#: src/shell/qml/SettingsPage.qml:363
+#: src/shell/qml/SettingsPage.qml:429
 msgid "Accept transfers from trusted devices without asking"
 msgstr "Güvenilen cihazlardan onay sormadan paylaşım kabul et"
 
-#: src/shell/qml/SettingsPage.qml:377
+#: src/shell/qml/SettingsPage.qml:443
 msgctxt "@info %1 is the hardware address of the network adapter (MAC address)"
 msgid "Hardware address: %1"
 msgstr "Donanım adresi: %1"
 
-#: src/shell/qml/SettingsPage.qml:381
+#: src/shell/qml/SettingsPage.qml:447
 msgctxt "@action:button %1 is a device name"
 msgid "Remove %1"
 msgstr "%1 kaldır"
 
-#: src/shell/qml/SettingsPage.qml:391
+#: src/shell/qml/SettingsPage.qml:457
 msgid "No devices yet"
 msgstr "Henüz cihaz yok"
 
-#: src/shell/qml/SettingsPage.qml:392
+#: src/shell/qml/SettingsPage.qml:458
 msgid "Use “Accept and Trust” on an incoming transfer notification to add one"
 msgstr ""
 "Eklemek için gelen bir aktarım bildiriminde “Güven ve kabul et”i kullanın"
 
-#: src/shell/qml/SettingsPage.qml:399
+#: src/shell/qml/SettingsPage.qml:465
 msgid ""
 "Devices are recognised by name and network address, which another device on "
 "the same network can copy: it would be accepted without asking too. Use only "
@@ -2100,53 +2255,53 @@ msgstr ""
 "tanınır: o cihaz da onay istenmeden kabul edilir. Yalnızca her cihazın "
 "güvenilir olduğu bir ağda kullanın"
 
-#: src/shell/qml/SettingsPage.qml:405
+#: src/shell/qml/SettingsPage.qml:471
 msgctxt "@title:group"
 msgid "History"
 msgstr "Geçmiş"
 
-#: src/shell/qml/SettingsPage.qml:411
+#: src/shell/qml/SettingsPage.qml:477
 msgid "Save transfer history"
 msgstr "Paylaşım geçmişini kaydet"
 
-#: src/shell/qml/SettingsPage.qml:412
+#: src/shell/qml/SettingsPage.qml:478
 msgid "Keep a list of sent and received transfers"
 msgstr "Alınan ve gönderilen paylaşımların listesini tut"
 
-#: src/shell/qml/SettingsPage.qml:434
+#: src/shell/qml/SettingsPage.qml:500
 msgid "Delete entries after"
 msgstr "Sonrasında girdileri sil"
 
-#: src/shell/qml/SettingsPage.qml:442
+#: src/shell/qml/SettingsPage.qml:508
 msgctxt "@item:inlistbox delete entries after"
 msgid "Never"
 msgstr "Asla"
 
-#: src/shell/qml/SettingsPage.qml:442
+#: src/shell/qml/SettingsPage.qml:508
 msgid "1 day"
 msgstr "1 gün"
 
-#: src/shell/qml/SettingsPage.qml:442
+#: src/shell/qml/SettingsPage.qml:508
 msgid "7 days"
 msgstr "7 gün"
 
-#: src/shell/qml/SettingsPage.qml:442
+#: src/shell/qml/SettingsPage.qml:508
 msgid "30 days"
 msgstr "30 gün"
 
-#: src/shell/qml/SettingsPage.qml:442
+#: src/shell/qml/SettingsPage.qml:508
 msgid "90 days"
 msgstr "90 gün"
 
-#: src/shell/qml/SettingsPage.qml:450
+#: src/shell/qml/SettingsPage.qml:516
 msgid "Hide history filters"
 msgstr "Geçmiş filtrelerini gizle"
 
-#: src/shell/qml/SettingsPage.qml:451
+#: src/shell/qml/SettingsPage.qml:517
 msgid "Show only the search field above the list of transfers"
 msgstr "Yalnızca paylaşımlar listesinin üstündeki arama alanını göster"
 
-#: src/shell/qml/SettingsPage.qml:461
+#: src/shell/qml/SettingsPage.qml:527
 msgid ""
 "With the history turned off nothing is saved. Entries already saved stay "
 "until they expire or are cleared."
@@ -2154,29 +2309,29 @@ msgstr ""
 "Geçmiş kapalıyken hiçbir şey kaydedilmez. Daha önce kaydedilmiş girdiler, "
 "süreleri dolana ya da temizlenene kadar kalır."
 
-#: src/shell/qml/SettingsPage.qml:465
+#: src/shell/qml/SettingsPage.qml:531
 msgctxt "@title:group"
 msgid "Startup"
 msgstr "Başlangıç"
 
-#: src/shell/qml/SettingsPage.qml:471
+#: src/shell/qml/SettingsPage.qml:537
 msgid "Start at login"
 msgstr "Oturum açıldığında başlat"
 
-#: src/shell/qml/SettingsPage.qml:472
+#: src/shell/qml/SettingsPage.qml:538
 msgid "Starts hidden, in the system tray if it is shown"
 msgstr "Gösteriliyorsa sistem tepsisinde gizli olarak başlar"
 
-#: src/shell/qml/SettingsPage.qml:478
+#: src/shell/qml/SettingsPage.qml:544
 msgctxt "@title:group"
 msgid "Integration"
 msgstr "Entegrasyon"
 
-#: src/shell/qml/SettingsPage.qml:484
+#: src/shell/qml/SettingsPage.qml:550
 msgid "Keep running in the background"
 msgstr "Arka planda çalışmaya devam et"
 
-#: src/shell/qml/SettingsPage.qml:485
+#: src/shell/qml/SettingsPage.qml:551
 msgid ""
 "Closing the window leaves KuickShare in the system tray, ready to receive. "
 "Its icon stands out during a transfer or a request"
@@ -2184,25 +2339,25 @@ msgstr ""
 "Pencere kapatılınca KuickShare sistem tepsisinde kalır ve almaya hazır olur. "
 "Aktarım veya istek sırasında simgesi öne çıkar"
 
-#: src/shell/qml/SettingsPage.qml:492
+#: src/shell/qml/SettingsPage.qml:558
 msgctxt "@option:check"
 msgid "Show in Dolphin’s context menu"
 msgstr "Dolphin bağlam menüsünde göster"
 
-#: src/shell/qml/SettingsPage.qml:493
+#: src/shell/qml/SettingsPage.qml:559
 msgid "Add “Send With KuickShare” to the menu of files"
 msgstr "Dosyaların menüsüne “KuickShare ile gönder” ekle"
 
-#: src/shell/qml/SettingsPage.qml:501
+#: src/shell/qml/SettingsPage.qml:567
 msgctxt "@option:check"
 msgid "Show in the application menu"
 msgstr "Uygulama menüsünde göster"
 
-#: src/shell/qml/SettingsPage.qml:502
+#: src/shell/qml/SettingsPage.qml:568
 msgid "Add KuickShare to the application menu"
 msgstr "KuickShare'i uygulama menüsüne ekle"
 
-#: src/shell/qml/SettingsPage.qml:510
+#: src/shell/qml/SettingsPage.qml:576
 msgid ""
 "Closing the window quits KuickShare, and nothing can be received until it is "
 "opened again. At login it starts hidden, without a tray icon: open "
@@ -2212,11 +2367,11 @@ msgstr ""
 "hiçbir şey alınamaz. Oturum açıldığında simge olmadan, gizli olarak başlar; "
 "pencereyi göstermek için KuickShare’ı yeniden açın"
 
-#: src/shell/qml/SettingsPage.qml:523
+#: src/shell/qml/SettingsPage.qml:589
 msgid "Turn on without a firewall?"
 msgstr "Güvenlik duvarı olmadan açılsın mı?"
 
-#: src/shell/qml/SettingsPage.qml:524
+#: src/shell/qml/SettingsPage.qml:590
 msgid ""
 "firewalld is not running, so the firewall cannot be opened for a single "
 "port. If you agree, then until KuickShare is closed, the device that joins "
@@ -2226,16 +2381,16 @@ msgstr ""
 "için açılamıyor. Kabul ederseniz, KuickShare kapatılana kadar hotspot’a "
 "katılan cihaz bu sistemdeki tüm hizmetlere erişebilir"
 
-#: src/shell/qml/SettingsPage.qml:530
+#: src/shell/qml/SettingsPage.qml:596
 msgctxt "@action:button"
 msgid "Turn On"
 msgstr "Etkinleştir"
 
-#: src/shell/qml/SettingsPage.qml:548
+#: src/shell/qml/SettingsPage.qml:614
 msgid "Unpair %1?"
 msgstr "%1 eşleşmesi kaldırılsın mı?"
 
-#: src/shell/qml/SettingsPage.qml:549
+#: src/shell/qml/SettingsPage.qml:615
 msgid ""
 "Transfers from this device will no longer be accepted without asking. Pair "
 "the devices again to undo this"
@@ -2243,39 +2398,39 @@ msgstr ""
 "Bu cihazdan gelen aktarımlar artık sormadan kabul edilmeyecek. Bunu geri "
 "almak için cihazları yeniden eşleştirin"
 
-#: src/shell/qml/SettingsPage.qml:553
+#: src/shell/qml/SettingsPage.qml:619
 msgctxt "@action:button"
 msgid "Unpair"
 msgstr "Eşleşmeyi kaldır"
 
-#: src/shell/qml/SettingsPage.qml:569
+#: src/shell/qml/SettingsPage.qml:635
 msgid "Reset preferences?"
 msgstr "Tercihler sıfırlansın mı?"
 
-#: src/shell/qml/SettingsPage.qml:570
+#: src/shell/qml/SettingsPage.qml:636
 msgid ""
-"Every setting goes back to its default. The history and the paired and "
-"trusted devices are kept"
+"Every setting goes back to its default, and the firewall rules KuickShare "
+"added are removed. The history and the paired and trusted devices are kept"
 msgstr ""
-"Her ayar varsayılan değerine döner. Geçmiş ile eşleştirilmiş ve güvenilir "
-"cihazlar korunur"
+"Her ayar varsayılan değerine döner ve KuickShare’in eklediği güvenlik duvarı "
+"kuralları kaldırılır. Geçmiş ile eşleştirilmiş ve güvenilen cihazlar korunur"
 
-#: src/shell/qml/SettingsPage.qml:575
+#: src/shell/qml/SettingsPage.qml:641
 msgctxt "@action:button"
 msgid "Reset"
 msgstr "Sıfırla"
 
-#: src/shell/qml/SettingsPage.qml:591
+#: src/shell/qml/SettingsPage.qml:657
 msgctxt "@title:group"
 msgid "Reset"
 msgstr "Sıfırlama"
 
-#: src/shell/qml/SettingsPage.qml:597
+#: src/shell/qml/SettingsPage.qml:663
 msgctxt "@action:button"
 msgid "Reset Preferences…"
 msgstr "Tercihleri sıfırla…"
 
-#: src/shell/qml/SettingsPage.qml:598
+#: src/shell/qml/SettingsPage.qml:664
 msgid "Go back to the default preferences"
 msgstr "Varsayılan tercihlere dön"
 
@@ -2327,7 +2482,7 @@ msgstr "KuickShare’den çık"
 msgid "Shortcuts"
 msgstr "Kısayollar"
 
-#: src/shell/qml/ToastStack.qml:145 src/shell/qml/TransfersPage.qml:949
+#: src/shell/qml/ToastStack.qml:145 src/shell/qml/TransfersPage.qml:966
 msgid "Show Details"
 msgstr "Daha çok ayrıntı göster"
 
@@ -2344,7 +2499,7 @@ msgstr "Paylaşımlar"
 msgid "Search transfers"
 msgstr "Paylaşımlarda ara"
 
-#: src/shell/qml/TransfersPage.qml:50 src/shell/qml/TransfersPage.qml:535
+#: src/shell/qml/TransfersPage.qml:50 src/shell/qml/TransfersPage.qml:552
 msgid "Clear History"
 msgstr "Geçmişi temizle"
 
@@ -2447,143 +2602,143 @@ msgstr "Kaldır"
 msgid "Transfer Details"
 msgstr "Aktarım ayrıntıları"
 
-#: src/shell/qml/TransfersPage.qml:297
+#: src/shell/qml/TransfersPage.qml:306
 msgid "Result"
 msgstr "Sonuç"
 
-#: src/shell/qml/TransfersPage.qml:297
+#: src/shell/qml/TransfersPage.qml:306
 msgid "Size"
 msgstr "Boyut"
 
-#: src/shell/qml/TransfersPage.qml:329
+#: src/shell/qml/TransfersPage.qml:345
 msgid "Open Link"
 msgstr "Bağlantıyı aç"
 
-#: src/shell/qml/TransfersPage.qml:336
+#: src/shell/qml/TransfersPage.qml:352
 msgid "Open Folder"
 msgstr "Klasörü aç"
 
-#: src/shell/qml/TransfersPage.qml:343
+#: src/shell/qml/TransfersPage.qml:359
 msgctxt "@action:button copy the text to the clipboard"
 msgid "Copy"
 msgstr "Kopyala"
 
-#: src/shell/qml/TransfersPage.qml:348
+#: src/shell/qml/TransfersPage.qml:364
 msgid "Copied to clipboard"
 msgstr "Panoya kopyalandı"
 
-#: src/shell/qml/TransfersPage.qml:385 src/shell/qml/TransfersPage.qml:418
+#: src/shell/qml/TransfersPage.qml:402 src/shell/qml/TransfersPage.qml:435
 msgctxt "@action:button open a received file"
 msgid "Open"
 msgstr "Aç"
 
-#: src/shell/qml/TransfersPage.qml:462
+#: src/shell/qml/TransfersPage.qml:479
 msgid "Looking for the device…"
 msgstr "Cihaz aranıyor…"
 
-#: src/shell/qml/TransfersPage.qml:462 src/shell/qml/TransfersPage.qml:468
-#: src/shell/qml/TransfersPage.qml:482
+#: src/shell/qml/TransfersPage.qml:479 src/shell/qml/TransfersPage.qml:485
+#: src/shell/qml/TransfersPage.qml:499
 msgid "Connecting…"
 msgstr "Bağlanılıyor…"
 
-#: src/shell/qml/TransfersPage.qml:464
+#: src/shell/qml/TransfersPage.qml:481
 msgid "Waiting for your approval"
 msgstr "Onayınız bekleniyor"
 
-#: src/shell/qml/TransfersPage.qml:466
+#: src/shell/qml/TransfersPage.qml:483
 msgid "Receiving…"
 msgstr "Alınıyor…"
 
-#: src/shell/qml/TransfersPage.qml:468
+#: src/shell/qml/TransfersPage.qml:485
 msgid "Waiting for the other device to accept"
 msgstr "Diğer cihazın kabul etmesi bekleniyor"
 
-#: src/shell/qml/TransfersPage.qml:471
+#: src/shell/qml/TransfersPage.qml:488
 msgid "Switching to Wi-Fi…"
 msgstr "Wi-Fi'ye geçiliyor…"
 
-#: src/shell/qml/TransfersPage.qml:471
+#: src/shell/qml/TransfersPage.qml:488
 msgid "Sending…"
 msgstr "Gönderiliyor…"
 
-#: src/shell/qml/TransfersPage.qml:473
+#: src/shell/qml/TransfersPage.qml:490
 msgctxt "@info:status transfer result"
 msgid "Sent"
 msgstr "Gönderildi"
 
-#: src/shell/qml/TransfersPage.qml:473
+#: src/shell/qml/TransfersPage.qml:490
 msgctxt "@info:status transfer result"
 msgid "Received"
 msgstr "Alındı"
 
-#: src/shell/qml/TransfersPage.qml:475
+#: src/shell/qml/TransfersPage.qml:492
 msgctxt "@info:status transfer result"
 msgid "Cancelled"
 msgstr "İptal edildi"
 
-#: src/shell/qml/TransfersPage.qml:477
+#: src/shell/qml/TransfersPage.qml:494
 msgid "Declined"
 msgstr "Reddedildi"
 
-#: src/shell/qml/TransfersPage.qml:477
+#: src/shell/qml/TransfersPage.qml:494
 msgid "You declined"
 msgstr "Reddettiniz"
 
-#: src/shell/qml/TransfersPage.qml:480
+#: src/shell/qml/TransfersPage.qml:497
 msgid "Not accepted"
 msgstr "Kabul edilmedi"
 
-#: src/shell/qml/TransfersPage.qml:480
+#: src/shell/qml/TransfersPage.qml:497
 msgid "Interrupted"
 msgstr "Kesintiye uğradı"
 
-#: src/shell/qml/TransfersPage.qml:495
+#: src/shell/qml/TransfersPage.qml:512
 msgctxt "@info:status two parts of a status line, %1 and %2 are texts"
 msgid "%1 · %2"
 msgstr "%1 · %2"
 
-#: src/shell/qml/TransfersPage.qml:501
+#: src/shell/qml/TransfersPage.qml:518
 msgid "%1 second left"
 msgid_plural "%1 seconds left"
 msgstr[0] "%1 saniye kaldı"
 
-#: src/shell/qml/TransfersPage.qml:504
+#: src/shell/qml/TransfersPage.qml:521
 msgid "%1 minute left"
 msgid_plural "%1 minutes left"
 msgstr[0] "%1 dakika kaldı"
 
-#: src/shell/qml/TransfersPage.qml:506
+#: src/shell/qml/TransfersPage.qml:523
 msgid "%1 hour left"
 msgid_plural "%1 hours left"
 msgstr[0] "%1 saat kaldı"
 
-#: src/shell/qml/TransfersPage.qml:532
+#: src/shell/qml/TransfersPage.qml:549
 msgid "The history is large (%1) and may slow KuickShare down"
 msgstr "Geçmiş çok büyük (%1) ve belki KuickShare’i yavaşlatabilir"
 
-#: src/shell/qml/TransfersPage.qml:547
+#: src/shell/qml/TransfersPage.qml:564
 msgid ""
 "History is turned off: new transfers are not saved. It can be turned on in "
 "Preferences"
 msgstr "Geçmiş kapalı: yeni paylaşımlar kaydedilmez. Tercihler’den açılabilir"
 
-#: src/shell/qml/TransfersPage.qml:569
+#: src/shell/qml/TransfersPage.qml:586
 msgid "No matching transfers"
 msgstr "Eşleşen paylaşım yok"
 
-#: src/shell/qml/TransfersPage.qml:569
+#: src/shell/qml/TransfersPage.qml:586
 msgid "No transfers yet"
 msgstr "Şimdilik hiç paylaşım yok"
 
-#: src/shell/qml/TransfersPage.qml:569
+#: src/shell/qml/TransfersPage.qml:586
 msgid "Starting the sharing service…"
 msgstr "Paylaşım servisi başlatılıyor…"
 
-#: src/shell/qml/TransfersPage.qml:569
+#: src/shell/qml/TransfersPage.qml:586
 msgid "The sharing service is not running"
 msgstr "Paylaşım servisi çalışmıyor"
 
-#: src/shell/qml/TransfersPage.qml:570
+#: src/shell/qml/TransfersPage.qml:587
 msgid ""
 "Sent and received transfers are listed here. Make sure this system is "
 "visible in Preferences to receive."
@@ -2591,88 +2746,137 @@ msgstr ""
 "Gönderilmiş ve alınmış aktarımlar burada listelenir. Alabilmek için bu "
 "sistemin Tercihler’de görünür olduğundan emin olun."
 
-#: src/shell/qml/TransfersPage.qml:570
+#: src/shell/qml/TransfersPage.qml:587
 msgid ""
 "Transfers are only listed while the app is open, because the history is "
 "turned off."
 msgstr ""
 "Geçmiş kapalı olduğu için paylaşımlar yalnızca uygulama açıkken listelenir."
 
-#: src/shell/qml/TransfersPage.qml:706
+#: src/shell/qml/TransfersPage.qml:723
 msgctxt "@info:status transfer speed, %1 is a size"
 msgid "%1/s"
 msgstr "%1/s"
 
-#: src/shell/qml/TransfersPage.qml:769
+#: src/shell/qml/TransfersPage.qml:786
 msgid "Unknown device"
 msgstr "Bilinmeyen cihaz"
 
-#: src/shell/qml/TransfersPage.qml:796
+#: src/shell/qml/TransfersPage.qml:813
 msgctxt "@info:status the sender is trusted"
 msgid "Trusted"
 msgstr "Güvenilen"
 
-#: src/shell/qml/TransfersPage.qml:807
+#: src/shell/qml/TransfersPage.qml:824
 msgctxt "@info:progress percent of a transfer, %1 is a number"
 msgid "%1%"
 msgstr "%1%"
 
-#: src/shell/qml/TransfersPage.qml:815
+#: src/shell/qml/TransfersPage.qml:832
 msgctxt "@action:button %1 is a device name"
 msgid "Cancel Transfer with %1"
 msgstr "%1 ile aktarımı iptal et"
 
-#: src/shell/qml/TransfersPage.qml:817
+#: src/shell/qml/TransfersPage.qml:834
 msgctxt "@info:tooltip"
 msgid "Cancel transfer"
 msgstr "Aktarımı iptal et"
 
-#: src/shell/qml/TransfersPage.qml:825
+#: src/shell/qml/TransfersPage.qml:842
 msgctxt "@action:button %1 is a device name"
 msgid "Remove Transfer with %1 from List"
 msgstr "%1 ile aktarımı listeden kaldır"
 
-#: src/shell/qml/TransfersPage.qml:827
+#: src/shell/qml/TransfersPage.qml:844
 msgid "Remove from list"
 msgstr "Listeden kaldır"
 
-#: src/shell/qml/TransfersPage.qml:847
+#: src/shell/qml/TransfersPage.qml:864
 msgid "Wants to share with you · PIN %1"
 msgstr "Seninle paylaşmak istiyor · PIN %1"
 
-#: src/shell/qml/TransfersPage.qml:921
+#: src/shell/qml/TransfersPage.qml:938
 msgctxt "@action:button accept an incoming transfer"
 msgid "Accept"
 msgstr "Kabul et"
 
-#: src/shell/qml/TransfersPage.qml:923
+#: src/shell/qml/TransfersPage.qml:940
 msgctxt "@action:button %1 is a device name"
 msgid "Accept Transfer from %1"
 msgstr "%1 cihazından gelen paylaşımı kabul et"
 
-#: src/shell/qml/TransfersPage.qml:928
+#: src/shell/qml/TransfersPage.qml:945
 msgctxt "@action:button decline an incoming transfer"
 msgid "Decline"
 msgstr "Reddet"
 
-#: src/shell/qml/TransfersPage.qml:930
+#: src/shell/qml/TransfersPage.qml:947
 msgctxt "@action:button %1 is a device name"
 msgid "Decline Transfer from %1"
 msgstr "%1 cihazından gelen paylaşımı reddet"
 
-#: src/shell/qml/TransfersPage.qml:935
+#: src/shell/qml/TransfersPage.qml:952
 msgid "Join Network"
 msgstr "Ağa bağlan"
 
-#: src/shell/qml/TransfersPage.qml:937
+#: src/shell/qml/TransfersPage.qml:954
 msgctxt "@action:button %1 is a network name"
 msgid "Join Network “%1”"
 msgstr "“%1” ağına bağlan"
 
-#: src/shell/qml/TransfersPage.qml:951
+#: src/shell/qml/TransfersPage.qml:968
 msgctxt "@action:button %1 is a device name"
 msgid "Show Details of Transfer with %1"
 msgstr "%1 ile paylaşımın ayrıntılarını göster"
+
+#: src/shell/qml/TrustNetworkDialog.qml:31
+msgctxt "@title:window"
+msgid "Trust “%1”?"
+msgstr "“%1” ağına güvenilsin mi?"
+
+#: src/shell/qml/TrustNetworkDialog.qml:33
+msgid ""
+"Devices on this network will be able to send files to this system. "
+"KuickShare moves the network to the firewall’s Home zone and opens TCP ports "
+"%1 and 47891 (used by paired systems) there. Trust only a network you "
+"control, not one in a café, hotel or office. “Stop Trusting This Network” in "
+"Preferences moves it to the Public zone. A password prompt may follow"
+msgstr ""
+"Bu ağdaki cihazlar bu sisteme dosya gönderebilecek. KuickShare ağı güvenlik "
+"duvarının Home bölgesine taşır ve orada TCP bağlantı noktalarını %1 ve 47891 "
+"açar (eşleştirilmiş sistemler kullanır). Yalnızca kontrol ettiğiniz bir ağa "
+"güvenin, bir kafe, otel ya da ofisteki bir ağa değil. Tercihler’deki “Bu ağa "
+"güvenmeyi durdur” ağı Public bölgesine taşır. Bir parola istemi çıkabilir"
+
+#: src/shell/qml/TrustNetworkDialog.qml:33
+msgid ""
+"Devices on this network will be able to send files to this system. "
+"KuickShare moves the network to the firewall’s Home zone, sets a fixed "
+"transfer port and opens that port and TCP port 47891 (used by paired "
+"systems) there. Trust only a network you control, not one in a café, hotel "
+"or office. “Stop Trusting This Network” in Preferences moves it to the "
+"Public zone. A password prompt may follow"
+msgstr ""
+"Bu ağdaki cihazlar bu sisteme dosya gönderebilecek. KuickShare ağı güvenlik "
+"duvarının Home bölgesine taşır, aktarım için sabit bir bağlantı noktası "
+"ayarlar ve orada bu bağlantı noktasını ve TCP 47891 numaralı bağlantı "
+"noktasını (eşleştirilmiş sistemler kullanır) açar. Yalnızca kontrol "
+"ettiğiniz bir ağa güvenin, bir kafe, otel ya da ofisteki bir ağa değil. "
+"Tercihler’deki “Bu ağa güvenmeyi durdur” ağı Public bölgesine taşır. Bir "
+"parola istemi çıkabilir"
+
+#: src/shell/qml/TrustNetworkDialog.qml:39
+msgctxt "@action:button"
+msgid "Trust"
+msgstr "Güven"
+
+#: src/shell/qml/TrustNetworkDialog.qml:56
+msgid ""
+"Every wired connection uses the profile “%1”, so trusting it trusts every "
+"wired network"
+msgstr ""
+"Her kablolu bağlantı “%1” profilini kullanır, bu yüzden bu profile güvenmek "
+"bütün kablolu ağlara güvenmek demektir"
 
 #: src/shell/qml/WifiRequirementsDialog.qml:23
 msgctxt "@label"

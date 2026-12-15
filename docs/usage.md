@@ -7,17 +7,19 @@ KuickShare has two programs. `kuickshared` is the background service: it speaks 
 ## In this guide
 
 - Setup: [Requirements](#requirements), [Installing, updating and uninstalling](#installing-updating-and-uninstalling), [Verify a download](#verify-a-download), [First run](#first-run)
-- Daily use: [Sending](#sending), [Receiving](#receiving), [Without a shared network](#without-a-shared-network-experimental), [Transfers page and history](#transfers-page-and-history)
+- Daily use: [Sending](#sending), [Receiving](#receiving), [Receiving on your network](#receiving-on-your-network), [Without a shared network](#without-a-shared-network-experimental), [Transfers page and history](#transfers-page-and-history)
 - Devices: [Paired devices](#paired-devices), [Trusted devices](#trusted-devices)
 - Reference: [Preferences](#preferences), [Do Not Disturb](#do-not-disturb), [Keyboard shortcuts](#keyboard-shortcuts), [Troubleshooting](#troubleshooting), [Where things are stored](#where-things-are-stored)
 
 ## Requirements
 
 - KDE Plasma 6. The AppImage and the Flatpak bring their own libraries (the Flatpak needs Flatpak and [Flathub](https://flathub.org/setup)). The tarball uses the system's Qt 6 (6.11 or newer) and KDE Frameworks 6: on Fedora, `kf6-kirigami`, `kf6-kirigami-addons` and `qt6-qtdeclarative`. The installer checks for them and prints the `dnf install` (or `pacman`) line if one is missing.
-- The computer and the phone on the same Wi-Fi network. Bluetooth finds devices and carries data only with the experimental [Wi-Fi upgrade](wifi-direct.md) on (the start of a transfer, slowly, until the Wi-Fi link takes over). Without a shared network, enable that upgrade.
+- The computer and the phone on the same Wi-Fi network, and a firewall that lets transfers in: when firewalld blocks them, KuickShare offers to [trust the network](#receiving-on-your-network). Bluetooth finds devices and carries data only with the experimental [Wi-Fi upgrade](wifi-direct.md) on (the start of a transfer, slowly, until the Wi-Fi link takes over). Without a shared network, enable that upgrade.
 - A Google account is not needed and cannot be used.
 
 ## Installing, updating and uninstalling
+
+Uninstalling leaves the firewall rules of [trusted networks](#receiving-on-your-network) behind: see [Removing the rules](#removing-the-rules).
 
 ### Flatpak
 
@@ -50,8 +52,8 @@ The sandbox is deliberately open where the integration needs it:
 |---|---|
 | Network | Quick Share and the pairing port |
 | `org.bluez` (system bus) and Bluetooth sockets | Finding devices over Bluetooth, and the Bluetooth channel of a send |
-| `org.freedesktop.NetworkManager`, `org.fedoraproject.FirewallD1` (system bus) | The [Wi-Fi upgrade](wifi-direct.md) (off unless enabled) |
-| `org.freedesktop.PolicyKit1` (system bus) | The [requirements check](#checking-the-requirements) asks, without a prompt, whether firewalld will let you open the hotspot port. The grant reaches all of polkit's interface, not only that call *(inferred: authorization checks for any action, also with a prompt, and registering an authentication agent)*, so it is a deliberate widening |
+| `org.freedesktop.NetworkManager`, `org.fedoraproject.FirewallD1` (system bus) | [Receiving on your network](#receiving-on-your-network): reading whether the network lets transfers in, and trusting it when you ask; the [Wi-Fi upgrade](wifi-direct.md) (off unless enabled) |
+| `org.freedesktop.PolicyKit1` (system bus) | Asks, without a prompt, whether firewalld will let you read its zones (before KuickShare reads them), change its settings (before KuickShare [retries removing its rules](#removing-the-rules) at start) and open the hotspot port (the [requirements check](#checking-the-requirements)). The grant reaches all of polkit's interface, not only that call *(inferred: authorization checks for any action, also with a prompt, and registering an authentication agent)*, so it is a deliberate widening |
 | `org.kde.kuickshare` (own name) | Single-instance service of the window |
 | `org.freedesktop.Notifications`, `org.kde.StatusNotifierWatcher`, `org.kde.klipper` | Notifications, tray icon, and the clipboard the "Copy" action of a text or link notice sets |
 | Downloads folder | Received files. Another download folder is refused with a message until you grant it: `flatpak override --user --filesystem=/path io.github.the_beper.KuickShare` |
@@ -259,6 +261,68 @@ With **Settings → Wi-Fi Networks → Join shared networks automatically** on, 
 
 Sending to the phone produces the same notifications in the other direction. If the phone declines before any data moved, you see "Transfer not accepted"; a lost connection gives "Transfer interrupted".
 
+## Receiving on your network
+
+Devices on the same network find this computer through mDNS, then connect to its transfer port; paired computers use TCP 47891. Quick Share for Windows has no other way to send. A firewall that blocks the port lets devices see the computer but not send to it. KuickShare reads what firewalld lets in on the network it would receive on, reads it again when the network, the firewall or the port changes, and shows the result in a box and in a row of [Preferences](#preferences) named after the network. The zones `public`, `external`, `dmz`, `block` and `drop` are the refused zones: KuickShare never opens a port in them and does not offer the LAN for a transfer there. Any other zone is accepted.
+
+| What you see | Why |
+|---|---|
+| Nothing; Preferences: Trusted | The network's firewall zone lets the transfer port in: for example Home or Work with the port open, `FedoraWorkstation` (which opens ports 1025 to 65535), or `trusted` |
+| A box at the top of the window, "…the firewall treats it as a public network", with **Trust This Network…**, **Don’t Trust** and **Not Now** | The network has no zone of its own, and the firewall's default zone is a refused zone |
+| A box, "…the firewall blocks port N", with **Trust This Network…** and **Not Now** | The zone is accepted (Home or Work, for example) but does not let the port in |
+| Preferences: Not trusted, with **Trust This Network…** | The network's own zone is a refused zone: you chose Don’t Trust, or set it in Plasma. Preferences shows Not trusted for the two boxes above as well |
+| Preferences: Unknown (firewalld not found), and "No firewalld found: allow TCP port N in the firewall" with a fixed port, "No firewalld found: set a fixed port above, then allow it in the firewall" with a random one | firewalld is not running, and KuickShare cannot change another firewall (ufw, nftables). Fix a transfer port in [Preferences](#preferences), since a random one changes at every start, and allow it in that firewall, with TCP 47891 for paired computers |
+| Preferences: Unknown, with **Trust This Network…** when the network is named | Reading the firewall would show a password prompt, or a read failed. KuickShare never asks in the background; Trust may ask, and checks the network again |
+
+Preferences has no such row when there is no network to judge: none, a hotspot this computer runs, the temporary link of a transfer, or several networks of which none has the default route.
+
+### Trust This Network…
+
+The dialog names the network and the ports; trust only a network you control, not one in a café, hotel or office. On **Trust**, KuickShare:
+
+1. Checks that the network is still the one named and that it can be trusted (see the messages below).
+2. With a random transfer port, fixes one, the first free port from 29400 to 29449, so that the firewall rule stays valid. Sharing restarts.
+3. Opens TCP for the transfer port and for 47891 in firewalld's Home zone, saved and at runtime. A port that Home already opens in its saved settings stays yours: a random port or a reset leaves it open.
+4. Moves the network to Home, by writing it as the zone of the network's connection profile (the field Plasma's connection editor shows). The box and the row follow when firewalld reports the new zone.
+
+The order of these steps, the records and the retries are in [architecture.md](architecture.md#firewall-and-trusted-networks).
+
+The ports are open in the Home zone, not for one network, so every network in Home accepts transfers: those trusted here and any you put in Home yourself. One wired connection profile, such as "Wired connection 1", can serve every wired network the computer is plugged into, since NetworkManager reuses it unless you made one per network; trusting it trusts them all, and the dialog warns about it for a wired network. Nothing has to be repeated afterwards: the zone and the rules are saved by NetworkManager and firewalld, which should apply them at once and keep them across reboots and firewall reloads *(inferred, not tried)*.
+
+Whether a password is asked depends on the system's polkit rules: on Fedora an administrator (`wheel` group) at the computer should change both without one, and elsewhere the firewall and NetworkManager may each ask *(inferred from the polkit rules, not tried)*. While KuickShare applies the choice, the box and the network's row in Preferences say "Waiting for authorization…".
+
+| Message | Why |
+|---|---|
+| A network without a password can’t be trusted | Anyone can set up an open Wi-Fi network (Enhanced Open included) with the same name. WEP, static or dynamic (802.1X), counts as open, since its keys can be broken |
+| NetworkManager does not keep this connection | NetworkManager deletes the connection when it goes down, or made it up for a connection set up outside NetworkManager. A connection kept in memory only, as the automatic "Wired connection 1" may be, is saved by Trust *(inferred)* |
+| The firewall's default zone is Home: every network would accept transfers | Every network without a zone of its own is in Home already, so KuickShare opens nothing there |
+| Wait for the transfer to end | Fixing the port restarts sharing |
+| No free port was found to receive on. Choose a fixed port in the settings | Every port from 29400 to 29449 is in use |
+| The network changed. Try again | The computer moved to another network while the dialog was open |
+| The firewall did not allow the change | The password prompt was refused or cancelled; the network's zone is unchanged, a port fixed in step 2 stays fixed, and a port opened before the refusal stays open in Home |
+| NetworkManager did not allow changing “…” | The same, for the network's zone. The ports stay open in Home, for the networks already there; trust again to finish |
+| The firewall or NetworkManager did not answer in time. Try again | No answer within 100 s, password prompts included |
+
+**Not Now** hides the box for that network until KuickShare restarts. **Don’t Trust** writes Public as the network's zone: the box does not come back for that network, and Preferences shows it as Not trusted, with **Trust This Network…**. In Preferences a trusted network in the Home zone has **Stop Trusting This Network**, which moves it to Public and leaves the ports open in Home for the other networks there. Don’t Trust and Stop Trusting This Network also refuse a connection NetworkManager does not keep, but accept a network without a password.
+
+### Other networks and Bluetooth
+
+Each network is judged on its own, so another Wi-Fi network, or a phone's hotspot, shows its own box until you choose. On a network that is not trusted this computer is still announced, so devices there list it, but their transfers cannot reach it: Quick Share for Windows fails, and with the [Wi-Fi upgrade](#without-a-shared-network-experimental) on, a phone starts over Bluetooth and moves to this computer's hotspot, which on a computer with one Wi-Fi card replaces the Wi-Fi connection until the transfer ends (seen with a Pixel 7).
+
+With the Wi-Fi upgrade on, a phone on a trusted network may still start a transfer over Bluetooth; the transfer then moves to the network and the Wi-Fi connection is not touched (verified with a Pixel 7). The upgrade also keeps a Wi-Fi network in an accepted zone ([Requirements and firewall](#without-a-shared-network-experimental)).
+
+### Removing the rules
+
+A random port or **Reset Preferences…** removes the rules KuickShare added ([Preferences](#preferences)), so use one of them before uninstalling. A rule that could not be removed then (firewalld was stopped, or its password prompt was refused) stays open and recorded, and KuickShare tries again later ([when](architecture.md#ports-and-retries)). After an uninstall, list the ports of the Home zone and remove those KuickShare added (`firewall_rules` in [`settings.json`](#where-things-are-stored) names them, until an uninstall with `--purge` or `--delete-data` deletes the file; 29400 is the first port Trust picks):
+
+```sh
+sudo firewall-cmd --permanent --zone=home --list-ports
+sudo firewall-cmd --permanent --zone=home --remove-port=29400/tcp --remove-port=47891/tcp
+sudo firewall-cmd --zone=home --remove-port=29400/tcp --remove-port=47891/tcp
+```
+
+The networks stay in the Home zone. To give one back the firewall's default zone, clear its zone in Plasma's connection editor, or run `nmcli connection modify "<name>" connection.zone ""`.
+
 ## Without a shared network (experimental)
 
 With **Settings → Wi-Fi Direct → Receive and send without a shared network** on, a phone whose Wi-Fi is off or on another network can send to this computer, and this computer can send to it. The transfer starts over Bluetooth and moves to a temporary Wi-Fi link. It is off by default. Preferences shows an "Experimental" warning above the Wi-Fi Direct card.
@@ -275,9 +339,10 @@ With **Settings → Wi-Fi Direct → Receive and send without a shared network**
 - NetworkManager and Bluetooth; no privileges.
 - With firewalld the computer opens only the port of the transfer, and closes it afterwards.
 - If the port cannot be opened (firewalld is not running, as with ufw, nftables or no firewall, or it refuses), the hotspot is not started and the transfer stays on Bluetooth, which is very slow. A box then says so and offers **Allow for this session…**.
+- A Wi-Fi network of yours whose zone is not a [refused zone](#receiving-on-your-network) (Home, Work, `FedoraWorkstation` or `trusted`, with the port open or not) is never replaced, neither by the hotspot when receiving nor by the phone's network when sending: the transfer stays on Bluetooth, which is very slow, and a box says so. A phone on that network gets the transfer over it instead; one that is not stays on Bluetooth. On a fresh Fedora install of the workstation, Silverblue, KDE and Kinoite variants the default zone is `FedoraWorkstation` (spins and Everything use `public`), so every Wi-Fi network without a zone of its own is kept there. Without firewalld, or when firewalld cannot name the zone without a password prompt within 1 s, the connection is replaced as before.
 - Turning the setting on while firewalld is not running asks first. If you agree, then until KuickShare is closed the hotspot may run without a rule for its port: with firewalld refusing, the phone that joins can reach every service of this computer; without firewalld, the zone is left to NetworkManager and another firewall may still block the phone. The permission is not saved, and it is taken back when KuickShare restarts, when you reset the preferences, and when you turn the setting off. It applies to the next transfer, not the one in progress.
-- A computer with one radio can lose its Wi-Fi connection while the link is up.
-- This was not tried with a phone since the firewall rule changed.
+- A computer with one radio can lose its Wi-Fi connection to a network in a refused zone while the link is up.
+- Not tried with a phone: the hotspot behind the current firewall rule, and keeping a Wi-Fi connection on Bluetooth.
 
 ### Checking the requirements
 
@@ -351,7 +416,7 @@ Errors the service reports use red messages; "Copied to clipboard" (green, 1.5 s
 
 The shell shows the core's outermost error message. When the service did not answer or is not running it shows its own sentence instead. Refusal texts and "Could not update …" messages say what to do next.
 
-The messages of the app (service not running, update installed, trusted devices removed, the menu question, the firewall box) sit above the page and push it down instead of covering it.
+The messages of the app (service not running, update installed, trusted devices removed, the menu question, the network and firewall boxes) sit above the page and push it down instead of covering it.
 
 Entries keep at most 200 file names and 10000 characters of text. Wi-Fi credentials received from a phone are saved without the password; the password is never written to disk (it stays in memory for 10 minutes at most, see [Receiving](#receiving)). **Clear History** deletes the whole list, not only the transfers the filters show. It does not touch received files, but received texts and links are lost with it. A banner suggests clearing when the history file gets large.
 
@@ -370,7 +435,7 @@ Pairing lets two computers running KuickShare send to each other without asking.
 
 Closing the dialog before confirming cancels the pairing.
 
-The computers must reach each other on TCP port **47891**; open it in the firewall if one is active. Paired computers are listed in Preferences with a short fingerprint and a **Remove** button. Removing one only forgets it on this computer; remove it on the other computer too.
+The computers must reach each other on TCP port **47891**, which [Trust This Network…](#receiving-on-your-network) opens in firewalld; another firewall needs it opened by hand. Paired computers are listed in Preferences with a short fingerprint and a **Remove** button. Removing one only forgets it on this computer; remove it on the other computer too.
 
 Once paired, a transfer from the other computer is accepted without a notification when it arrives from the same IP address shortly after the other computer announced it (limits in [architecture.md](architecture.md#limits-on-the-trust-port)). The match is by address, so pair only computers you own; the Pairing section of Preferences carries a warning to that effect (and that phones cannot pair).
 
@@ -399,7 +464,8 @@ Open it with `Ctrl+,`, from the menu, or from the tray. Changes apply at once an
 | Visibility | Visible to nearby devices | On | Others can find this computer and send to it. Off means nothing can be received |
 | Visibility | Hide during Do Not Disturb | On | Hidden while Plasma's Do Not Disturb is on. See [Do Not Disturb](#do-not-disturb) |
 | Receiving | Download folder | `~/Downloads` | Where received files are saved. "Use the default folder" resets it |
-| Receiving | Use a random port / Fixed port | Random | The port for transfers. Random picks a new one at every start; a fixed one (1024 to 65535) can be opened in the firewall. Changing it restarts sharing and fails while a transfer runs |
+| Receiving | Use a random port / Fixed port | Random | The port for transfers. Random picks a new one at every start; a fixed one is 1024 to 65535, and **Trust This Network…** fixes one when it is random. Changing it restarts sharing and fails while a transfer runs; the firewall rules KuickShare added follow a new fixed port and are removed with a random one. A fixed port in use when sharing starts gives a random one ([Troubleshooting](#troubleshooting)) |
+| Receiving | The current network, by name | | Whether devices on it can send here, with **Trust This Network…** or **Stop Trusting This Network**; see [Receiving on your network](#receiving-on-your-network) |
 | Paired devices | Pair a Device… | none paired | Opens the [pairing dialog](#paired-devices); lists paired computers |
 | Trusted devices | Trust devices | On | Accept [trusted devices](#trusted-devices) without asking; lists them |
 | History | Save transfer history | On | Record finished transfers |
@@ -409,7 +475,7 @@ Open it with `Ctrl+,`, from the menu, or from the tray. Changes apply at once an
 | Integration | Show in Dolphin’s context menu | On | Adds or removes **Send With KuickShare**. Kept in line with the setting: written in your home if on and no copy exists there or in a system folder, removed if off (not in the AppImage, which adds it only when you say so) |
 | Wi-Fi Networks | Join shared networks automatically | Off | Connects this computer when a phone shares a Wi-Fi network, without asking; the current Wi-Fi connection may be replaced. A notification reports success or failure; see [Wi-Fi networks](#receiving) |
 | Wi-Fi Direct | Receive and send without a shared network | Off | Experimental; see [Without a shared network](#without-a-shared-network-experimental) |
-| Reset | Reset Preferences… | | Restores every setting to its default, including autostart off and the Dolphin entry on. History, paired and trusted devices are kept |
+| Reset | Reset Preferences… | | Restores every setting to its default, including autostart off and the Dolphin entry on, and removes the firewall rules KuickShare added (trusted networks stay in the Home zone). History, paired and trusted devices are kept |
 
 ## Do Not Disturb
 
@@ -443,7 +509,11 @@ Also listed in the app under More, Shortcuts.
 1. "Visible to nearby devices" is on in Preferences and the Send page says "Ready".
 2. Do Not Disturb is off, or "Hide during Do Not Disturb" is off.
 3. Both devices are on the same network, and the network allows devices to talk to each other. Guest and some mesh networks do not.
-4. The firewall lets mDNS through (UDP 5353). If you fixed a transfer port in Preferences, open that TCP port too. With a random port the firewall has to allow incoming connections from the local network. On Fedora, `firewalld` is the usual cause.
+4. The firewall lets mDNS through (UDP 5353).
+
+**A device lists this computer, but its transfer never arrives** (Quick Share for Windows shows it, then fails). The firewall blocks the transfer port: see [Receiving on your network](#receiving-on-your-network).
+
+**Preferences says the fixed port can't be used.** The fixed port was in use when sharing started, so sharing listens on a random one (the log says `listening on a random port instead`), which the firewall rules for the fixed port do not cover, and **Trust This Network…** is disabled. Free the port, then quit KuickShare and start it again; or choose another fixed port, or a random one.
 
 **This computer does not see the phone.** The phone must be set to **Everyone** and its Quick Share screen should stay open. A phone that is hidden or set to contacts announces no name and is not listed. Android sets the visibility back after 10 minutes, so set it again when the list goes empty.
 
@@ -461,7 +531,7 @@ Also listed in the app under More, Shortcuts.
 
 | What | Location |
 |---|---|
-| Settings and trusted devices | `~/.config/kuickshare/settings.json` |
+| Settings, trusted devices and the firewall rules KuickShare added | `~/.config/kuickshare/settings.json` |
 | History | `~/.local/share/kuickshare/history.json` |
 | Identity key (mode 600) | `~/.local/share/kuickshare/identity.json` |
 | Paired computers | `~/.local/share/kuickshare/peers.json` |

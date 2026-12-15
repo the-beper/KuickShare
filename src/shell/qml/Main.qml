@@ -28,7 +28,7 @@ Kirigami.ApplicationWindow {
     // The send in progress: when it finishes the Send page is left clean (files and text), ready for the next one.
     // A failed send keeps the files and the text so that it can be tried again.
     property string pendingSendId: ""
-    // Why the firewall stopped the hotspot last (a code of the core).
+    // Why the transfer stayed on Bluetooth last (a code of the core).
     property string wifiBlockedReason: ""
 
     // The app name alone, without the page (a deliberate exception to the HIG): Qt adds nothing to a title that already ends with it.
@@ -220,7 +220,7 @@ Kirigami.ApplicationWindow {
         function onErrorOccurred(message) {
             toastStack.show(Kirigami.MessageType.Error, message, 0);
         }
-        // The firewall did not allow the computer's hotspot: the transfer stays on Bluetooth.
+        // The transfer stays on Bluetooth: the firewall did not allow the computer's hotspot, or the Wi-Fi is on a trusted network.
         function onWifiUpgradeBlocked(reason) {
             root.wifiBlockedReason = reason;
             wifiBlockedBox.visible = true;
@@ -449,18 +449,91 @@ Kirigami.ApplicationWindow {
                     ]
                 }
 
-                // The firewall refused the hotspot: say so, and offer the consent for this session (it is the core
-                // that decides and remembers it). Shown by `onWifiUpgradeBlocked`; the close button hides it.
+                // The firewall keeps the devices of this network from sending here. "Don’t Trust" writes the answer into the network's profile, so the box does not come back for it; a zone that is not refused but lacks the port (port_closed) is the user's own choice, which only Trust changes. Both can be refused for good (Home as the firewall's default zone, a profile NetworkManager does not keep), so "Not Now" hides the box of that network for the session: not the close button, which would break the binding of `visible`.
+                MessageBox {
+                    id: lanBox
+
+                    readonly property var lan: root.core.lanReceive
+                    readonly property bool undecided: lan.state === "undecided"
+                    readonly property bool portClosed: lan.state === "port_closed"
+                    property string dismissedUuid: ""
+
+                    Layout.fillWidth: true
+                    visible: (undecided || portClosed) && lan.uuid !== dismissedUuid
+                    type: Kirigami.MessageType.Warning
+                    // Port numbers, not quantities: passed as text so that they get no digit grouping.
+                    text: {
+                        const problem = undecided ? KI18n.i18n("Devices on “%1” can’t send files to this system: the firewall treats it as a public network", lan.network) : portClosed ? KI18n.i18n("Devices on “%1” can’t send files to this system: the firewall blocks port %2", lan.network, String(lan.port)) : "";
+                        // Trust is disabled then, and a disabled button shows no tooltip: the text says why.
+                        return trustDialog.portTaken && problem !== "" ? KI18n.i18nc("%1 is the sentence above, %2 a port number", "%1. Port %2 is used by another program: choose another fixed port in Preferences", problem, String(root.core.staticPort)) : problem;
+                    }
+                    actions: [
+                        // In place of Trust and Don’t Trust while the core works on the answer, which may wait for a password prompt.
+                        Kirigami.Action {
+                            visible: root.core.trustNetworkBusy
+                            // Shown when the toolbar moves the action into its overflow menu, which ignores displayComponent.
+                            text: KI18n.i18nc("@info:status", "Waiting for authorization…")
+                            enabled: false
+                            displayComponent: RowLayout {
+                                spacing: Kirigami.Units.smallSpacing
+
+                                QQC2.BusyIndicator {
+                                    running: root.core.trustNetworkBusy
+                                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                                    // The label next to it says what is going on.
+                                    Accessible.ignored: true
+                                }
+                                QQC2.Label {
+                                    text: KI18n.i18nc("@info:status", "Waiting for authorization…")
+                                }
+                            }
+                        },
+                        Kirigami.Action {
+                            visible: !root.core.trustNetworkBusy
+                            // A context of its own: the three actions share one row of the fixed-width window, so translations may need a shorter text than in Preferences.
+                            text: KI18n.i18nc("@action:button in a message box with two other buttons", "Trust This Network…")
+                            icon.name: "security-high-symbolic"
+                            enabled: root.core.connected && !trustDialog.portTaken
+                            onTriggered: trustDialog.ask()
+                        },
+                        Kirigami.Action {
+                            visible: lanBox.undecided && !root.core.trustNetworkBusy
+                            text: KI18n.i18nc("@action:button", "Don’t Trust")
+                            tooltip: KI18n.i18nc("@info:tooltip", "Remember the choice for this network: its devices can’t send files to this system")
+                            icon.name: "object-locked-symbolic"
+                            enabled: root.core.connected
+                            onTriggered: root.core.trustNetwork(lanBox.lan.uuid, false)
+                        },
+                        Kirigami.Action {
+                            text: KI18n.i18nc("@action:button", "Not Now")
+                            tooltip: KI18n.i18nc("@info:tooltip", "Ask again the next time KuickShare starts")
+                            icon.name: "dialog-cancel"
+                            onTriggered: lanBox.dismissedUuid = lanBox.lan.uuid
+                        }
+                    ]
+                }
+
+                // The transfer stays on Bluetooth. When the firewall refused the hotspot, the box offers the consent for this session (it is the core that decides and remembers it); when the Wi-Fi is on a trusted network, there is nothing to allow. Shown by `onWifiUpgradeBlocked`; the close button hides it.
                 MessageBox {
                     id: wifiBlockedBox
                     Layout.fillWidth: true
                     visible: false
                     showCloseButton: true
                     type: Kirigami.MessageType.Warning
-                    // An unknown code is taken as a refusal.
-                    text: root.wifiBlockedReason === "firewall_missing" ? KI18n.i18n("No firewall service that KuickShare can open a port in was found. The transfer continues over Bluetooth, which is very slow") : KI18n.i18n("The firewall did not allow the Wi-Fi link. The transfer continues over Bluetooth, which is very slow")
+                    text: {
+                        switch (root.wifiBlockedReason) {
+                        case "firewall_missing":
+                            return KI18n.i18n("No firewall service that KuickShare can open a port in was found. The transfer continues over Bluetooth, which is very slow");
+                        case "wifi_in_use":
+                            return KI18n.i18n("To keep this system on its trusted Wi-Fi network, the transfer continues over Bluetooth, which is very slow. Connect the other device to the same network to send faster");
+                        }
+                        // An unknown code is taken as a refusal.
+                        return KI18n.i18n("The firewall did not allow the Wi-Fi link. The transfer continues over Bluetooth, which is very slow");
+                    }
                     actions: [
                         Kirigami.Action {
+                            visible: root.wifiBlockedReason !== "wifi_in_use"
                             text: KI18n.i18nc("@action:button", "Allow for This Session…")
                             icon.name: "security-medium"
                             enabled: root.core.connected
@@ -554,6 +627,10 @@ Kirigami.ApplicationWindow {
     }
     ShortcutsDialog {
         id: shortcutsDialog
+    }
+    TrustNetworkDialog {
+        id: trustDialog
+        core: root.core
     }
     AboutDialog {
         id: aboutDialog

@@ -76,6 +76,11 @@ FormCard.FormCardPage {
         core: page.core
     }
 
+    TrustNetworkDialog {
+        id: trustDialog
+        core: page.core
+    }
+
     // The switch and the description of "Check System Requirements…" follow the last report; the core answers from
     // its cache while it is fresh.
     Component.onCompleted: {
@@ -178,12 +183,73 @@ FormCard.FormCardPage {
                 }
             }
         }
+        TextRow {
+            id: networkRow
+
+            readonly property var lan: page.core.lanReceive
+            // Unknown with a network named: polkit would ask before the zones can be read. Trust may ask too, and the core checks everything again.
+            readonly property bool canTrust: ["undecided", "port_closed", "untrusted"].includes(lan.state) || (lan.state === "unknown" && lan.uuid !== "")
+            // Only a network in Home can be one KuickShare trusted: another zone that lets the port in (FedoraWorkstation, trusted) is the user's own choice, which writing Public would undo.
+            readonly property bool canStop: lan.state === "open" && lan.zone === "home"
+
+            // No row without a network of the user's to judge.
+            visible: lan.state !== undefined && lan.state !== "none"
+            icon.name: lan.wired === true ? "network-wired-symbolic" : "network-wireless-symbolic"
+            text: lan.network || KI18n.i18nc("@label", "This network")
+            description: {
+                if (page.core.trustNetworkBusy) {
+                    return KI18n.i18nc("@info:status", "Waiting for authorization…");
+                }
+                switch (lan.state) {
+                case "open":
+                    return KI18n.i18nc("@info:status whether devices on this network can send files", "Trusted");
+                case "undecided":
+                case "port_closed":
+                case "untrusted":
+                    return KI18n.i18nc("@info:status whether devices on this network can send files", "Not trusted");
+                case "no_firewalld":
+                    return KI18n.i18nc("@info:status whether devices on this network can send files", "Unknown (firewalld not found)");
+                }
+                return KI18n.i18nc("@info:status whether devices on this network can send files", "Unknown");
+            }
+        }
+        ButtonRow {
+            visible: networkRow.canTrust || networkRow.canStop
+            icon.name: networkRow.canTrust ? "security-high-symbolic" : "object-locked-symbolic"
+            text: networkRow.canTrust ? KI18n.i18nc("@action:button", "Trust This Network…") : KI18n.i18nc("@action:button", "Stop Trusting This Network")
+            enabled: page.core.connected && !page.core.trustNetworkBusy && !(networkRow.canTrust && trustDialog.portTaken)
+            onClicked: {
+                if (networkRow.canTrust) {
+                    trustDialog.ask();
+                } else {
+                    page.core.trustNetwork(networkRow.lan.uuid, false);
+                }
+            }
+        }
     }
     FormCard.FormSectionText {
         Layout.bottomMargin: 0
         color: Kirigami.Theme.textColor
         opacity: 0.7
-        text: KI18n.i18n("A fixed port (1024–65535) can be opened in the firewall. Changing the name or the port restarts sharing.")
+        text: KI18n.i18n("Changing the name or the port restarts sharing. With a fixed port, the firewall rules KuickShare added move to the new port; with a random port they are removed.")
+    }
+    // The firewall rules for the fixed port let nothing in.
+    MessageBox {
+        visible: trustDialog.portTaken
+        type: Kirigami.MessageType.Warning
+        // Port numbers, not quantities: passed as text so that they get no digit grouping.
+        text: KI18n.i18n("Port %1 can’t be used (another program may be using it), so sharing listens on port %2 instead. Choose another fixed port or use a random one", String(page.core.staticPort), String(networkRow.lan.port))
+        Layout.fillWidth: true
+        Layout.topMargin: Kirigami.Units.largeSpacing
+    }
+    // Trust opens the port in firewalld only: another firewall needs it opened by hand. A random port changes at every start, so it is not named.
+    MessageBox {
+        visible: networkRow.lan.state === "no_firewalld"
+        type: Kirigami.MessageType.Information
+        // A port number, not a quantity: passed as text so that it gets no digit grouping.
+        text: page.core.staticPort > 0 ? KI18n.i18n("No firewalld found: allow TCP port %1 in the firewall", String(page.core.staticPort)) : KI18n.i18n("No firewalld found: set a fixed port above, then allow it in the firewall")
+        Layout.fillWidth: true
+        Layout.topMargin: Kirigami.Units.largeSpacing
     }
 
     SectionTitle {
@@ -567,7 +633,7 @@ FormCard.FormCardPage {
     Kirigami.PromptDialog {
         id: resetDialog
         title: KI18n.i18n("Reset preferences?")
-        subtitle: KI18n.i18n("Every setting goes back to its default. The history and the paired and trusted devices are kept")
+        subtitle: KI18n.i18n("Every setting goes back to its default, and the firewall rules KuickShare added are removed. The history and the paired and trusted devices are kept")
         // The accepting button is named after what it does, so the footer is made of actions.
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [

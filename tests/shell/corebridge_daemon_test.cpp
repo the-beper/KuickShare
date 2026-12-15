@@ -310,6 +310,11 @@ private Q_SLOTS:
         QCOMPARE(m_bridge->wifiAutoJoin(), true);
         QCOMPARE(m_bridge->insecureHotspotAllowed(), false);
         QCOMPARE(m_bridge->transferBusy(), false);
+        // The a{ss} as zbus sends it; without a system bus the state is one of those that offer nothing.
+        const QVariantMap lan = m_bridge->lanReceive();
+        QVERIFY2(QStringList({QStringLiteral("none"), QStringLiteral("unknown"), QStringLiteral("no_firewalld")}).contains(lan.value(QStringLiteral("state")).toString()), qPrintable(lan.value(QStringLiteral("state")).toString()));
+        QCOMPARE(lan.value(QStringLiteral("port")).typeId(), int(QMetaType::Int));
+        QCOMPARE(lan.value(QStringLiteral("wired")).typeId(), int(QMetaType::Bool));
 
         QTRY_COMPARE_WITH_TIMEOUT(m_bridge->transfers()->rowCount(), 2, 5000);
         QCOMPARE(transferData(0, TransferModel::HistoryUidRole).toULongLong(), firstUid);

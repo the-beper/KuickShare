@@ -4,6 +4,7 @@
 //! never touches the desktop's own D-Bus session.
 
 use std::{
+    collections::HashMap,
     fs,
     path::PathBuf,
     process::{Child, Command, Stdio},
@@ -43,6 +44,11 @@ impl Daemon {
     /// before the daemon so that the daemon is dropped first.
     async fn start_system(name: &str, system: &FakeSystem) -> Self {
         Self::start_inner(name, None, None, Some(&system.address)).await
+    }
+
+    /// `start_system` with `settings` written to the settings file first.
+    async fn start_system_with(name: &str, system: &FakeSystem, settings: &str) -> Self {
+        Self::start_inner(name, None, Some(settings), Some(&system.address)).await
     }
 
     async fn start_inner(
@@ -705,8 +711,8 @@ fn call_allowed(call: &str) -> bool {
     ALLOWED_CALLS.contains(&call) || call.starts_with("polkit:CheckAuthorization flags=0 ")
 }
 
-/// The calls that must never happen in a check, whatever the allow-list says (for a clear message).
-const FORBIDDEN_FRAGMENTS: [&str; 12] = [
+/// The calls that must never happen in a check or in a background read, whatever the allow-list says (for a clear message).
+const FORBIDDEN_FRAGMENTS: [&str; 14] = [
     "AddAndActivateConnection",
     "ActivateConnection",
     "DeactivateConnection",
@@ -716,6 +722,8 @@ const FORBIDDEN_FRAGMENTS: [&str; 12] = [
     "RegisterAdvertisement",
     "RegisterApplication",
     "addPort",
+    "removePort",
+    "Update2",
     "Set Powered",
     "Set WirelessEnabled",
     "GetAccessPoints",
@@ -1182,6 +1190,243 @@ async fn changed_signal_on_name_owner() {
     })
     .await;
     assert_ne!(capability(&back, "sending"), "unavailable");
+}
+
+/// `LanReceive` once it is `state`: the daemon reads it in the background after it starts.
+async fn lan_receive_in(daemon: &Daemon, state: &str) -> HashMap<String, String> {
+    for _ in 0..100 {
+        let lan: HashMap<String, String> = daemon.get("LanReceive").await;
+        if lan.get("state").is_some_and(|s| s == state) {
+            return lan;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let lan: HashMap<String, String> = daemon.get("LanReceive").await;
+    panic!("LanReceive is not {state}: {lan:?}");
+}
+
+#[tokio::test]
+async fn the_lan_is_only_read_in_the_background() {
+    let system = FakeSystem::start("lan-read", Config::on_lan()).await;
+    let before = system.snapshot();
+    let daemon = Daemon::start_system("lan-read", &system).await;
+    let lan = lan_receive_in(&daemon, "undecided").await;
+    let read = (
+        lan["network"].as_str(),
+        lan["uuid"].as_str(),
+        lan["zone"].as_str(),
+        lan["wired"].as_str(),
+    );
+    assert_eq!(read, ("Home", "uuid-home", "public", "false"));
+
+    // A request for another network than the current one changes nothing either.
+    let err = daemon
+        .call("TrustNetwork", &("uuid-other", true))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error_name(&err),
+        "io.github.the_beper.KuickShare1.Error.NetworkChanged"
+    );
+
+    let calls = system.log();
+    assert!(
+        calls.iter().any(|c| c == "fw:getZoneOfInterface"),
+        "{calls:?}"
+    );
+    for call in &calls {
+        for fragment in FORBIDDEN_FRAGMENTS {
+            assert!(!call.contains(fragment), "write call {call}");
+        }
+        if call.starts_with("polkit:") {
+            assert!(call_allowed(call), "a polkit check that may prompt: {call}");
+        }
+    }
+    assert_eq!(system.snapshot(), before);
+}
+
+#[tokio::test]
+async fn a_new_port_is_in_the_lan_state_when_its_write_returns() {
+    let daemon = Daemon::start("lan-port", None).await;
+    let port = std::net::TcpListener::bind(("0.0.0.0", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    daemon
+        .set("StaticPort", Variant::from(u32::from(port)))
+        .await;
+    let lan: HashMap<String, String> = daemon.get("LanReceive").await;
+    assert_eq!(lan["port"], port.to_string());
+}
+
+#[tokio::test]
+async fn trusting_the_network_opens_the_ports_in_home_then_moves_the_network() {
+    let system = FakeSystem::start("lan-trust", Config::on_lan()).await;
+    let daemon = Daemon::start_system("lan-trust", &system).await;
+    lan_receive_in(&daemon, "undecided").await;
+    let mark = system.mark();
+
+    daemon
+        .call("TrustNetwork", &("uuid-home", true))
+        .await
+        .expect("TrustNetwork");
+
+    // The random port was replaced with a fixed one.
+    let port: u32 = daemon.get("StaticPort").await;
+    assert!((29400..29450).contains(&port), "{port}");
+    let writes: Vec<String> = system
+        .since(mark)
+        .into_iter()
+        .filter(|c| {
+            [
+                "getZoneByName",
+                "queryPort",
+                "addPort",
+                "removePort",
+                "Update2",
+            ]
+            .iter()
+            .any(|w| c.contains(*w))
+        })
+        .collect();
+    assert_eq!(
+        writes,
+        [
+            "fw:config.getZoneByName home".to_owned(),
+            format!("fw:config.zone.queryPort home {port}/tcp"),
+            "fw:config.getZoneByName home".to_owned(),
+            format!("fw:config.zone.addPort home {port}/tcp"),
+            format!("fw:addPort home {port}/tcp timeout=0"),
+            "fw:config.getZoneByName home".to_owned(),
+            "fw:config.zone.queryPort home 47891/tcp".to_owned(),
+            "fw:config.getZoneByName home".to_owned(),
+            "fw:config.zone.addPort home 47891/tcp".to_owned(),
+            "fw:addPort home 47891/tcp timeout=0".to_owned(),
+            "nm:Update2 flags=1 zone=home".to_owned(),
+        ]
+    );
+    // Read again before the call returned, while firewalld still has the interface in the default zone.
+    let lan: HashMap<String, String> = daemon.get("LanReceive").await;
+    let port_text = port.to_string();
+    let read = (
+        lan["state"].as_str(),
+        lan["zone"].as_str(),
+        lan["port"].as_str(),
+    );
+    assert_eq!(read, ("undecided", "public", port_text.as_str()));
+    // NetworkManager moves the interface after Update2 returned: only firewalld's signal tells the daemon.
+    system.apply_profile_zones().await;
+    let lan = lan_receive_in(&daemon, "open").await;
+    assert_eq!(lan["zone"], "home");
+    let settings: serde_json::Value =
+        serde_json::from_str(&daemon.file("config/kuickshare/settings.json")).unwrap();
+    assert_eq!(
+        settings["firewall_rules"],
+        serde_json::json!([
+            {"zone": "home", "port": port},
+            {"zone": "home", "port": 47891}
+        ])
+    );
+
+    // A random port again: the rules KuickShare added go, from both layers, in a task after the write returned.
+    let mark = system.mark();
+    daemon.set("StaticPort", Variant::from(0u32)).await;
+    let expected = [
+        format!("fw:config.zone.removePort home {port}/tcp"),
+        format!("fw:removePort home {port}/tcp"),
+        "fw:config.zone.removePort home 47891/tcp".to_owned(),
+        "fw:removePort home 47891/tcp".to_owned(),
+    ];
+    // Each record goes after its rule, so the file is the last to change.
+    let records = || {
+        serde_json::from_str::<serde_json::Value>(&daemon.file("config/kuickshare/settings.json"))
+            .unwrap()["firewall_rules"]
+            .clone()
+    };
+    let done = || {
+        let calls = system.since(mark);
+        expected.iter().all(|e| calls.contains(e)) && records() == serde_json::json!([])
+    };
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while !done() && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(done(), "{:?} {}", system.since(mark), records());
+}
+
+/// Rules recorded by an earlier run whose removal failed: the port is random again, so both have to go.
+const LEFT_RULES: &str =
+    r#"{"firewall_rules": [{"zone": "home", "port": 29401}, {"zone": "home", "port": 47891}]}"#;
+
+#[tokio::test]
+async fn at_start_rules_left_open_are_removed_when_nothing_would_ask() {
+    let system = FakeSystem::start("lan-start-ok", Config::on_lan()).await;
+    let daemon = Daemon::start_system_with("lan-start-ok", &system, LEFT_RULES).await;
+    let expected = [
+        "fw:config.zone.removePort home 29401/tcp",
+        "fw:removePort home 29401/tcp",
+        "fw:config.zone.removePort home 47891/tcp",
+        "fw:removePort home 47891/tcp",
+    ];
+    let records = || {
+        serde_json::from_str::<serde_json::Value>(&daemon.file("config/kuickshare/settings.json"))
+            .unwrap()["firewall_rules"]
+            .clone()
+    };
+    let done = || {
+        let calls = system.log();
+        expected.iter().all(|e| calls.iter().any(|c| c == e)) && records() == serde_json::json!([])
+    };
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while !done() && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(done(), "{:?} {}", system.log(), records());
+    for call in system.log() {
+        if call.starts_with("polkit:") {
+            assert!(
+                call_allowed(&call),
+                "a polkit check that may prompt: {call}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn at_start_rules_left_open_wait_when_a_change_would_ask() {
+    let mut cfg = Config::on_lan();
+    cfg.polkit_challenge = vec!["org.fedoraproject.FirewallD1.config".into()];
+    let system = FakeSystem::start("lan-start-ask", cfg).await;
+    let daemon = Daemon::start_system_with("lan-start-ask", &system, LEFT_RULES).await;
+    lan_receive_in(&daemon, "undecided").await;
+    let asked = |calls: &[String]| {
+        calls
+            .iter()
+            .any(|c| c.ends_with("action=org.fedoraproject.FirewallD1.config"))
+    };
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while !asked(&system.log()) && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    // A moment for a write that would wrongly follow the refused check.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let calls = system.log();
+    assert!(asked(&calls), "{calls:?}");
+    for call in &calls {
+        for fragment in FORBIDDEN_FRAGMENTS {
+            assert!(!call.contains(fragment), "write call {call}");
+        }
+        if call.starts_with("polkit:") {
+            assert!(call_allowed(call), "a polkit check that may prompt: {call}");
+        }
+    }
+    let settings: serde_json::Value =
+        serde_json::from_str(&daemon.file("config/kuickshare/settings.json")).unwrap();
+    assert_eq!(
+        settings["firewall_rules"],
+        serde_json::json!([{"zone": "home", "port": 29401}, {"zone": "home", "port": 47891}])
+    );
 }
 
 const XML_FILE: &str = concat!(

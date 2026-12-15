@@ -8,6 +8,7 @@ How KuickShare is put together and what it does and does not protect against. Fo
 - [Transfer data flow](#transfer-data-flow)
 - [Transfer lifecycle](#transfer-lifecycle)
 - [Files on disk](#files-on-disk)
+- [Firewall and trusted networks](#firewall-and-trusted-networks)
 - [Trust model](#trust-model)
 - [Threat model](#threat-model)
 - [Display of remote names](#display-of-remote-names)
@@ -73,14 +74,14 @@ Measured on the author's Fedora 46 + Plasma 6 (SMAPS PSS): the background of 1.7
 | Module | Role |
 | --- | --- |
 | `main.rs` | Loads settings, history and trust, serves D-Bus, starts the engine and the desktop, writes the pid file, waits for a signal, a `Quit` or a tray quit |
-| `app.rs` | `Core`: owns the `rqs_lib` engine and the settings. Settings that change the device name or port rebuild the engine, and the old values are restored if that fails. Also `window_open`, which keeps the end-of-transfer notifications off while the shell shows its toast |
+| `app.rs` | `Core`: owns the `rqs_lib` engine and the settings. Settings that change the device name or port rebuild the engine, and the old values are restored if that fails. Also `window_open`, which keeps the end-of-transfer notifications off while the shell shows its toast, and the receive state of the LAN with `trust_network` and the rule moves ([Firewall and trusted networks](#firewall-and-trusted-networks)) |
 | `dbus.rs` | The D-Bus interface (`WindowOpen`, `Quit` included), plus forwarder tasks that turn library events into signals and take each incoming transfer through the consent book (name guard, open, auto-accept). The transfer forwarder also feeds the desktop the merged snapshot of each event |
 | `desktop.rs` | The state machine behind the tray and the notifications: prompts for consents (re-shown after a daemon change or a refused trust), notices for how a transfer ended, clipboard and open calls through portals (files and folders by `OpenFile` with the file descriptor, links by `OpenURI`), window spawns, and the pid file stays out of its way. What a press opens gets the press's activation token, so the window that opens can take the focus *(inferred, not tried on Plasma)* |
 | `notify.rs` | The freedesktop notifications client: texts and actions of every notice, the presses (with their activation tokens) and dismissals of one pump task, and the owner watch that re-listens when the daemon changes |
 | `tray.rs` | The StatusNotifierItem and its menu, a snapshot of the core state (visible until, waiting, busy) that the desktop task swaps in |
 | `i18n.rs` | gettext at runtime for the strings the core shows: reads the same `po/<lang>.po` catalogs as the shell (`kuickshare.mo`), `%1`-style placeholders |
 | `consent.rs` | `Consents`: the one book of incoming transfers that wait for an answer, see [Consent and the guard](#consent-and-the-guard). It has its own lock and never takes the `Core` lock |
-| `link.rs` | `NmLink`: NetworkManager Wi-Fi AP and client links, including volatile profiles bound to its long-lived D-Bus connection; existing-LAN upgrade address and transient firewalld port, and adapter band capability. The hotspot opens only its own port or requires the `HotspotPolicy` open-zone consent; see [Wi-Fi upgrade](wifi-direct.md) |
+| `link.rs` | `NmLink`: NetworkManager Wi-Fi AP and client links, including volatile profiles bound to its long-lived D-Bus connection; existing-LAN upgrade address and transient firewalld port, and adapter band capability. The hotspot opens only its own port or requires the `HotspotPolicy` open-zone consent; see [Wi-Fi upgrade](wifi-direct.md). Also the NetworkManager and firewalld side of [trusted networks](#firewall-and-trusted-networks): `zone_trusted`, `lan_receive`, `network_to_trust`, `set_network_trust`, `open_receive_port`, `close_receive_port`, and `watch_network` |
 | `trust.rs` | Noise XX channel on TCP 47891: probe, announce, pairing |
 | `allowed.rs` | Trusted devices by name and MAC |
 | `safety.rs` | The file name rule, re-exported from `rqs_lib::safety` so that the core's guard and the library cannot disagree |
@@ -92,9 +93,9 @@ Measured on the author's Fedora 46 + Plasma 6 (SMAPS PSS): the background of 1.7
 
 Besides the session bus, the core holds two connections to the system bus for the requirements: the probe's (kept between runs, dropped when the bus is gone) and the watcher's (match rules only, no polling). Both are read-only and idle until the first report is asked for; the Wi-Fi link has its own connection.
 
-Settings that restart the engine (device name, static port, reset) are refused while a transfer is active. A transfer with no event for 600 s counts as over, so a lost final event cannot block them forever.
+Settings that restart the engine (device name, static port, reset, and `TrustNetwork` when it fixes a port) are refused while a transfer is active. A transfer with no event for 600 s counts as over, so a lost final event cannot block them forever.
 
-At start the core removes leftover `kuickshare-*` NetworkManager profiles (unconditionally, bounded at 5 s) before it takes its D-Bus name; at stop it releases the Wi-Fi link within 2 s ([timings](wifi-direct.md#timings-and-timeouts)). Temporary AP and join activations are bound to that long-lived system-bus client and should also be removed if the daemon crashes *(inferred until a kill -9 test)*. A BLE receive session offers `WIFI_LAN` first when the phone lists it, through the `WifiLink` methods `lan_address`, `host_lan(ip, port)`, `close_lan` and `release`, with a temporary firewalld port instead of disrupting the current Wi-Fi, and falls back to the hotspot; see [Behaviour](wifi-direct.md#behaviour).
+At start the core removes leftover `kuickshare-*` NetworkManager profiles (unconditionally, bounded at 5 s) before it takes its D-Bus name; at stop it releases the Wi-Fi link within 2 s ([timings](wifi-direct.md#timings-and-timeouts)). Temporary AP and join activations are bound to that long-lived system-bus client and should also be removed if the daemon crashes *(inferred until a kill -9 test)*. A BLE receive session offers `WIFI_LAN` first when the phone lists it, through the `WifiLink` methods `lan_address`, `host_lan(ip, port)`, `close_lan` and `release`, with a temporary firewalld port instead of disrupting the current Wi-Fi, and falls back to the hotspot, subject to the Trusted Wi-Fi guard; see [Behaviour](wifi-direct.md#behaviour) and [Requirements](wifi-direct.md#requirements).
 
 The core is behind one lock, but a send holds it only briefly: to take a snapshot at the start and to queue the send at the end. Choosing the route (the LAN probe, the mDNS restart, the Bluetooth lookup, see the timeouts in `choose_route`) and the announce to a paired computer run without it, so other D-Bus calls do not wait for them; if the engine restarted meanwhile, the send fails with "The sharing service restarted. Try again". Answering a transfer (`AnswerTransfer`) and `Cancel` do not take the lock either: answers go through the consent book (only `accept_and_trust` takes it afterwards, to store the device), and a Cancel marks a send that is still choosing its route so it is dropped before it is queued and ends as `Cancelled` (a Cancel in the instant between queuing and the library taking the send can still be lost; it is sent twice to narrow that window). A restart still holds the lock while the old engine stops (bounded: the library first, then the final events are drained; unfinished transfers end as `Disconnected`). At exit the engine stop is bounded to 0.8 s and the Wi-Fi cleanup always runs after it (2 s), within the shell's 3 s wait.
 
@@ -111,6 +112,8 @@ The core is behind one lock, but a send holds it only briefly: to take a snapsho
 | `autostart.*`, `portalautostart.*`, `integration.*`, `dolphinmenu.*`, `launcher.h`, `execquote.h` | Autostart entry (through the Background portal in the Flatpak) and Dolphin entry, first-launch question, `Exec` quoting, AppImage and Flatpak path detection |
 | `requirementsreport.h` | Parses and validates the requirements report (schema, size and row limits, text cleaned) and formats the diagnostic report |
 | `qml/` | Pages (Send, Transfers, Settings, Help), dialogs (`WifiRequirementsDialog.qml` among them), and `ToastStack.qml`: transient messages shown on whatever page is open |
+
+`TrustNetwork` is called with the `uuid` read when the Trust dialog opened. The shell waits for it up to 120 s (`trustNetworkTimeoutMs` in `corebridge.cpp`), shows "Waiting for authorization…" meanwhile, and reads the properties again afterwards, also after an error.
 
 UI only renders: the shell parses and validates the requirements report, turns reason codes into texts, and never checks a service itself; a report older than its time to live, or from before a core restart, is shown as out of date.
 
@@ -218,7 +221,7 @@ Paths follow the XDG variables; defaults are shown. All four JSON files are writ
 
 | File | Location | Contents | If unreadable or invalid |
 | --- | --- | --- | --- |
-| `settings.json` | `~/.config/kuickshare/` | All preferences, including the allowed (trusted by name and MAC) list | Moved aside to `settings.json.bak` (see above), defaults used |
+| `settings.json` | `~/.config/kuickshare/` | All preferences, including the allowed (trusted by name and MAC) list, and the firewalld rules KuickShare added (`firewall_rules`) | Moved aside to `settings.json.bak` (see above), defaults used |
 | `identity.json` | `~/.local/share/kuickshare/` | Long-term Noise key pair, mode 0600, created on first start | The core refuses to start; the file is not touched |
 | `peers.json` | `~/.local/share/kuickshare/` | Paired computers: name, public key, SHA-256 fingerprint, pairing time | Moved aside to `peers.json.bak` (see above), no paired computers |
 | `history.json` | `~/.local/share/kuickshare/` | Finished transfers, newest first | Moved aside to `history.json.bak` (see above), treated as empty |
@@ -227,7 +230,70 @@ Paths follow the XDG variables; defaults are shown. All four JSON files are writ
 | Autostart entry | `~/.config/autostart/io.github.the_beper.KuickShare.desktop` | Written by the shell setting. In the Flatpak the Background portal writes it and the app keeps the on/off state in `~/.var/app/<id>/config/kuickshare/autostart`. Outside the Flatpak, an entry added from Plasma's Autostart page is rewritten to the same hidden start (a disabled one stays disabled) | |
 | Installation | `~/.local/share/kuickshare/bin/`, `.desktop`, icons, `.mo`, service menu | See [Packaging](#packaging) | |
 
-`--uninstall` keeps the first four rows; `--uninstall --purge` deletes them: the installer removes the whole `kuickshare` folders under the config and data directories, so backups (`.bak`, `.bak.N`) and leftover temporary files go too.
+`--uninstall` keeps the first four rows; `--uninstall --purge` deletes them: the installer removes the whole `kuickshare` folders under the config and data directories, so backups (`.bak`, `.bak.N`) and leftover temporary files go too. No uninstall removes the firewalld rules or the zones of trusted networks ([usage.md](usage.md#removing-the-rules)).
+
+## Firewall and trusted networks
+
+Devices on the LAN reach the transfer port and the trust port (47891) only when the firewall lets them in. The core reads what firewalld lets in on the current network and shows it as `LanReceive`; on the user's request (`TrustNetwork`) it opens both ports in firewalld's `home` zone and moves the network there. What the user sees: [usage.md](usage.md#receiving-on-your-network); the members: [dbus-api.md](dbus-api.md#lanreceive).
+
+| Rule | Detail |
+| --- | --- |
+| One zone policy | `link::zone_trusted`: every zone except `public`, `external`, `dmz`, `block` and `drop`, as firewalld applies it. It decides the receive state, the `WIFI_LAN` offer and the guard that keeps a Wi-Fi connection ([Trusted Wi-Fi](wifi-direct.md#requirements)) |
+| One store | The profile's `connection.zone`, the field Plasma's connection editor writes. KuickShare keeps no list of networks; `firewall_rules` in `settings.json` only records which firewalld rules it added |
+| Reads in the background | Only reads, never a prompt: the device and its profile from NetworkManager, then firewalld's zone of the interface, its default zone and the zone's runtime settings (`getZoneSettings2`), only after polkit, asked with flags 0, allows `org.fedoraproject.FirewallD1.info` and `.config.info`. One read at a time and at most one more waiting, 5 s each at most, without the `Core` lock. Done when the service starts or restarts, 1 s after the last of NetworkManager's `PrimaryConnection` and `ActiveConnections` changes and firewalld's `Reloaded`, `DefaultZoneChanged`, `InterfaceAdded`, `InterfaceRemoved`, `ZoneOfInterfaceChanged`, `PortAdded`, `PortRemoved` and owner changes, after the rules moved, and before `TrustNetwork`, a `StaticPort` write and `ResetSettings` return. A signal that cannot be watched is logged and skipped, and the others still count. No read while a hotspot, a join or a LAN offer of KuickShare holds the link: a read skipped then is done once the link is free, checked every second, since a LAN offer ends without a signal of its own |
+| Writes | TCP ports in `home`, saved (`config.zone.addPort`) then at runtime (`addPort`, no timeout), and their removal, for `TrustNetwork` and for the rule moves after a port change, a reset and at start; `home` or `public` as the profile's zone (`Update2`, saved to disk), for `TrustNetwork` only. The move at start runs only when rules are recorded and polkit, asked with flags 0, allows `org.fedoraproject.FirewallD1.config`, so nothing prompts at login; otherwise the records wait for the next port change or reset. Both outcomes are logged. A port is never opened in a refused zone or in the default zone, checked again at every add; no other zone name is ever written. Profile names are shown as plain text (`rules::sanitize`) |
+| Exit and sandbox | Nothing runs at exit. NetworkManager, firewalld and polkit are the grants the Wi-Fi upgrade already has |
+
+```mermaid
+sequenceDiagram
+    participant S as Shell
+    participant C as Core
+    participant N as NetworkManager
+    participant F as firewalld
+    S->>C: TrustNetwork(uuid, true)
+    C->>N: current network: uuid, type, key, flags
+    C->>F: default zone (refused if it is home)
+    opt StaticPort is 0
+        C->>C: fix a port of 29400-29449, restart the service
+    end
+    loop transfer port, then 47891
+        C->>F: does home's saved configuration let the port in?
+        opt it does not
+            C->>C: record the rule, save settings.json
+        end
+        C->>F: add the port to home, saved, then at runtime
+    end
+    C->>N: Update2 connection.zone = home (unless the profile and firewalld have home already)
+    C-->>S: reply, PropertiesChanged (LanReceive, StaticPort)
+    N->>F: move the interface to home
+    F-->>C: ZoneOfInterfaceChanged
+    C-->>S: PropertiesChanged (LanReceive), 1 s later
+```
+
+polkit may prompt at each firewalld and NetworkManager change; what a refusal or another failure leaves behind is in [Trust errors](dbus-api.md#trust-errors). That firewalld moves the interface only after `Update2` returned, so that the reply still carries the old state, is *(inferred)*; the fake firewalld of the tests works that way.
+
+### Which rules are KuickShare's
+
+1. Before a rule is added, the saved zone is asked whether it lets the port in already (`config.zone.queryPort`, which matches ranges too). Such a rule is the user's and is not recorded.
+2. Any other rule is recorded, and `settings.json` saved, before it is added. A file that cannot be written stops the call before the query.
+3. When the add answers `ALREADY_ENABLED` after all, or fails without leaving a saved rule, the record goes again. A record made earlier stays, and a rule the user removed between the query and the add is recorded after it.
+4. When the runtime add fails, the saved rule the call added is taken back. If that fails too, the record stays.
+5. A record goes only after its rule is removed, and a rule already missing counts as removed.
+
+A crash or the deadline in the middle therefore leaves at worst a record of a missing rule, never a rule without a record, and never a user's rule recorded as KuickShare's.
+
+### Ports and retries
+
+- A permanent rule needs a fixed port. Trust pins the first free one of 29400-29449, below the kernel's ephemeral range (32768-60999 by default), so it stays free across restarts.
+- A new fixed port is opened first in every zone with a recorded rule, 47891's included, then the old main port's rules go. With no rule recorded (both ports were open before Trust) nothing is opened, and the box asks again.
+- A random port or a reset removes every rule, 47891's too. A failure is logged and the record stays for the next move, the one at start included (see Writes above). Until then a removed port stays open and a new fixed port stays closed.
+- When the service starts, or restarts for the name, a fixed port that cannot be bound gives a random one with a warning in the log, which `LanReceive` shows as another `port`. The core then refuses Trust, and the shell shows a warning in Preferences and disables it until the port is changed or sharing restarts on it.
+
+### Ordering and deadlines
+
+- `FIREWALL_WRITES`, a tokio mutex in `app.rs`, orders `TrustNetwork` and the rule moves. The `Core` lock is held only for snapshots and the settings write, never across a firewalld, NetworkManager or polkit call.
+- `TrustNetwork` has one 100 s deadline (`TRUST_DEADLINE`: two polkit prompts for a user outside `wheel`, and firewalld waits up to 60 s for one). With the read of `LanReceive` that follows (5 s) it stays below the shell's 120 s, which a test in `app.rs` checks.
+- Pinning the port runs in a task of its own, which the deadline does not cancel, so a restart is never cut half-way. When the deadline falls during it, the reply also waits for the restart.
 
 ## Trust model
 
@@ -385,7 +451,8 @@ Assumes the attacker is on the same LAN, or a malicious app runs as the same use
 | Flood of the trust port | Per-address rate limit, per-address and global caps, 10 s timeouts | Many addresses can fill the 32 slots and delay probes and pairing; transfers by consent still work |
 | mDNS advert makes the core connect to an outside host | Probe only to local addresses | Any local address can be probed (a TCP connect to the trust port) |
 | Theft of the identity key | File mode 0600, written through a private temp file | Not encrypted; another process of the same user can read it |
-| Other process on the session bus calls the API (accept, trust, send, allow the open firewall zone) | None seen in the interface code: no check of the caller. The consent token only guards against stale prompts; `RequestWifiUpgrade` can grant the firewall consent to any caller | Same trust boundary as the user's session |
+| Other process on the session bus calls the API (accept, trust, send, allow the open firewall zone, trust the current network) | None seen in the interface code: no check of the caller. The consent token only guards against stale prompts; `RequestWifiUpgrade` can grant the firewall consent to any caller. `TrustNetwork` still goes through polkit for each firewalld and NetworkManager change, and refuses open and WEP Wi-Fi, profiles NetworkManager does not save and `home` as the default zone | Same trust boundary as the user's session. Where polkit lets the user change firewalld without a password (an administrator at the computer on Fedora *(inferred)*), any program of the user can open the two ports in `home` through `TrustNetwork`, as it could by calling firewalld itself |
+| A stranger sends from a trusted network, or from another network in the `home` zone | Every transfer still needs consent, a paired computer or a trusted device, and the receive limits apply. Trust refuses open and WEP Wi-Fi, its dialog asks for a network the user controls and warns that a wired profile can serve every wired network. In the background KuickShare only reads, apart from the rule moves at start, which run only when they need no prompt | The ports are open in `home`, not for one network: every network in it accepts connections. A wired profile trusted once covers every wired network it serves. A Wi-Fi network whose password is known can be copied under the same name, and the copy is trusted too *(inferred)*. A rule whose removal failed (a random port or a reset with firewalld stopped or its prompt refused) stays open until a start where it can be removed without a prompt, or the next port change or reset |
 | A session client makes the core probe the system services (`WifiRequirements`) | The probes are read-only (`NoAutoStart`, polkit without interaction), one check runs at a time and forced calls are held to one run per 2 s; the report carries no SSIDs, MACs, IPs or device names | Any client of the session bus can still cause a probe and read the report, which says which services are missing. Read-only is by the code and fake-service tests, not observed on real services |
 | Huge metadata bloats the history | Caps on files and text per entry | Entry count is bounded only by age |
 | Rich-text or HTML injection through a remote name or text | Shell escapes names and text in notifications, labels use plain text | See next section |
@@ -414,11 +481,11 @@ Everything below runs in CI (`.github/workflows/ci.yml`), through `build/check.s
 
 | Layer | Where | Covers |
 | --- | --- | --- |
-| Rust unit tests | `#[cfg(test)]` in `src/core/*.rs` | Name guard, rate limiter, ARP parsing and the trusted-sender rule, settings round trip and defaults, history, stale transfer cleanup, event merging, local-address filter, final states, code format. `trust.rs` tests run two real nodes over loopback: pairing, declined pairing, strangers refused, unnamed computer, unpair, per-address and global connection limits. The keys and types of the `a{sv}` of `TransferUpdated` and `DeviceFound` equal `src/core/dbus-payloads.txt` |
-| Rust integration | `tests/core/dbus_api.rs` | Starts the real `kuickshared` binary and drives its D-Bus API as the shell does: default settings, persistence, reset, history remove, clear and expiry, legacy entries without an id, forgetting an unknown device, the removed methods and the read-only `WifiUpgrade`; the interface equals its committed introspection XML |
+| Rust unit tests | `#[cfg(test)]` in `src/core/*.rs` | Name guard, rate limiter, ARP parsing and the trusted-sender rule, settings round trip and defaults, history, stale transfer cleanup, event merging, local-address filter, final states, code format. `trust.rs` tests run two real nodes over loopback: pairing, declined pairing, strangers refused, unnamed computer, unpair, per-address and global connection limits. The keys and types of the `a{sv}` of `TransferUpdated` and `DeviceFound` equal `src/core/dbus-payloads.txt`. The zone policy, the receive state, `TrustNetwork`, the rule moves and their retry at start, the Trusted Wi-Fi guard (a guard read that never answers included), the watched signals and the 1 s settle run against a fake NetworkManager and firewalld (`link.rs`) or a fake of the link (`app.rs`) |
+| Rust integration | `tests/core/dbus_api.rs` | Starts the real `kuickshared` binary and drives its D-Bus API as the shell does: default settings, persistence, reset, history remove, clear and expiry, legacy entries without an id, forgetting an unknown device, the removed methods and the read-only `WifiUpgrade`; the interface equals its committed introspection XML. Against fake BlueZ, NetworkManager, firewalld and polkit services on a private system bus (`tests/core/fake_services.rs`): the requirements report, and `LanReceive` read in the background without a write or a prompting polkit check, then `TrustNetwork` with its firewalld and NetworkManager calls in order and `LanReceive` following firewalld's signal afterwards. Without a system bus: a `StaticPort` write returns with `LanReceive` on the new port |
 | Shell D-Bus calls | `tests/ci/test_shell_dbus_contract.py` (Python, in the `lint` job) | Reads `corebridge.cpp`, `corebridge.h`, `instance.cpp`, `transfermodel.cpp` and the QML as text and checks the members they name against the committed introspection XML, and the `a{sv}` keys they take against `src/core/dbus-payloads.txt` (see [Guaranteed by tests](dbus-api.md#guaranteed-by-tests)) |
 | `CoreBridge` contract | `tests/shell/corebridge_contract_test.cpp`, run by `ctest` | `CoreBridge` against `tests/shell/fakecore.cpp`, a core built from the committed introspection XML that answers on its own thread and fails the test on anything the XML does not allow (unknown member, wrong argument or property type, Set of a read-only property). Covers what the shell reads (every property of `GetAll`, history, trusted and allowed devices, requirements reports, `TransferBusy`), what it writes (setters, sends, answers with their token, pairing, Wi-Fi upgrade, visibility), the error names it classifies, and a core that leaves, returns or is missing (the bridge then starts a stub `kuickshared`). The payloads its fake sends have the keys and types of `src/core/dbus-payloads.txt` |
-| `CoreBridge` against the daemon | `tests/shell/corebridge_daemon_test.cpp`, run by `ctest` | `CoreBridge` against the real `kuickshared` (the binary `cargo` builds, named by `KUICKSHARE_TEST_DAEMON`; the test fails when it is missing), one daemon per case, on settings, history and paired computers written to a temp home and no system bus. Covers what the fake cannot: the JSON of `History`, `TrustedDevices`, `AllowedDevices` and `WifiRequirements` through the parsers of the shell, the `NotWaiting` and `InvalidArgs` error names, every property the bridge writes, with its wire type, `PropertiesChanged` of `VisibleUntil`, `TrustedChanged` after `Unpair`, the trusted-devices notice, `Quit`, and the pid file the core writes where `killStaleCore` reads it |
+| `CoreBridge` against the daemon | `tests/shell/corebridge_daemon_test.cpp`, run by `ctest` | `CoreBridge` against the real `kuickshared` (the binary `cargo` builds, named by `KUICKSHARE_TEST_DAEMON`; the test fails when it is missing), one daemon per case, on settings, history and paired computers written to a temp home and no system bus. Covers what the fake cannot: the JSON of `History`, `TrustedDevices`, `AllowedDevices` and `WifiRequirements` through the parsers of the shell, the types of the `a{ss}` of `LanReceive`, the `NotWaiting` and `InvalidArgs` error names, every property the bridge writes, with its wire type, `PropertiesChanged` of `VisibleUntil`, `TrustedChanged` after `Unpair`, the trusted-devices notice, `Quit`, and the pid file the core writes where `killStaleCore` reads it |
 | Qt tests | `tests/shell/`, run by `ctest` | `TransferModel` (merging, final-state handling, history rows), `TransferFilterModel`, `DeviceModel`, Dolphin menu entry writing, Exec quoting, `CoreError` classification |
 | `rqs_lib` | `cargo test -p rqs_lib` (not part of the root run: it is not a workspace member) | The upgrade hand-over, plain and encrypted, the Bluetooth receiver and sender and the scanner, in memory and over loopback, with a fake `WifiLink` |
 | Hardware | `#[ignore]` tests in `rqs_lib` (`hdl::ble_scan`, `hdl::ble_send::dial`) | Scan, dial and send with a real adapter and phone, run by hand outside the container; see [Wi-Fi upgrade](wifi-direct.md) |
@@ -427,7 +494,7 @@ The integration tests never touch the desktop's bus. Each test starts its own `d
 
 Not covered by automated tests:
 
-- Real Quick Share transfers (with a phone or between two instances): the consent book and `consent_step` (consent, auto-accept, name guard) are tested with events made by hand and a fake MAC reader, and the library's receive limits and file handling with in-memory sessions; none of that ran against a phone. BLE, Wi-Fi and NetworkManager have no automated test with a real device: the firewall refusal and consent of the hotspot are tested against a fake NetworkManager and firewalld only.
+- Real Quick Share transfers (with a phone or between two instances): the consent book and `consent_step` (consent, auto-accept, name guard) are tested with events made by hand and a fake MAC reader, and the library's receive limits and file handling with in-memory sessions; none of that ran against a phone. BLE, Wi-Fi and NetworkManager have no automated test with a real device: the firewall refusal and consent of the hotspot, the receive state, `TrustNetwork` and the Trusted Wi-Fi guard are tested against a fake NetworkManager and firewalld only, never against a real firewalld, NetworkManager or polkit.
 - Pairing between two real computers; it is tested over loopback only.
 - The desktop side of `CoreBridge` (clipboard, opening files and links, starting the core through the Flatpak portal or from the AppImage's `bin/`), the stop of discovery after its 30 s timer, notifications and the QML UI, beyond `qmllint`. The D-Bus side of `CoreBridge` is covered by the contract test against a fake core and, for the JSON replies, the error names and the signals listed above, by the daemon test. The values of the `a{sv}` of `TransferUpdated` and `DeviceFound`: the daemon only sends these signals for a phone or a peer on the network. Their keys and types are checked through `src/core/dbus-payloads.txt` (see [Guaranteed by tests](dbus-api.md#guaranteed-by-tests)).
 - The Flatpak: only the headless smoke test above. Notifications, the file chooser and Dolphin reading the entry are unverified.

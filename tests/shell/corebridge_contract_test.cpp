@@ -103,6 +103,16 @@ namespace
                 {QStringLiteral("medium"), medium}};
     }
 
+    const QString networkName = QStringLiteral("Home <5G>");
+    const QString networkShown = QStringLiteral("Home ‹5G›");
+
+    // The a{ss} of the LanReceive property (lan_receive_info in dbus.rs), for a wired network.
+    QVariant lanState(const QString &state)
+    {
+        const QMap<QString, QString> lan{{QStringLiteral("state"), state}, {QStringLiteral("network"), networkName}, {QStringLiteral("uuid"), QStringLiteral("uuid-1")}, {QStringLiteral("zone"), QStringLiteral("public")}, {QStringLiteral("port"), QStringLiteral("29400")}, {QStringLiteral("wired"), QStringLiteral("true")}};
+        return QVariant::fromValue(lan);
+    }
+
     FakeCore::Handler refuse(const QString &errorName, const QString &text = QStringLiteral("refused"))
     {
         return [errorName, text](const QDBusMessage &call) { return call.createErrorReply(errorName, text); };
@@ -997,6 +1007,94 @@ private Q_SLOTS:
         QVERIFY(settle());
         QCOMPARE(m_bridge->visibleUntil(), qint64(0));
         QCOMPARE(changed.size(), 2);
+    }
+
+    // What QML reads of the a{ss}: the port a number, `wired` a boolean, the name made plain. It follows PropertiesChanged, and goes with the core.
+    void lanReceiveIsReadAndFollowed()
+    {
+        m_core->setValue(QStringLiteral("LanReceive"), lanState(QStringLiteral("undecided")));
+        QVERIFY(startBridge());
+        const QVariantMap lan = m_bridge->lanReceive();
+        QCOMPARE(lan.value(QStringLiteral("state")).toString(), QStringLiteral("undecided"));
+        QCOMPARE(lan.value(QStringLiteral("network")).toString(), networkShown);
+        QCOMPARE(lan.value(QStringLiteral("uuid")).toString(), QStringLiteral("uuid-1"));
+        QCOMPARE(lan.value(QStringLiteral("zone")).toString(), QStringLiteral("public"));
+        QCOMPARE(lan.value(QStringLiteral("port")).typeId(), int(QMetaType::Int));
+        QCOMPARE(lan.value(QStringLiteral("port")).toInt(), 29400);
+        QCOMPARE(lan.value(QStringLiteral("wired")).typeId(), int(QMetaType::Bool));
+        QCOMPARE(lan.value(QStringLiteral("wired")).toBool(), true);
+
+        QSignalSpy changed(m_bridge.get(), &CoreBridge::lanReceiveChanged);
+        m_core->emitPropertiesChanged({{QStringLiteral("LanReceive"), lanState(QStringLiteral("open"))}});
+        QVERIFY(settle());
+        QCOMPARE(m_bridge->lanReceive().value(QStringLiteral("state")).toString(), QStringLiteral("open"));
+        QCOMPARE(changed.size(), 1);
+        m_core->emitPropertiesChanged({{QStringLiteral("LanReceive"), lanState(QStringLiteral("open"))}});
+        QVERIFY(settle());
+        QCOMPARE(changed.size(), 1);
+
+        m_core->releaseName();
+        QTRY_VERIFY(!m_bridge->connected());
+        QVERIFY(m_bridge->lanReceive().isEmpty());
+        QCOMPARE(changed.size(), 2);
+    }
+
+    void trustNetworkErrorsAreExplained_data()
+    {
+        QTest::addColumn<QString>("error");
+        QTest::addColumn<QString>("message");
+        QTest::newRow("accepted") << QString() << QString();
+        QTest::newRow("FirewallDenied") << QString(errorPrefix + QStringLiteral("FirewallDenied")) << QStringLiteral("The firewall did not allow the change");
+        QTest::newRow("ProfileDenied") << QString(errorPrefix + QStringLiteral("ProfileDenied")) << QStringLiteral("NetworkManager did not allow changing “%1”").arg(networkShown);
+        QTest::newRow("NoPassword") << QString(errorPrefix + QStringLiteral("NoPassword")) << QStringLiteral("A network without a password can’t be trusted");
+        QTest::newRow("NetworkChanged") << QString(errorPrefix + QStringLiteral("NetworkChanged")) << QStringLiteral("The network changed. Try again");
+        QTest::newRow("Busy") << QString(errorPrefix + QStringLiteral("Busy")) << QStringLiteral("Wait for the transfer to end");
+        // A profile NetworkManager does not keep, or Home as the default zone: the shell has no sentence of its own for these.
+        QTest::newRow("InvalidArgs") << QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs") << QStringLiteral("refused");
+    }
+
+    // The names are those of TrustNetworkError in dbus.rs. The properties are read again either way: a failure may come after part of the work (a port fixed, a rule added).
+    void trustNetworkErrorsAreExplained()
+    {
+        QFETCH(QString, error);
+        QFETCH(QString, message);
+        m_core->setValue(QStringLiteral("LanReceive"), lanState(QStringLiteral("undecided")));
+        if (!error.isEmpty()) {
+            m_core->onCall(QStringLiteral("TrustNetwork"), refuse(error));
+        }
+        QVERIFY(startBridge());
+        const int getAll = count(QStringLiteral("GetAll"));
+        QSignalSpy errors(m_bridge.get(), &CoreBridge::errorOccurred);
+        m_bridge->trustNetwork(QStringLiteral("uuid-1"), true);
+        QTRY_COMPARE(count(QStringLiteral("TrustNetwork")), 1);
+        QVERIFY(settle());
+        const QDBusMessage call = m_core->calls(QStringLiteral("TrustNetwork")).constFirst();
+        QCOMPARE(call.arguments().value(0).toString(), QStringLiteral("uuid-1"));
+        QCOMPARE(call.arguments().value(1).toBool(), true);
+        QCOMPARE(errors.size(), message.isEmpty() ? 0 : 1);
+        if (!message.isEmpty()) {
+            QCOMPARE(errors.at(0).at(0).toString(), message);
+        }
+        QCOMPARE(count(QStringLiteral("GetAll")) - getAll, 1);
+        QVERIFY(!m_bridge->trustNetworkBusy());
+    }
+
+    // The buttons stay disabled while polkit may be asking the user.
+    void trustNetworkIsBusyUntilTheCoreAnswers()
+    {
+        m_core->onCall(QStringLiteral("TrustNetwork"), leaveOpen());
+        QVERIFY(startBridge());
+        QSignalSpy busy(m_bridge.get(), &CoreBridge::trustNetworkBusyChanged);
+        m_bridge->trustNetwork(QStringLiteral("uuid-1"), false);
+        QVERIFY(m_bridge->trustNetworkBusy());
+        QTRY_COMPARE(count(QStringLiteral("TrustNetwork")), 1);
+        QVERIFY(settle());
+        QVERIFY(m_bridge->trustNetworkBusy());
+        const QDBusMessage call = m_core->calls(QStringLiteral("TrustNetwork")).constFirst();
+        QCOMPARE(call.arguments().value(1).toBool(), false);
+        m_core->reply(call, {});
+        QTRY_VERIFY(!m_bridge->trustNetworkBusy());
+        QCOMPARE(busy.size(), 2);
     }
 
     void trustedDevicesResetIsAcknowledged()

@@ -79,6 +79,7 @@ qt_add_qml_module(kuickshare
         qml/ToastStack.qml
         qml/PairDialog.qml
         qml/WifiRequirementsDialog.qml
+        qml/TrustNetworkDialog.qml
 )
 
 target_link_libraries(kuickshare PRIVATE

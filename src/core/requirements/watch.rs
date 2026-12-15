@@ -100,7 +100,7 @@ fn rules() -> zbus::Result<Vec<(MatchRule<'static>, Source)>> {
 
 /// Whether a `PropertiesChanged` message names one of `keys` (changed or invalidated). A message
 /// that cannot be read counts: a missed change is worse than one extra run.
-fn properties_touch(msg: &Message, keys: &[&str]) -> bool {
+pub(crate) fn properties_touch(msg: &Message, keys: &[&str]) -> bool {
     let Ok((_, changed, invalidated)) =
         msg.body()
             .deserialize::<(String, HashMap<String, OwnedVariant>, Vec<String>)>()

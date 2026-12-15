@@ -70,6 +70,10 @@ class CoreBridge : public QObject
     Q_PROPERTY(QVariantMap wifiRequirements READ wifiRequirements NOTIFY wifiRequirementsChanged)
     /// A check of the requirements is waiting for the core.
     Q_PROPERTY(bool wifiRequirementsBusy READ wifiRequirementsBusy NOTIFY wifiRequirementsBusyChanged)
+    /// Whether devices on the LAN can send to this system, as the core last read it: `state` (`none`, `open`, `port_closed`, `undecided`, `untrusted`, `no_firewalld`, `unknown`), `network` (the profile's name, made plain), `uuid` (what `trustNetwork` takes), `zone` (the firewalld zone that applies), `port` (a number: the port the core listens on) and `wired` (a boolean: NetworkManager uses a wired profile on every wired network). Empty while no core is connected.
+    Q_PROPERTY(QVariantMap lanReceive READ lanReceive NOTIFY lanReceiveChanged)
+    /// A `trustNetwork` call waits for the core, which may be waiting for the user at a polkit prompt.
+    Q_PROPERTY(bool trustNetworkBusy READ trustNetworkBusy NOTIFY trustNetworkBusyChanged)
 
 public:
     explicit CoreBridge(QObject *parent = nullptr);
@@ -115,6 +119,8 @@ public:
     QVariantList allowedDevices() const { return m_allowedDevices; }
     QVariantMap wifiRequirements() const { return m_wifiRequirements; }
     bool wifiRequirementsBusy() const { return m_wifiRequirementsBusy; }
+    QVariantMap lanReceive() const { return m_lanReceive; }
+    bool trustNetworkBusy() const { return m_trustNetworkCalls > 0; }
 
     void setVisible(bool visible);
     /// Visible for `seconds` whatever `visible` says; 0 cancels.
@@ -238,6 +244,8 @@ public:
     /// Asks the core to join the Wi-Fi network received in a finished transfer (it keeps the password).
     /// `ssid` is only for the `networkJoined` message; a failure is reported through `errorOccurred`.
     Q_INVOKABLE void joinNetwork(const QString &transferId, const QString &ssid);
+    /// The core's `TrustNetwork` for the network `uuid` of `lanReceive`: `trusted` moves it to the firewall's Home zone and opens the transfer ports there (a random port is fixed first), false keeps it public. A failure is reported through `errorOccurred`; the properties are read again either way, since a failure may come after part of the work.
+    Q_INVOKABLE void trustNetwork(const QString &uuid, bool trusted);
 
 Q_SIGNALS:
     void connectedChanged();
@@ -271,9 +279,10 @@ Q_SIGNALS:
     void wifiRequirementsBusyChanged();
     void insecureHotspotAllowedChanged();
     void firewallWarning();
-    /// The firewall did not allow the hotspot, so the transfer stays on Bluetooth. `reason` is a code of the core
-    /// (`firewall_denied`, `firewall_missing`); unknown codes are possible.
+    /// The transfer stays on Bluetooth. `reason` is a code of the core: the firewall did not allow the hotspot (`firewall_denied`, `firewall_missing`), or the Wi-Fi is on a trusted network, which the hotspot or the phone's network would replace (`wifi_in_use`); unknown codes are possible.
     void wifiUpgradeBlocked(const QString &reason);
+    void lanReceiveChanged();
+    void trustNetworkBusyChanged();
     void dolphinIntegrationChanged();
     void menuEntryChanged();
     void historyKeepDaysChanged();
@@ -334,6 +343,7 @@ private:
     void loadHistorySize();
     void updateClipboard();
     void stopDiscoveryNow();
+    void setLanReceive(const QVariantMap &lan);
 
     TransferModel m_transfers;
     TransferFilterModel m_filteredTransfers{&m_transfers};
@@ -385,4 +395,6 @@ private:
     bool m_requirementsStale = true;
     QString m_requirementsError;
     QTimer m_requirementsStaleTimer;
+    QVariantMap m_lanReceive;
+    int m_trustNetworkCalls = 0;
 };

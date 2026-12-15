@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kuickshare 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 22:18+0000\n"
+"POT-Creation-Date: 2026-12-15 17:58+0000\n"
 "PO-Revision-Date: 2026-10-20 11:00+0200\n"
 "Last-Translator: Heimen Stoffels <vistausss@fastmail.com>\n"
 "Language-Team: \n"
@@ -18,14 +18,14 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Poedit 3.10\n"
 
-#: src/core/desktop.rs:90 src/core/desktop.rs:1300 src/shell/corebridge.cpp:772
+#: src/core/desktop.rs:90 src/core/desktop.rs:1300 src/shell/corebridge.cpp:819
 msgid ""
 "The offer has too many files. Ask the sender to send fewer files at once"
 msgstr ""
 "Het aanbod bevat te veel bestanden. Vraag de afzender om minder bestanden "
 "tegelijk te sturen"
 
-#: src/core/desktop.rs:94 src/core/desktop.rs:1305 src/shell/corebridge.cpp:775
+#: src/core/desktop.rs:94 src/core/desktop.rs:1305 src/shell/corebridge.cpp:822
 msgid ""
 "There is not enough free space in the download folder. Free some space or "
 "choose another download folder in Preferences"
@@ -33,7 +33,7 @@ msgstr ""
 "Er is niet genoeg vrije ruimte in de downloadmap. Maak ruimte vrij of kies "
 "een andere downloadmap in de instellingen"
 
-#: src/core/desktop.rs:98 src/core/desktop.rs:1311 src/shell/corebridge.cpp:778
+#: src/core/desktop.rs:98 src/core/desktop.rs:1311 src/shell/corebridge.cpp:825
 msgid ""
 "The download folder cannot be used. Choose another download folder in "
 "Preferences"
@@ -42,7 +42,7 @@ msgstr ""
 "instellingen"
 
 #: src/core/desktop.rs:101 src/core/desktop.rs:1317
-#: src/shell/corebridge.cpp:781
+#: src/shell/corebridge.cpp:828
 msgid ""
 "A file name in the offer cannot be saved. Ask the sender to rename the file "
 "and send it again"
@@ -51,12 +51,12 @@ msgstr ""
 "de bestandsnaam te wijzigen en het bestand opnieuw te sturen"
 
 #: src/core/desktop.rs:104 src/core/desktop.rs:1322 src/core/desktop.rs:1326
-#: src/shell/corebridge.cpp:784
+#: src/shell/corebridge.cpp:831
 msgid "The offer is malformed. Ask the sender to try again"
 msgstr "Het aanbod is ongeldig. Vraag de afzender het opnieuw te proberen"
 
 #: src/core/desktop.rs:107 src/core/desktop.rs:1331
-#: src/shell/corebridge.cpp:787
+#: src/shell/corebridge.cpp:834
 msgid ""
 "This kind of offer is not supported. Ask the sender to send files, a text, a "
 "link or a Wi-Fi network separately"
@@ -65,7 +65,7 @@ msgstr ""
 "tekst, een link of een wifi-netwerk apart te versturen"
 
 #: src/core/desktop.rs:113 src/core/desktop.rs:1337
-#: src/shell/corebridge.cpp:790
+#: src/shell/corebridge.cpp:837
 msgid ""
 "The offer was refused for an unknown reason. Ask the sender to try again"
 msgstr ""
@@ -277,7 +277,7 @@ msgctxt "@action:inmenu"
 msgid "Visible for 10 minutes"
 msgstr "Zichtbaar gedurende 10 minuten"
 
-#: src/core/tray.rs:195 src/shell/qml/Main.qml:477
+#: src/core/tray.rs:195 src/shell/qml/Main.qml:550
 msgctxt "@action:inmenu"
 msgid "Preferences"
 msgstr "Instellingen"
@@ -347,23 +347,43 @@ msgstr ""
 "De verbinding is mislukt. Controleer of het netwerk binnen bereik is en of "
 "wifi aan staat, en probeer het daarna opnieuw"
 
-#: src/shell/corebridge.cpp:91
+#: src/shell/corebridge.cpp:99
 msgid "The sharing service is not responding. Restart KuickShare and try again"
 msgstr ""
 "De deelservice reageert niet. Herstart KuickShare en probeer het opnieuw"
 
-#: src/shell/corebridge.cpp:93
+#: src/shell/corebridge.cpp:101
 msgid "The sharing service is not running. Restart KuickShare and try again"
 msgstr "De deelservice draait niet. Herstart KuickShare en probeer het opnieuw"
 
-#: src/shell/corebridge.cpp:97
+#: src/shell/corebridge.cpp:105
 msgid ""
 "Something went wrong. Try again, and look in the log if it keeps happening"
 msgstr ""
 "Er ging iets mis. Probeer het opnieuw en kijk in het logboek als het blijft "
 "gebeuren"
 
-#: src/shell/corebridge.cpp:105
+#: src/shell/corebridge.cpp:114
+msgid "The firewall did not allow the change"
+msgstr "De firewall heeft de wijziging niet toegestaan"
+
+#: src/shell/corebridge.cpp:117
+msgid "NetworkManager did not allow changing “%1”"
+msgstr "NetworkManager heeft het wijzigen van “%1” niet toegestaan"
+
+#: src/shell/corebridge.cpp:120
+msgid "A network without a password can’t be trusted"
+msgstr "Een netwerk zonder wachtwoord kan niet worden vertrouwd"
+
+#: src/shell/corebridge.cpp:123
+msgid "The network changed. Try again"
+msgstr "Het netwerk is veranderd. Probeer het opnieuw"
+
+#: src/shell/corebridge.cpp:126
+msgid "Wait for the transfer to end"
+msgstr "Wacht tot de overdracht is afgelopen"
+
+#: src/shell/corebridge.cpp:152
 msgctxt ""
 "@info reason the desktop's Background portal shows when it asks to allow the "
 "start at login"
@@ -372,7 +392,7 @@ msgstr ""
 "KuickShare start verborgen bij het aanmelden, zodat het bestanden kan "
 "ontvangen"
 
-#: src/shell/corebridge.cpp:139
+#: src/shell/corebridge.cpp:186
 msgid ""
 "Start at login needs the desktop’s Background portal (xdg-desktop-portal), "
 "which did not answer. Install or start it, then try again"
@@ -381,7 +401,7 @@ msgstr ""
 "desktop-portal), dat niet heeft gereageerd. Installeer of start het en "
 "probeer het daarna opnieuw"
 
-#: src/shell/corebridge.cpp:142
+#: src/shell/corebridge.cpp:189
 msgid ""
 "Start at login is off: the desktop does not allow KuickShare to run in the "
 "background. Allow it with: flatpak permission-set background background %1 "
@@ -391,23 +411,23 @@ msgstr ""
 "KuickShare op de achtergrond draait. Sta dit toe met de opdracht: flatpak "
 "permission-set background background %1 yes"
 
-#: src/shell/corebridge.cpp:145
+#: src/shell/corebridge.cpp:192
 msgid "Could not change Start at login. Try again"
 msgstr "Automatisch opstarten kon niet worden gewijzigd. Probeer het opnieuw"
 
-#: src/shell/corebridge.cpp:751
+#: src/shell/corebridge.cpp:798
 msgid "This transfer is no longer waiting for an answer"
 msgstr "Deze overdracht wacht niet meer op een antwoord"
 
-#: src/shell/corebridge.cpp:758
+#: src/shell/corebridge.cpp:805
 msgid "This device cannot be trusted: its network address is not known"
 msgstr "Dit apparaat kan niet worden vertrouwd: het netwerkadres is onbekend"
 
-#: src/shell/corebridge.cpp:760
+#: src/shell/corebridge.cpp:807
 msgid "This device cannot be trusted: it sent no name"
 msgstr "Dit apparaat kan niet worden vertrouwd: het heeft geen naam verstuurd"
 
-#: src/shell/corebridge.cpp:762
+#: src/shell/corebridge.cpp:809
 msgid ""
 "This device cannot be trusted: its network address now belongs to another "
 "device"
@@ -415,35 +435,35 @@ msgstr ""
 "Dit apparaat kan niet worden vertrouwd: het netwerkadres hoort nu bij een "
 "ander apparaat"
 
-#: src/shell/corebridge.cpp:825
+#: src/shell/corebridge.cpp:872
 msgid "Bluetooth (BlueZ)"
 msgstr "Bluetooth (BlueZ)"
 
-#: src/shell/corebridge.cpp:828
+#: src/shell/corebridge.cpp:875
 msgid "NetworkManager"
 msgstr "NetworkManager"
 
-#: src/shell/corebridge.cpp:831
+#: src/shell/corebridge.cpp:878
 msgid "Wi-Fi adapter"
 msgstr "Wifi-adapter"
 
-#: src/shell/corebridge.cpp:834
+#: src/shell/corebridge.cpp:881
 msgid "Hotspot addresses (dnsmasq)"
 msgstr "Adressen van de hotspot (dnsmasq)"
 
-#: src/shell/corebridge.cpp:837
+#: src/shell/corebridge.cpp:884
 msgid "Firewall (firewalld)"
 msgstr "Firewall (firewalld)"
 
-#: src/shell/corebridge.cpp:840
+#: src/shell/corebridge.cpp:887
 msgid "Flatpak permissions"
 msgstr "Flatpak-rechten"
 
-#: src/shell/corebridge.cpp:855
+#: src/shell/corebridge.cpp:902
 msgid "The check took too long"
 msgstr "De controle duurde te lang"
 
-#: src/shell/corebridge.cpp:855
+#: src/shell/corebridge.cpp:902
 msgid ""
 "Refresh to check again; if it keeps happening, the service it asks may be "
 "busy or stuck"
@@ -451,77 +471,77 @@ msgstr ""
 "Vernieuw om opnieuw te controleren; als dit blijft gebeuren, is de service "
 "die wordt bevraagd mogelijk bezet of vastgelopen"
 
-#: src/shell/corebridge.cpp:858
+#: src/shell/corebridge.cpp:905
 msgid "The system message bus could not be reached"
 msgstr "De systeemberichtenbus kon niet worden bereikt"
 
-#: src/shell/corebridge.cpp:858
+#: src/shell/corebridge.cpp:905
 msgid "The check needs the system D-Bus; refresh to try again"
 msgstr ""
 "De controle heeft de systeem-D-Bus nodig; vernieuw om het opnieuw te proberen"
 
-#: src/shell/corebridge.cpp:861
+#: src/shell/corebridge.cpp:908
 msgid "The service gave an answer that could not be understood"
 msgstr "De service gaf een antwoord dat niet begrepen kon worden"
 
-#: src/shell/corebridge.cpp:861
+#: src/shell/corebridge.cpp:908
 msgid "Refresh to try again; if it persists, update the service"
 msgstr ""
 "Vernieuw om het opnieuw te proberen; blijft het probleem bestaan, werk dan "
 "de service bij"
 
-#: src/shell/corebridge.cpp:864
+#: src/shell/corebridge.cpp:911
 msgid "The check failed"
 msgstr "De controle is mislukt"
 
-#: src/shell/corebridge.cpp:864
+#: src/shell/corebridge.cpp:911
 msgid "Refresh to try again"
 msgstr "Vernieuw om het opnieuw te proberen"
 
-#: src/shell/corebridge.cpp:867
+#: src/shell/corebridge.cpp:914
 msgid "Not checked, because something it depends on is not ready"
 msgstr "Niet gecontroleerd, omdat iets waarvan het afhangt nog niet klaar is"
 
-#: src/shell/corebridge.cpp:867
+#: src/shell/corebridge.cpp:914
 msgid "Fix the items that are blocked or unknown first"
 msgstr "Los eerst de onderdelen op die geblokkeerd of onbekend zijn"
 
-#: src/shell/corebridge.cpp:872
+#: src/shell/corebridge.cpp:919
 msgid "The Bluetooth service is not running"
 msgstr "De Bluetooth-service draait niet"
 
-#: src/shell/corebridge.cpp:872
+#: src/shell/corebridge.cpp:919
 msgid ""
 "Start the Bluetooth service; if BlueZ is not installed, install it first"
 msgstr ""
 "Start de Bluetooth-service; is BlueZ niet geïnstalleerd, installeer het dan "
 "eerst"
 
-#: src/shell/corebridge.cpp:875
+#: src/shell/corebridge.cpp:922
 msgid "The Bluetooth service is installed but not running"
 msgstr "De Bluetooth-service is geïnstalleerd maar draait niet"
 
-#: src/shell/corebridge.cpp:875 src/shell/corebridge.cpp:928
+#: src/shell/corebridge.cpp:922 src/shell/corebridge.cpp:975
 msgid "It starts when something needs it; to start it now, use the command"
 msgstr ""
 "Hij start wanneer iets hem nodig heeft; om hem nu te starten, gebruik de "
 "opdracht"
 
-#: src/shell/corebridge.cpp:878
+#: src/shell/corebridge.cpp:925
 msgid "The sandbox hides the Bluetooth service"
 msgstr "De sandbox verbergt de Bluetooth-service"
 
-#: src/shell/corebridge.cpp:878
+#: src/shell/corebridge.cpp:925
 msgid "Allow the sandbox to talk to BlueZ, then restart KuickShare"
 msgstr ""
 "Sta de sandbox toe om met BlueZ te communiceren en start KuickShare daarna "
 "opnieuw"
 
-#: src/shell/corebridge.cpp:882
+#: src/shell/corebridge.cpp:929
 msgid "No Bluetooth adapter was found"
 msgstr "Er is geen Bluetooth-adapter gevonden"
 
-#: src/shell/corebridge.cpp:882
+#: src/shell/corebridge.cpp:929
 msgid ""
 "Plug in or enable a Bluetooth adapter; if one is installed, check that its "
 "driver is loaded"
@@ -529,11 +549,11 @@ msgstr ""
 "Sluit een Bluetooth-adapter aan of schakel er een in; is er al een "
 "geïnstalleerd, controleer dan of het stuurprogramma is geladen"
 
-#: src/shell/corebridge.cpp:886
+#: src/shell/corebridge.cpp:933
 msgid "The Bluetooth adapter is turned off"
 msgstr "De Bluetooth-adapter is uitgeschakeld"
 
-#: src/shell/corebridge.cpp:886
+#: src/shell/corebridge.cpp:933
 msgid ""
 "KuickShare turns it on when it needs it; you can also turn Bluetooth on in "
 "the system settings"
@@ -541,35 +561,35 @@ msgstr ""
 "KuickShare schakelt hem in wanneer dat nodig is; je kunt Bluetooth ook "
 "inschakelen in de systeeminstellingen"
 
-#: src/shell/corebridge.cpp:889
+#: src/shell/corebridge.cpp:936
 msgid "Blocked by a radio switch"
 msgstr "Geblokkeerd door een radioschakelaar"
 
-#: src/shell/corebridge.cpp:889
+#: src/shell/corebridge.cpp:936
 msgid "Turn Bluetooth on in the system settings"
 msgstr "Schakel Bluetooth in via de systeeminstellingen"
 
-#: src/shell/corebridge.cpp:893
+#: src/shell/corebridge.cpp:940
 msgid "The Bluetooth adapter does not support Bluetooth Low Energy"
 msgstr "De Bluetooth-adapter ondersteunt Bluetooth Low Energy niet"
 
-#: src/shell/corebridge.cpp:893
+#: src/shell/corebridge.cpp:940
 msgid "Use an adapter that supports Bluetooth 4.0 or newer"
 msgstr "Gebruik een adapter die Bluetooth 4.0 of nieuwer ondersteunt"
 
-#: src/shell/corebridge.cpp:896
+#: src/shell/corebridge.cpp:943
 msgid "BlueZ does not report what the adapter can do"
 msgstr "BlueZ meldt niet wat de adapter kan"
 
-#: src/shell/corebridge.cpp:896 src/shell/corebridge.cpp:910
+#: src/shell/corebridge.cpp:943 src/shell/corebridge.cpp:957
 msgid "This may still work; a newer BlueZ reports it"
 msgstr "Het kan nog werken; een nieuwere BlueZ meldt dit"
 
-#: src/shell/corebridge.cpp:900
+#: src/shell/corebridge.cpp:947
 msgid "The Bluetooth adapter cannot advertise"
 msgstr "De Bluetooth-adapter ondersteunt geen advertising"
 
-#: src/shell/corebridge.cpp:900
+#: src/shell/corebridge.cpp:947
 msgid ""
 "Receiving by Bluetooth needs an adapter that can advertise; sending is not "
 "affected"
@@ -577,39 +597,39 @@ msgstr ""
 "Ontvangen via Bluetooth vereist een adapter die advertising ondersteunt; "
 "versturen wordt niet beïnvloed"
 
-#: src/shell/corebridge.cpp:903
+#: src/shell/corebridge.cpp:950
 msgid "The adapter has no free advertising slot now"
 msgstr "De adapter heeft nu geen vrij advertising-slot"
 
-#: src/shell/corebridge.cpp:903
+#: src/shell/corebridge.cpp:950
 msgid "Another program uses them; close it and refresh"
 msgstr "Een ander programma gebruikt ze; sluit het af en vernieuw"
 
-#: src/shell/corebridge.cpp:907
+#: src/shell/corebridge.cpp:954
 msgid "The Bluetooth adapter cannot scan for devices"
 msgstr "De Bluetooth-adapter kan niet naar apparaten zoeken"
 
-#: src/shell/corebridge.cpp:907
+#: src/shell/corebridge.cpp:954
 msgid "Sending needs an adapter that can scan; use another one"
 msgstr "Versturen vereist een adapter die kan zoeken; gebruik een andere"
 
-#: src/shell/corebridge.cpp:910
+#: src/shell/corebridge.cpp:957
 msgid "BlueZ does not report how the adapter can scan"
 msgstr "BlueZ meldt niet hoe de adapter kan zoeken"
 
-#: src/shell/corebridge.cpp:914
+#: src/shell/corebridge.cpp:961
 msgid "BlueZ offers no GATT services"
 msgstr "BlueZ biedt geen GATT-services"
 
-#: src/shell/corebridge.cpp:914
+#: src/shell/corebridge.cpp:961
 msgid "Update BlueZ to a version with GATT support"
 msgstr "Werk BlueZ bij naar een versie met GATT-ondersteuning"
 
-#: src/shell/corebridge.cpp:918
+#: src/shell/corebridge.cpp:965
 msgid "The sandbox does not allow Bluetooth sockets"
 msgstr "De sandbox staat geen Bluetooth-sockets toe"
 
-#: src/shell/corebridge.cpp:918
+#: src/shell/corebridge.cpp:965
 msgid ""
 "Transfers still work over a slower path; allow Bluetooth for the Flatpak to "
 "use the faster one"
@@ -617,19 +637,19 @@ msgstr ""
 "Overdrachten werken nog steeds via een tragere route; sta de Flatpak toe "
 "Bluetooth te gebruiken voor de snellere route"
 
-#: src/shell/corebridge.cpp:921
+#: src/shell/corebridge.cpp:968
 msgid "The kernel does not report Bluetooth socket support"
 msgstr "De kernel meldt geen ondersteuning voor Bluetooth-sockets"
 
-#: src/shell/corebridge.cpp:921
+#: src/shell/corebridge.cpp:968
 msgid "Transfers still work over a slower path if it is missing"
 msgstr "Overdrachten werken nog steeds via een tragere route als die ontbreekt"
 
-#: src/shell/corebridge.cpp:925
+#: src/shell/corebridge.cpp:972
 msgid "NetworkManager is not running"
 msgstr "NetworkManager draait niet"
 
-#: src/shell/corebridge.cpp:925
+#: src/shell/corebridge.cpp:972
 msgid ""
 "Wi-Fi Direct needs NetworkManager; start it, or install it if this system "
 "uses another network tool"
@@ -637,59 +657,59 @@ msgstr ""
 "Wi-Fi Direct heeft NetworkManager nodig; start het, of installeer het als "
 "dit systeem een ander netwerkprogramma gebruikt"
 
-#: src/shell/corebridge.cpp:928
+#: src/shell/corebridge.cpp:975
 msgid "NetworkManager is installed but not running"
 msgstr "NetworkManager is geïnstalleerd maar draait niet"
 
-#: src/shell/corebridge.cpp:931
+#: src/shell/corebridge.cpp:978
 msgid "The sandbox hides NetworkManager"
 msgstr "De sandbox verbergt NetworkManager"
 
-#: src/shell/corebridge.cpp:931
+#: src/shell/corebridge.cpp:978
 msgid "Allow the sandbox to talk to NetworkManager, then restart KuickShare"
 msgstr ""
 "Sta de sandbox toe om met NetworkManager te communiceren en start KuickShare "
 "daarna opnieuw"
 
-#: src/shell/corebridge.cpp:935
+#: src/shell/corebridge.cpp:982
 msgid "Networking is turned off in NetworkManager"
 msgstr "Netwerken is uitgeschakeld in NetworkManager"
 
-#: src/shell/corebridge.cpp:935
+#: src/shell/corebridge.cpp:982
 msgid "Turn networking on in the network settings"
 msgstr "Schakel netwerken in via de netwerkinstellingen"
 
-#: src/shell/corebridge.cpp:939
+#: src/shell/corebridge.cpp:986
 msgid "Wi-Fi is turned off"
 msgstr "Wifi is uitgeschakeld"
 
-#: src/shell/corebridge.cpp:939
+#: src/shell/corebridge.cpp:986
 msgid "Turn Wi-Fi on in the system settings"
 msgstr "Schakel wifi in via de systeeminstellingen"
 
-#: src/shell/corebridge.cpp:943
+#: src/shell/corebridge.cpp:990
 msgid "A hardware switch has turned the Wi-Fi radio off"
 msgstr "Een hardwareschakelaar heeft de wifi-radio uitgeschakeld"
 
-#: src/shell/corebridge.cpp:943
+#: src/shell/corebridge.cpp:990
 msgid "Use the Wi-Fi switch or key of this system"
 msgstr "Gebruik de wifi-schakelaar of -toets van dit systeem"
 
-#: src/shell/corebridge.cpp:947
+#: src/shell/corebridge.cpp:994
 msgid "There are several Wi-Fi adapters; the first one is used"
 msgstr "Er zijn meerdere wifi-adapters; de eerste wordt gebruikt"
 
-#: src/shell/corebridge.cpp:947
+#: src/shell/corebridge.cpp:994
 msgid "If transfers fail, turn off the adapters you do not need"
 msgstr ""
 "Als overdrachten mislukken, schakel dan de adapters uit die je niet nodig "
 "hebt"
 
-#: src/shell/corebridge.cpp:950
+#: src/shell/corebridge.cpp:997
 msgid "No Wi-Fi adapter was found"
 msgstr "Er is geen wifi-adapter gevonden"
 
-#: src/shell/corebridge.cpp:950
+#: src/shell/corebridge.cpp:997
 msgid ""
 "Plug in a Wi-Fi adapter, or check that the driver of the built-in one is "
 "loaded"
@@ -697,11 +717,11 @@ msgstr ""
 "Sluit een wifi-adapter aan, of controleer of het stuurprogramma van de "
 "ingebouwde adapter is geladen"
 
-#: src/shell/corebridge.cpp:954
+#: src/shell/corebridge.cpp:1001
 msgid "NetworkManager does not manage the Wi-Fi adapter"
 msgstr "NetworkManager beheert de wifi-adapter niet"
 
-#: src/shell/corebridge.cpp:954
+#: src/shell/corebridge.cpp:1001
 msgid ""
 "Let NetworkManager manage it: another network tool or an unmanaged-devices "
 "setting may be holding it"
@@ -709,11 +729,11 @@ msgstr ""
 "Laat NetworkManager hem beheren: een ander netwerkprogramma of een "
 "instelling voor niet-beheerde apparaten kan hem vasthouden"
 
-#: src/shell/corebridge.cpp:958
+#: src/shell/corebridge.cpp:1005
 msgid "The Wi-Fi adapter needs firmware that is not installed"
 msgstr "De wifi-adapter heeft firmware nodig die niet is geïnstalleerd"
 
-#: src/shell/corebridge.cpp:958
+#: src/shell/corebridge.cpp:1005
 msgid ""
 "Install the firmware package for the adapter (often linux-firmware), then "
 "restart this system"
@@ -721,11 +741,11 @@ msgstr ""
 "Installeer het firmwarepakket voor de adapter (vaak linux-firmware) en start "
 "daarna dit systeem opnieuw"
 
-#: src/shell/corebridge.cpp:962
+#: src/shell/corebridge.cpp:1009
 msgid "The NetworkManager plugin for the Wi-Fi adapter is missing"
 msgstr "De NetworkManager-plug-in voor de wifi-adapter ontbreekt"
 
-#: src/shell/corebridge.cpp:962
+#: src/shell/corebridge.cpp:1009
 msgid ""
 "Install the NetworkManager Wi-Fi plugin package of your distribution, then "
 "restart NetworkManager"
@@ -733,20 +753,20 @@ msgstr ""
 "Installeer het pakket van de NetworkManager-wifi-plug-in van je distributie "
 "en start daarna NetworkManager opnieuw"
 
-#: src/shell/corebridge.cpp:965
+#: src/shell/corebridge.cpp:1012
 msgid "NetworkManager reports the Wi-Fi adapter as unavailable"
 msgstr "NetworkManager meldt dat de wifi-adapter niet beschikbaar is"
 
-#: src/shell/corebridge.cpp:965
+#: src/shell/corebridge.cpp:1012
 msgid "Check that its driver loaded and its radio is on"
 msgstr ""
 "Controleer of het stuurprogramma is geladen en de radio is ingeschakeld"
 
-#: src/shell/corebridge.cpp:969
+#: src/shell/corebridge.cpp:1016
 msgid "NetworkManager asks for authentication to control the network"
 msgstr "NetworkManager vraagt om authenticatie om het netwerk te beheren"
 
-#: src/shell/corebridge.cpp:969
+#: src/shell/corebridge.cpp:1016
 msgid ""
 "The hotspot may prompt for a password or be refused; allow network control "
 "for your user in the PolicyKit settings"
@@ -754,11 +774,11 @@ msgstr ""
 "De hotspot vraagt mogelijk om een wachtwoord of wordt geweigerd; sta "
 "netwerkbeheer voor je gebruiker toe in de PolicyKit-instellingen"
 
-#: src/shell/corebridge.cpp:972
+#: src/shell/corebridge.cpp:1019
 msgid "NetworkManager does not allow this user to control the network"
 msgstr "NetworkManager staat deze gebruiker niet toe het netwerk te beheren"
 
-#: src/shell/corebridge.cpp:972
+#: src/shell/corebridge.cpp:1019
 msgid ""
 "Ask the administrator to allow network control and changes to system "
 "connections for your user"
@@ -766,17 +786,17 @@ msgstr ""
 "Vraag de beheerder om je gebruiker toestemming te geven het netwerk te "
 "beheren en systeemverbindingen te wijzigen"
 
-#: src/shell/corebridge.cpp:976
+#: src/shell/corebridge.cpp:1023
 msgid "Joining Wi-Fi cannot work: something it needs is blocked"
 msgstr ""
 "Verbinden met wifi kan niet werken: iets wat het nodig heeft, is geblokkeerd"
 
-#: src/shell/corebridge.cpp:976
+#: src/shell/corebridge.cpp:1023
 msgid "Fix the blocked items of NetworkManager and the Wi-Fi adapter"
 msgstr ""
 "Los de geblokkeerde onderdelen van NetworkManager en de wifi-adapter op"
 
-#: src/shell/corebridge.cpp:979
+#: src/shell/corebridge.cpp:1026
 msgid ""
 "It is not known whether joining Wi-Fi works: something it needs could not be "
 "checked"
@@ -784,23 +804,23 @@ msgstr ""
 "Het is onbekend of verbinden met wifi werkt: iets wat het nodig heeft, kon "
 "niet worden gecontroleerd"
 
-#: src/shell/corebridge.cpp:979
+#: src/shell/corebridge.cpp:1026
 msgid "Refresh when the items above are sorted out"
 msgstr "Vernieuw wanneer de onderdelen hierboven zijn opgelost"
 
-#: src/shell/corebridge.cpp:982 src/shell/corebridge.cpp:1004
+#: src/shell/corebridge.cpp:1029 src/shell/corebridge.cpp:1051
 msgid "The sandbox has no network access"
 msgstr "De sandbox heeft geen netwerktoegang"
 
-#: src/shell/corebridge.cpp:982 src/shell/corebridge.cpp:1004
+#: src/shell/corebridge.cpp:1029 src/shell/corebridge.cpp:1051
 msgid "Allow the network for the Flatpak"
 msgstr "Sta het netwerk toe voor de Flatpak"
 
-#: src/shell/corebridge.cpp:986
+#: src/shell/corebridge.cpp:1033
 msgid "The Wi-Fi adapter cannot create a hotspot"
 msgstr "De wifi-adapter kan geen hotspot maken"
 
-#: src/shell/corebridge.cpp:986
+#: src/shell/corebridge.cpp:1033
 msgid ""
 "Receiving by Wi-Fi needs an adapter with access point mode; Bluetooth still "
 "works"
@@ -808,37 +828,37 @@ msgstr ""
 "Ontvangen via wifi vereist een adapter met access-pointmodus; Bluetooth "
 "werkt nog steeds"
 
-#: src/shell/corebridge.cpp:989
+#: src/shell/corebridge.cpp:1036
 msgid "The Wi-Fi adapter cannot protect a hotspot with WPA2"
 msgstr "De wifi-adapter kan een hotspot niet met WPA2 beveiligen"
 
-#: src/shell/corebridge.cpp:989
+#: src/shell/corebridge.cpp:1036
 msgid "Receiving by Wi-Fi needs WPA2 on the adapter; Bluetooth still works"
 msgstr ""
 "Ontvangen via wifi vereist WPA2 op de adapter; Bluetooth werkt nog steeds"
 
-#: src/shell/corebridge.cpp:992
+#: src/shell/corebridge.cpp:1039
 msgid "The Wi-Fi adapter reports no 2.4 GHz or 5 GHz band for a hotspot"
 msgstr "De wifi-adapter meldt geen 2,4 GHz- of 5 GHz-band voor een hotspot"
 
-#: src/shell/corebridge.cpp:992
+#: src/shell/corebridge.cpp:1039
 msgid "Receiving by Wi-Fi needs one of them; Bluetooth still works"
 msgstr ""
 "Ontvangen via wifi vereist één van die twee; Bluetooth werkt nog steeds"
 
-#: src/shell/corebridge.cpp:995
+#: src/shell/corebridge.cpp:1042
 msgid "The Wi-Fi driver does not report what the adapter can do"
 msgstr "Het wifi-stuurprogramma meldt niet wat de adapter kan"
 
-#: src/shell/corebridge.cpp:995
+#: src/shell/corebridge.cpp:1042
 msgid "The hotspot may still work; it could not be checked"
 msgstr "De hotspot kan nog werken; dit kon niet worden gecontroleerd"
 
-#: src/shell/corebridge.cpp:998
+#: src/shell/corebridge.cpp:1045
 msgid "NetworkManager asks for authentication to share a connection"
 msgstr "NetworkManager vraagt om authenticatie om een verbinding te delen"
 
-#: src/shell/corebridge.cpp:998
+#: src/shell/corebridge.cpp:1045
 msgid ""
 "The hotspot may prompt for a password or be refused; allow it in the "
 "PolicyKit settings"
@@ -846,29 +866,29 @@ msgstr ""
 "De hotspot vraagt mogelijk om een wachtwoord of wordt geweigerd; sta dit toe "
 "in de PolicyKit-instellingen"
 
-#: src/shell/corebridge.cpp:1001
+#: src/shell/corebridge.cpp:1048
 msgid "This user may not share a connection"
 msgstr "Deze gebruiker mag geen verbinding delen"
 
-#: src/shell/corebridge.cpp:1001
+#: src/shell/corebridge.cpp:1048
 msgid "Ask the administrator to allow sharing connections in NetworkManager"
 msgstr ""
 "Vraag de beheerder om het delen van verbindingen in NetworkManager toe te "
 "staan"
 
-#: src/shell/corebridge.cpp:1008
+#: src/shell/corebridge.cpp:1055
 msgid "dnsmasq is installed"
 msgstr "dnsmasq is geïnstalleerd"
 
-#: src/shell/corebridge.cpp:1011
+#: src/shell/corebridge.cpp:1058
 msgid "The hotspot already handed out addresses in this session"
 msgstr "De hotspot heeft in deze sessie al adressen uitgedeeld"
 
-#: src/shell/corebridge.cpp:1014
+#: src/shell/corebridge.cpp:1061
 msgid "dnsmasq was not found"
 msgstr "dnsmasq is niet gevonden"
 
-#: src/shell/corebridge.cpp:1014
+#: src/shell/corebridge.cpp:1061
 msgid ""
 "The hotspot hands out addresses with dnsmasq; install the dnsmasq or dnsmasq-"
 "base package"
@@ -876,27 +896,27 @@ msgstr ""
 "De hotspot deelt adressen uit met dnsmasq; installeer het pakket dnsmasq of "
 "dnsmasq-base"
 
-#: src/shell/corebridge.cpp:1017
+#: src/shell/corebridge.cpp:1064
 msgid "Checked when the first hotspot starts"
 msgstr "Wordt gecontroleerd bij de start van de eerste hotspot"
 
-#: src/shell/corebridge.cpp:1017
+#: src/shell/corebridge.cpp:1064
 msgid "The sandbox cannot look for dnsmasq on this system"
 msgstr "De sandbox kan dnsmasq op dit systeem niet zoeken"
 
-#: src/shell/corebridge.cpp:1020
+#: src/shell/corebridge.cpp:1067
 msgid "The hotspot could not start its address service"
 msgstr "De hotspot kon zijn adresservice niet starten"
 
-#: src/shell/corebridge.cpp:1020
+#: src/shell/corebridge.cpp:1067
 msgid "Install the dnsmasq or dnsmasq-base package"
 msgstr "Installeer het pakket dnsmasq of dnsmasq-base"
 
-#: src/shell/corebridge.cpp:1024
+#: src/shell/corebridge.cpp:1071
 msgid "The firewall service (firewalld) is not running"
 msgstr "De firewallservice (firewalld) draait niet"
 
-#: src/shell/corebridge.cpp:1024
+#: src/shell/corebridge.cpp:1071
 msgid ""
 "KuickShare cannot open the hotspot port by itself; it asks you before the "
 "hotspot uses an open zone"
@@ -904,144 +924,144 @@ msgstr ""
 "KuickShare kan de hotspotpoort niet zelf openen; het vraagt je eerst of de "
 "hotspot een open zone mag gebruiken"
 
-#: src/shell/corebridge.cpp:1027
+#: src/shell/corebridge.cpp:1074
 msgid "The sandbox hides the firewall service"
 msgstr "De sandbox verbergt de firewallservice"
 
-#: src/shell/corebridge.cpp:1027
+#: src/shell/corebridge.cpp:1074
 msgid "Allow the sandbox to talk to firewalld, then restart KuickShare"
 msgstr ""
 "Sta de sandbox toe om met firewalld te communiceren en start KuickShare "
 "daarna opnieuw"
 
-#: src/shell/corebridge.cpp:1030
+#: src/shell/corebridge.cpp:1077
 msgid "The firewall has no zone for the hotspot (nm-shared)"
 msgstr "De firewall heeft geen zone voor de hotspot (nm-shared)"
 
-#: src/shell/corebridge.cpp:1030
+#: src/shell/corebridge.cpp:1077
 msgid "The hotspot may be blocked or open; add the zone or check its rules"
 msgstr ""
 "De hotspot kan worden geblokkeerd of open zijn; voeg de zone toe of "
 "controleer de regels"
 
-#: src/shell/corebridge.cpp:1033
+#: src/shell/corebridge.cpp:1080
 msgid "Changing the firewall asks for authentication"
 msgstr "Het wijzigen van de firewall vraagt om authenticatie"
 
-#: src/shell/corebridge.cpp:1033
+#: src/shell/corebridge.cpp:1080
 msgid "Opening the hotspot port may prompt for a password or be refused"
 msgstr ""
 "Het openen van de hotspotpoort vraagt mogelijk om een wachtwoord of wordt "
 "geweigerd"
 
-#: src/shell/corebridge.cpp:1036
+#: src/shell/corebridge.cpp:1083
 msgid "This user may not change the firewall"
 msgstr "Deze gebruiker mag de firewall niet wijzigen"
 
-#: src/shell/corebridge.cpp:1036
+#: src/shell/corebridge.cpp:1083
 msgid "The hotspot port cannot be opened; ask the administrator to allow it"
 msgstr ""
 "De hotspotpoort kan niet worden geopend; vraag de beheerder om dat toe te "
 "staan"
 
-#: src/shell/corebridge.cpp:1039
+#: src/shell/corebridge.cpp:1086
 msgid "It cannot be checked whether this user may change the firewall"
 msgstr ""
 "Er kan niet worden gecontroleerd of deze gebruiker de firewall mag wijzigen"
 
-#: src/shell/corebridge.cpp:1039
+#: src/shell/corebridge.cpp:1086
 msgid "polkit could not be asked without a prompt; the hotspot is tried anyway"
 msgstr ""
 "polkit kan niet worden geraadpleegd zonder om authenticatie te vragen; de "
 "hotspot wordt toch geprobeerd"
 
-#: src/shell/corebridge.cpp:1042
+#: src/shell/corebridge.cpp:1089
 msgid "The firewall refused the hotspot in this session"
 msgstr "De firewall heeft de hotspot in deze sessie geweigerd"
 
-#: src/shell/corebridge.cpp:1042
+#: src/shell/corebridge.cpp:1089
 msgid ""
 "Allow the hotspot in the firewall, or let it use an open zone when asked"
 msgstr ""
 "Sta de hotspot toe in de firewall, of laat hem een open zone gebruiken "
 "wanneer daarom wordt gevraagd"
 
-#: src/shell/corebridge.cpp:1045
+#: src/shell/corebridge.cpp:1092
 msgid "You allowed the hotspot to use an open firewall zone in this session"
 msgstr ""
 "Je hebt de hotspot in deze sessie toegestaan een open firewallzone te "
 "gebruiken"
 
-#: src/shell/corebridge.cpp:1045
+#: src/shell/corebridge.cpp:1092
 msgid "Turning the setting off takes this back"
 msgstr "Door de instelling uit te schakelen, wordt dit ingetrokken"
 
-#: src/shell/corebridge.cpp:1050
+#: src/shell/corebridge.cpp:1097
 msgid "The Flatpak lacks permissions it needs"
 msgstr "De Flatpak mist rechten die nodig zijn"
 
-#: src/shell/corebridge.cpp:1050
+#: src/shell/corebridge.cpp:1097
 msgid "Allow them, then restart KuickShare"
 msgstr "Sta ze toe en start KuickShare daarna opnieuw"
 
-#: src/shell/corebridge.cpp:1053
+#: src/shell/corebridge.cpp:1100
 msgid "The Flatpak can see the whole file system"
 msgstr "De Flatpak kan het hele bestandssysteem zien"
 
-#: src/shell/corebridge.cpp:1053
+#: src/shell/corebridge.cpp:1100
 msgid "It does not need to; take that permission away"
 msgstr "Dat is niet nodig; haal dat recht weg"
 
-#: src/shell/corebridge.cpp:1057
+#: src/shell/corebridge.cpp:1104
 msgid "No more information is available"
 msgstr "Er is geen verdere informatie beschikbaar"
 
-#: src/shell/corebridge.cpp:1064
+#: src/shell/corebridge.cpp:1111
 msgctxt "@info:status requirement check"
 msgid "Ready"
 msgstr "Gereed"
 
-#: src/shell/corebridge.cpp:1066
+#: src/shell/corebridge.cpp:1113
 msgctxt "@info:status requirement check"
 msgid "Warning"
 msgstr "Waarschuwing"
 
-#: src/shell/corebridge.cpp:1068
+#: src/shell/corebridge.cpp:1115
 msgctxt "@info:status requirement check"
 msgid "Blocked"
 msgstr "Geblokkeerd"
 
-#: src/shell/corebridge.cpp:1070
+#: src/shell/corebridge.cpp:1117
 msgctxt "@info:status requirement check"
 msgid "Checking"
 msgstr "Bezig met controleren"
 
-#: src/shell/corebridge.cpp:1074
+#: src/shell/corebridge.cpp:1121
 msgctxt "@info:status requirement check"
 msgid "Unknown"
 msgstr "Onbekend"
 
-#: src/shell/corebridge.cpp:1098
+#: src/shell/corebridge.cpp:1145
 msgctxt "@info:status capability"
 msgid "Available"
 msgstr "Beschikbaar"
 
-#: src/shell/corebridge.cpp:1100
+#: src/shell/corebridge.cpp:1147
 msgctxt "@info:status capability"
 msgid "Limited"
 msgstr "Beperkt"
 
-#: src/shell/corebridge.cpp:1102
+#: src/shell/corebridge.cpp:1149
 msgctxt "@info:status capability"
 msgid "Unavailable"
 msgstr "Niet beschikbaar"
 
-#: src/shell/corebridge.cpp:1106
+#: src/shell/corebridge.cpp:1153
 msgctxt "@info:status capability"
 msgid "Unknown"
 msgstr "Onbekend"
 
-#: src/shell/corebridge.cpp:1406
+#: src/shell/corebridge.cpp:1453
 msgid ""
 "Could not update Dolphin’s context menu. Check the permissions of your home "
 "folder and try again"
@@ -1049,7 +1069,7 @@ msgstr ""
 "Het contextmenu van Dolphin kon niet worden bijgewerkt. Controleer de "
 "rechten van je thuismap en probeer het opnieuw"
 
-#: src/shell/corebridge.cpp:1430
+#: src/shell/corebridge.cpp:1477
 msgid ""
 "Could not update the application menu. Check the permissions of your home "
 "folder and try again"
@@ -1057,7 +1077,7 @@ msgstr ""
 "Het programmamenu kon niet worden bijgewerkt. Controleer de rechten van je "
 "thuismap en probeer het opnieuw"
 
-#: src/shell/corebridge.cpp:1441
+#: src/shell/corebridge.cpp:1488
 msgid ""
 "Could not add KuickShare to the menus. Check the permissions of your home "
 "folder and try again"
@@ -1065,11 +1085,11 @@ msgstr ""
 "KuickShare kon niet aan de menu’s worden toegevoegd. Controleer de rechten "
 "van je thuismap en probeer het opnieuw"
 
-#: src/shell/corebridge.cpp:1500 src/shell/corebridge.cpp:1507
+#: src/shell/corebridge.cpp:1547 src/shell/corebridge.cpp:1554
 msgid "The sharing service did not accept the request"
 msgstr "De deelservice heeft het verzoek niet geaccepteerd"
 
-#: src/shell/corebridge.cpp:1614
+#: src/shell/corebridge.cpp:1688
 msgid ""
 "The Flatpak has no access to %1. Allow it with: flatpak override --user --"
 "filesystem=\"%1\" %2"
@@ -1077,7 +1097,7 @@ msgstr ""
 "Flatpak heeft geen toegang tot %1. Toegang geven kan door middel van de "
 "opdracht: flatpak override --user --filesystem=\"%1\" %2"
 
-#: src/shell/corebridge.cpp:1674
+#: src/shell/corebridge.cpp:1748
 msgid ""
 "Could not update the autostart entry. Check the permissions of your home "
 "folder and try again"
@@ -1085,73 +1105,73 @@ msgstr ""
 "Het item voor automatisch starten kon niet worden bijgewerkt. Controleer de "
 "rechten van je thuismap en probeer het opnieuw"
 
-#: src/shell/corebridge.cpp:1784
+#: src/shell/corebridge.cpp:1858
 msgid "The folder %1 has more than %2 files"
 msgstr "De map %1 bevat meer dan %2 bestanden"
 
-#: src/shell/corebridge.cpp:1787
+#: src/shell/corebridge.cpp:1861
 msgid "The folder %1 has no files to send"
 msgstr "De map %1 bevat geen bestanden om te versturen"
 
-#: src/shell/corebridge.cpp:1813
+#: src/shell/corebridge.cpp:1887
 msgid "Only local files and folders can be shared"
 msgstr "Alleen lokale bestanden en mappen kunnen worden gedeeld"
 
-#: src/shell/main.cpp:48 src/shell/qml/AboutDialog.qml:107
+#: src/shell/main.cpp:49 src/shell/qml/AboutDialog.qml:107
 msgid "Quick Share client for KDE Plasma"
 msgstr "Deel snel bestanden vanaf KDE Plasma"
 
-#: src/shell/main.cpp:56
+#: src/shell/main.cpp:57
 msgid "Start the sharing service and exit"
 msgstr "Start de deeldienst en sluit af"
 
-#: src/shell/main.cpp:57
+#: src/shell/main.cpp:58
 msgid "Open the given page: send, transfers, settings or help"
 msgstr ""
 "Open het opgegeven tabblad: versturen, overdrachten, instellingen of hulp"
 
-#: src/shell/main.cpp:58
+#: src/shell/main.cpp:59
 msgid "Send the files to the nearby device with this name"
 msgstr "Verstuur de bestanden naar het apparaat in de buurt met deze naam"
 
-#: src/shell/main.cpp:59
+#: src/shell/main.cpp:60
 msgid "Quit a running instance and take its place"
 msgstr "Sluit een draaiende instantie af en neem de plaats ervan in"
 
-#: src/shell/main.cpp:60
+#: src/shell/main.cpp:61
 msgid "Open the Send page with the file dialog open"
 msgstr "Open het tabblad Versturen met het bestandsdialoogvenster geopend"
 
-#: src/shell/main.cpp:61
+#: src/shell/main.cpp:62
 msgid "Open the Send page with the clipboard ready to paste"
 msgstr "Open het tabblad Versturen met het klembord klaar om te plakken"
 
-#: src/shell/main.cpp:62
+#: src/shell/main.cpp:63
 msgid "Open the given transfer on the Transfers page"
 msgstr "Open de opgegeven overdracht op het tabblad Overdrachten"
 
-#: src/shell/main.cpp:63
+#: src/shell/main.cpp:64
 msgid "Quit, asking first when a transfer is in progress"
 msgstr "Sluit af en vraag eerst om bevestiging als er een overdracht bezig is"
 
-#: src/shell/main.cpp:74
+#: src/shell/main.cpp:75
 msgid "Files to send"
 msgstr "Te versturen bestanden"
 
-#: src/shell/main.cpp:286
+#: src/shell/main.cpp:287
 msgid "Several devices are named %1"
 msgstr "Meerdere apparaten heten %1"
 
-#: src/shell/main.cpp:290
+#: src/shell/main.cpp:291
 msgid "No device named %1 found"
 msgstr "Geen apparaat met de naam %1 gevonden"
 
-#: src/shell/main.cpp:302
+#: src/shell/main.cpp:303
 msgid "A transfer is in progress. You can send again when it ends"
 msgstr ""
 "Er is een overdracht gaande. Je kunt opnieuw versturen als die klaar is"
 
-#: src/shell/main.cpp:322
+#: src/shell/main.cpp:323
 msgid "No files to send"
 msgstr "Geen bestanden om te versturen"
 
@@ -1279,10 +1299,12 @@ msgstr "Gekoppelde apparaten"
 #: src/shell/qml/HelpPage.qml:65
 msgid ""
 "Two systems running KuickShare can pair with an 8-digit code, then send to "
-"each other without asking. The port 47891 must be reachable."
+"each other without asking. The port 47891 must be reachable: trusting the "
+"network opens it."
 msgstr ""
 "Twee systemen met KuickShare kunnen koppelen met een code van 8 cijfers en "
-"daarna zonder vragen bestanden uitwisselen. Poort 47891 moet bereikbaar zijn."
+"daarna zonder te vragen bestanden naar elkaar sturen. De poort 47891 moet "
+"bereikbaar zijn: een netwerk vertrouwen opent die poort."
 
 #: src/shell/qml/HelpPage.qml:69
 msgid "Trusted Devices"
@@ -1330,11 +1352,12 @@ msgstr "Op Android"
 #: src/shell/qml/HelpPage.qml:87
 msgid ""
 "Keep Quick Share’s Receive screen open and set to Everyone. A device on the "
-"same network as this system is reached over the network instead."
+"same network as this system is reached over the network instead, once the "
+"network is trusted."
 msgstr ""
 "Houd het ontvangstscherm van Quick Share open en laat het op ‘Iedereen’ "
 "staan. Een apparaat in hetzelfde netwerk als dit systeem wordt in plaats "
-"daarvan via het netwerk bereikt."
+"daarvan via het netwerk bereikt, zodra het netwerk vertrouwd is."
 
 #: src/shell/qml/HelpPage.qml:91
 msgid "Wi-Fi Connection and Firewall"
@@ -1343,12 +1366,19 @@ msgstr "Wifi-verbinding en firewall"
 #: src/shell/qml/HelpPage.qml:92
 msgid ""
 "With one Wi-Fi card, the normal connection of this system may drop while the "
-"temporary link is active. Without firewalld, the device that joins the "
-"hotspot can reach every service on this system."
+"temporary link is active. On a Wi-Fi network the firewall does not treat as "
+"public, such as one in its Home zone, the transfer stays on Bluetooth so "
+"that the connection is not dropped. This works only when KuickShare can read "
+"the firewall without a password. Without firewalld, the device that joins "
+"the hotspot can reach every service on this system."
 msgstr ""
-"Met één wifikaart kan de normale verbinding van dit systeem wegvallen zolang "
-"de tijdelijke verbinding actief is. Zonder firewalld kan het apparaat dat "
-"verbinding maakt met de hotspot alle diensten op dit systeem bereiken."
+"Met één wifi-adapter kan de normale verbinding van dit systeem wegvallen "
+"terwijl de tijdelijke verbinding actief is. Op een wifinetwerk dat de "
+"firewall niet als openbaar behandelt, zoals een netwerk in de Home-zone, "
+"blijft de overdracht op Bluetooth, zodat de verbinding niet wegvalt. Dit "
+"werkt alleen als KuickShare de firewall zonder wachtwoord kan lezen. Zonder "
+"firewalld kan het apparaat dat verbinding maakt met de hotspot elke dienst "
+"op dit systeem bereiken."
 
 #: src/shell/qml/HelpPage.qml:97
 msgid "Troubleshooting"
@@ -1395,13 +1425,16 @@ msgstr "Firewall"
 
 #: src/shell/qml/HelpPage.qml:119
 msgid ""
-"Nearby devices are found through announcements on the local network (mDNS). "
-"The transfer port is random unless one is fixed in Preferences: open that "
-"port in the firewall."
+"Nearby devices find this system through announcements on the local network "
+"(mDNS), but can send over the network only if the firewall lets them in: use "
+"“Trust This Network” in Preferences. Without firewalld, set a fixed port in "
+"Preferences and open it in the firewall."
 msgstr ""
-"Apparaten in de buurt worden gevonden via aankondigingen op het lokale "
-"netwerk (mDNS). De overdrachtspoort is willekeurig, tenzij je in de "
-"instellingen een vaste poort kiest: open die poort in de firewall."
+"Apparaten in de buurt vinden dit systeem via aankondigingen op het lokale "
+"netwerk (mDNS), maar kunnen via het netwerk alleen bestanden sturen als de "
+"firewall ze binnenlaat: gebruik “Dit netwerk vertrouwen” in de instellingen. "
+"Zonder firewalld stel je in de instellingen een vaste poort in en open je "
+"die in de firewall."
 
 #: src/shell/qml/Main.qml:35
 msgid "KuickShare"
@@ -1420,10 +1453,11 @@ msgctxt "@action:button"
 msgid "Quit"
 msgstr "Afsluiten"
 
-#: src/shell/qml/Main.qml:178 src/shell/qml/Main.qml:647
-#: src/shell/qml/SettingsPage.qml:538 src/shell/qml/SettingsPage.qml:561
-#: src/shell/qml/SettingsPage.qml:583 src/shell/qml/TransfersPage.qml:147
+#: src/shell/qml/Main.qml:178 src/shell/qml/Main.qml:724
+#: src/shell/qml/SettingsPage.qml:604 src/shell/qml/SettingsPage.qml:627
+#: src/shell/qml/SettingsPage.qml:649 src/shell/qml/TransfersPage.qml:147
 #: src/shell/qml/TransfersPage.qml:177 src/shell/qml/TransfersPage.qml:210
+#: src/shell/qml/TrustNetworkDialog.qml:47
 msgctxt "@action:button"
 msgid "Cancel"
 msgstr "Annuleren"
@@ -1518,12 +1552,64 @@ msgctxt "@action:button"
 msgid "Add to Menus"
 msgstr "Aan menu’s toevoegen"
 
-#: src/shell/qml/Main.qml:442
+#: src/shell/qml/Main.qml:442 src/shell/qml/Main.qml:509
 msgctxt "@action:button"
 msgid "Not Now"
 msgstr "Niet nu"
 
-#: src/shell/qml/Main.qml:461
+#: src/shell/qml/Main.qml:466
+msgid ""
+"Devices on “%1” can’t send files to this system: the firewall treats it as a "
+"public network"
+msgstr ""
+"De apparaten in het netwerk “%1” kunnen geen bestanden naar dit systeem "
+"sturen: de firewall behandelt het als openbaar netwerk"
+
+#: src/shell/qml/Main.qml:466
+msgid ""
+"Devices on “%1” can’t send files to this system: the firewall blocks port %2"
+msgstr ""
+"De apparaten in het netwerk “%1” kunnen geen bestanden naar dit systeem "
+"sturen: de firewall blokkeert poort %2"
+
+#: src/shell/qml/Main.qml:468
+msgctxt "%1 is the sentence above, %2 a port number"
+msgid ""
+"%1. Port %2 is used by another program: choose another fixed port in "
+"Preferences"
+msgstr "%1. Poort %2 wordt gebruikt door een ander programma: kies in de instellingen een andere vaste poort"
+
+#: src/shell/qml/Main.qml:475 src/shell/qml/Main.qml:488
+#: src/shell/qml/SettingsPage.qml:201
+msgctxt "@info:status"
+msgid "Waiting for authorization…"
+msgstr "Wachten op autorisatie…"
+
+#: src/shell/qml/Main.qml:495
+msgctxt "@action:button in a message box with two other buttons"
+msgid "Trust This Network…"
+msgstr "Vertrouwen…"
+
+#: src/shell/qml/Main.qml:502
+msgctxt "@action:button"
+msgid "Don’t Trust"
+msgstr "Niet vertrouwen"
+
+#: src/shell/qml/Main.qml:503
+msgctxt "@info:tooltip"
+msgid ""
+"Remember the choice for this network: its devices can’t send files to this "
+"system"
+msgstr ""
+"Onthoud de keuze voor dit netwerk: de apparaten ervan kunnen geen bestanden "
+"naar dit systeem sturen"
+
+#: src/shell/qml/Main.qml:510
+msgctxt "@info:tooltip"
+msgid "Ask again the next time KuickShare starts"
+msgstr "Opnieuw vragen bij de volgende start van KuickShare"
+
+#: src/shell/qml/Main.qml:527
 msgid ""
 "No firewall service that KuickShare can open a port in was found. The "
 "transfer continues over Bluetooth, which is very slow"
@@ -1531,7 +1617,17 @@ msgstr ""
 "Er is geen firewallservice gevonden waarin KuickShare een poort kan openen. "
 "De overdracht gaat verder via Bluetooth, wat erg traag is"
 
-#: src/shell/qml/Main.qml:461
+#: src/shell/qml/Main.qml:529
+msgid ""
+"To keep this system on its trusted Wi-Fi network, the transfer continues "
+"over Bluetooth, which is very slow. Connect the other device to the same "
+"network to send faster"
+msgstr ""
+"Om dit systeem op het vertrouwde wifinetwerk te houden, gaat de overdracht "
+"via Bluetooth verder, wat erg traag is. Verbind het andere apparaat met "
+"hetzelfde netwerk om sneller te versturen"
+
+#: src/shell/qml/Main.qml:532
 msgid ""
 "The firewall did not allow the Wi-Fi link. The transfer continues over "
 "Bluetooth, which is very slow"
@@ -1539,31 +1635,31 @@ msgstr ""
 "De firewall heeft de wifi-verbinding niet toegestaan. De overdracht gaat "
 "verder via Bluetooth, wat erg traag is"
 
-#: src/shell/qml/Main.qml:464
+#: src/shell/qml/Main.qml:537
 msgctxt "@action:button"
 msgid "Allow for This Session…"
 msgstr "Toestaan voor deze sessie…"
 
-#: src/shell/qml/Main.qml:484
+#: src/shell/qml/Main.qml:557
 msgctxt "@action:inmenu"
 msgid "Shortcuts"
 msgstr "Sneltoetsen"
 
-#: src/shell/qml/Main.qml:491
+#: src/shell/qml/Main.qml:564
 msgctxt "@action:inmenu"
 msgid "Help"
 msgstr "Hulp"
 
-#: src/shell/qml/Main.qml:498
+#: src/shell/qml/Main.qml:571
 msgctxt "@action:inmenu"
 msgid "About"
 msgstr "Over"
 
-#: src/shell/qml/Main.qml:628
+#: src/shell/qml/Main.qml:705
 msgid "Allow the hotspot without a firewall rule?"
 msgstr "De hotspot toestaan zonder firewallregel?"
 
-#: src/shell/qml/Main.qml:629
+#: src/shell/qml/Main.qml:706
 msgid ""
 "Until KuickShare is closed, the device that joins the hotspot can reach "
 "every service on this system. This applies to the next transfer, not to the "
@@ -1573,7 +1669,7 @@ msgstr ""
 "hotspot elke dienst op dit systeem bereiken. Dit geldt voor de volgende "
 "overdracht, niet voor de lopende"
 
-#: src/shell/qml/Main.qml:635
+#: src/shell/qml/Main.qml:712
 msgctxt "@action:button"
 msgid "Allow"
 msgstr "Toestaan"
@@ -1718,7 +1814,7 @@ msgid "Add files to send"
 msgstr "Bestanden om te versturen toevoegen"
 
 #: src/shell/qml/SendPage.qml:284 src/shell/qml/SendPage.qml:340
-#: src/shell/qml/TransfersPage.qml:488
+#: src/shell/qml/TransfersPage.qml:505
 msgid "%1 file"
 msgid_plural "%1 files"
 msgstr[0] "%1 bestand"
@@ -1892,87 +1988,144 @@ msgctxt "@title:window"
 msgid "Choose Download Folder"
 msgstr "Downloadmap kiezen"
 
-#: src/shell/qml/SettingsPage.qml:97
+#: src/shell/qml/SettingsPage.qml:102
 msgctxt "@title:group"
 msgid "Visibility"
 msgstr "Zichtbaarheid"
 
-#: src/shell/qml/SettingsPage.qml:104
+#: src/shell/qml/SettingsPage.qml:109
 msgctxt "@label:textbox"
 msgid "Device name"
 msgstr "Apparaatnaam"
 
-#: src/shell/qml/SettingsPage.qml:111
+#: src/shell/qml/SettingsPage.qml:116
 msgid "Visible to nearby devices"
 msgstr "Zichtbaar voor apparaten in de buurt"
 
-#: src/shell/qml/SettingsPage.qml:112
+#: src/shell/qml/SettingsPage.qml:117
 msgid "Others can find this system and send to it"
 msgstr ""
 "Anderen kunnen dit systeem vinden en bestanden naar dit systeem versturen"
 
-#: src/shell/qml/SettingsPage.qml:119
+#: src/shell/qml/SettingsPage.qml:124
 msgctxt "@option:check"
 msgid "Hide during Do Not Disturb"
 msgstr "Verbergen tijdens niet storen"
 
-#: src/shell/qml/SettingsPage.qml:120
+#: src/shell/qml/SettingsPage.qml:125
 msgid "Nearby devices stop seeing this system while Do Not Disturb is on"
 msgstr ""
 "Apparaten in de buurt zien dit systeem niet zolang niet storen aanstaat"
 
-#: src/shell/qml/SettingsPage.qml:128
+#: src/shell/qml/SettingsPage.qml:133
 msgctxt "@title:group"
 msgid "Receiving"
 msgstr "Ontvangen"
 
-#: src/shell/qml/SettingsPage.qml:134
+#: src/shell/qml/SettingsPage.qml:139
 msgctxt "@action:button"
 msgid "Choose Download Folder…"
 msgstr "Downloadmap kiezen…"
 
-#: src/shell/qml/SettingsPage.qml:135
+#: src/shell/qml/SettingsPage.qml:140
 msgid "Default (Downloads)"
 msgstr "Standaard (‘Downloads’)"
 
-#: src/shell/qml/SettingsPage.qml:142
+#: src/shell/qml/SettingsPage.qml:147
 msgctxt "@action:button"
 msgid "Use the Default Folder"
 msgstr "Standaardmap gebruiken"
 
-#: src/shell/qml/SettingsPage.qml:148
+#: src/shell/qml/SettingsPage.qml:153
 msgctxt "@option:check"
 msgid "Use a random port"
 msgstr "Willekeurige poort"
 
-#: src/shell/qml/SettingsPage.qml:149
+#: src/shell/qml/SettingsPage.qml:154
 msgid "A different port at every start"
 msgstr "Na iedere opstart een andere poort"
 
-#: src/shell/qml/SettingsPage.qml:167
+#: src/shell/qml/SettingsPage.qml:172
 msgctxt "@label:spinbox"
 msgid "Fixed port"
 msgstr "Vaste poort"
 
-#: src/shell/qml/SettingsPage.qml:186
-msgid ""
-"A fixed port (1024–65535) can be opened in the firewall. Changing the name "
-"or the port restarts sharing."
-msgstr ""
-"Een vaste poort (1024–65535) die geopend dient te worden in de firewall. "
-"Door het wĳzigen van de naam of poort wordt het delen opnieuw gestart."
+#: src/shell/qml/SettingsPage.qml:198
+msgctxt "@label"
+msgid "This network"
+msgstr "Dit netwerk"
 
-#: src/shell/qml/SettingsPage.qml:190
+#: src/shell/qml/SettingsPage.qml:205
+msgctxt "@info:status whether devices on this network can send files"
+msgid "Trusted"
+msgstr "Vertrouwd"
+
+#: src/shell/qml/SettingsPage.qml:209
+msgctxt "@info:status whether devices on this network can send files"
+msgid "Not trusted"
+msgstr "Niet vertrouwd"
+
+#: src/shell/qml/SettingsPage.qml:211
+msgctxt "@info:status whether devices on this network can send files"
+msgid "Unknown (firewalld not found)"
+msgstr "Onbekend (firewalld niet gevonden)"
+
+#: src/shell/qml/SettingsPage.qml:213
+msgctxt "@info:status whether devices on this network can send files"
+msgid "Unknown"
+msgstr "Onbekend"
+
+#: src/shell/qml/SettingsPage.qml:219
+msgctxt "@action:button"
+msgid "Trust This Network…"
+msgstr "Dit netwerk vertrouwen…"
+
+#: src/shell/qml/SettingsPage.qml:219
+msgctxt "@action:button"
+msgid "Stop Trusting This Network"
+msgstr "Dit netwerk niet meer vertrouwen"
+
+#: src/shell/qml/SettingsPage.qml:234
+msgid ""
+"Changing the name or the port restarts sharing. With a fixed port, the "
+"firewall rules KuickShare added move to the new port; with a random port "
+"they are removed."
+msgstr ""
+"Het wijzigen van de naam of de poort start het delen opnieuw. Bij een vaste "
+"poort worden de firewallregels die KuickShare heeft toegevoegd naar de "
+"nieuwe poort verplaatst; bij een willekeurige poort worden ze verwijderd."
+
+#: src/shell/qml/SettingsPage.qml:241
+msgid ""
+"Port %1 can’t be used (another program may be using it), so sharing listens "
+"on port %2 instead. Choose another fixed port or use a random one"
+msgstr ""
+"Poort %1 kan niet worden gebruikt (mogelijk gebruikt er al een ander "
+"programma), dus het delen luistert op poort %2. Kies een andere vaste poort "
+"of gebruik een willekeurige"
+
+#: src/shell/qml/SettingsPage.qml:250
+msgid "No firewalld found: allow TCP port %1 in the firewall"
+msgstr "Geen firewalld gevonden: sta TCP-poort %1 toe in de firewall"
+
+#: src/shell/qml/SettingsPage.qml:250
+msgid ""
+"No firewalld found: set a fixed port above, then allow it in the firewall"
+msgstr ""
+"Geen firewalld gevonden: stel hierboven een vaste poort in en sta die daarna "
+"toe in de firewall"
+
+#: src/shell/qml/SettingsPage.qml:256
 msgctxt "@title:group"
 msgid "Wi-Fi Networks"
 msgstr "Wi-Fi-netwerken"
 
-#: src/shell/qml/SettingsPage.qml:196
+#: src/shell/qml/SettingsPage.qml:262
 msgctxt "@option:check"
 msgid "Join shared networks automatically"
 msgstr "Gedeelde netwerken automatisch verbinden"
 
-#: src/shell/qml/SettingsPage.qml:197
+#: src/shell/qml/SettingsPage.qml:263
 msgid ""
 "Connect this system when a phone shares a Wi-Fi network; the current Wi-Fi "
 "connection may be replaced"
@@ -1980,12 +2133,12 @@ msgstr ""
 "Verbind dit systeem wanneer een telefoon een wifi-netwerk deelt; de huidige "
 "wifi-verbinding kan worden vervangen"
 
-#: src/shell/qml/SettingsPage.qml:205
+#: src/shell/qml/SettingsPage.qml:271
 msgctxt "@title:group"
 msgid "Wi-Fi Direct"
 msgstr "Wi-Fi Direct"
 
-#: src/shell/qml/SettingsPage.qml:210
+#: src/shell/qml/SettingsPage.qml:276
 msgid ""
 "Experimental. Needs NetworkManager, its dnsmasq package and Bluetooth. While "
 "on, this system is visible over Bluetooth to devices in range, and its Wi-Fi "
@@ -1996,99 +2149,99 @@ msgstr ""
 "in de buurt, en kan de wifi-verbinding wegvallen zolang de tijdelijke wifi-"
 "verbinding actief is"
 
-#: src/shell/qml/SettingsPage.qml:230
+#: src/shell/qml/SettingsPage.qml:296
 msgctxt "@option:check"
 msgid "Receive and send without a shared network"
 msgstr "Ontvangen en versturen zonder gedeeld netwerk"
 
-#: src/shell/qml/SettingsPage.qml:231
+#: src/shell/qml/SettingsPage.qml:297
 msgid "Be found over Bluetooth and move the transfer to a temporary Wi-Fi link"
 msgstr ""
 "Wordt via Bluetooth gevonden en verplaatst de overdracht naar een tijdelijke "
 "wifi-verbinding"
 
-#: src/shell/qml/SettingsPage.qml:249
+#: src/shell/qml/SettingsPage.qml:315
 msgctxt "@action:button"
 msgid "Check System Requirements…"
 msgstr "Systeemvereisten controleren…"
 
-#: src/shell/qml/SettingsPage.qml:253
+#: src/shell/qml/SettingsPage.qml:319
 #: src/shell/qml/WifiRequirementsDialog.qml:257
 msgid "KuickShare service unavailable"
 msgstr "KuickShare-service niet beschikbaar"
 
-#: src/shell/qml/SettingsPage.qml:256
+#: src/shell/qml/SettingsPage.qml:322
 #: src/shell/qml/WifiRequirementsDialog.qml:260
 msgid "The result could not be read. Refresh to try again"
 msgstr ""
 "Het resultaat kon niet worden gelezen. Vernieuw om het opnieuw te proberen"
 
-#: src/shell/qml/SettingsPage.qml:259
+#: src/shell/qml/SettingsPage.qml:325
 msgid "See what this system needs for Wi-Fi Direct"
 msgstr "Bekijk wat dit systeem nodig heeft voor Wi-Fi Direct"
 
-#: src/shell/qml/SettingsPage.qml:262
+#: src/shell/qml/SettingsPage.qml:328
 msgid "Neither sending nor receiving can work on this system"
 msgstr "Noch versturen noch ontvangen kan op dit systeem werken"
 
-#: src/shell/qml/SettingsPage.qml:267
+#: src/shell/qml/SettingsPage.qml:333
 msgid "Only sending works on this system"
 msgstr "Op dit systeem werkt alleen versturen"
 
-#: src/shell/qml/SettingsPage.qml:270
+#: src/shell/qml/SettingsPage.qml:336
 msgid "Only receiving works on this system"
 msgstr "Op dit systeem werkt alleen ontvangen"
 
-#: src/shell/qml/SettingsPage.qml:276 src/shell/qml/SettingsPage.qml:281
+#: src/shell/qml/SettingsPage.qml:342 src/shell/qml/SettingsPage.qml:347
 msgid "Some items could not be checked"
 msgstr "Sommige onderdelen konden niet worden gecontroleerd"
 
-#: src/shell/qml/SettingsPage.qml:278
+#: src/shell/qml/SettingsPage.qml:344
 msgid "Everything Wi-Fi Direct needs is available"
 msgstr "Alles wat Wi-Fi Direct nodig heeft is beschikbaar"
 
-#: src/shell/qml/SettingsPage.qml:283
+#: src/shell/qml/SettingsPage.qml:349
 msgid "Some items need attention"
 msgstr "Sommige onderdelen vragen om aandacht"
 
-#: src/shell/qml/SettingsPage.qml:291
+#: src/shell/qml/SettingsPage.qml:357
 msgctxt "@label link to the documentation"
 msgid "Wi-Fi Direct documentation"
 msgstr "Documentatie over Wi-Fi Direct"
 
-#: src/shell/qml/SettingsPage.qml:300
+#: src/shell/qml/SettingsPage.qml:366
 msgctxt "@title:group"
 msgid "Paired Devices"
 msgstr "Gekoppelde apparaten"
 
-#: src/shell/qml/SettingsPage.qml:313
+#: src/shell/qml/SettingsPage.qml:379
 msgctxt "@info %1 is a shortened identifier of the device"
 msgid "Device identifier: %1"
 msgstr "Apparaat-ID: %1"
 
-#: src/shell/qml/SettingsPage.qml:317
+#: src/shell/qml/SettingsPage.qml:383
 msgctxt "@action:button %1 is a device name"
 msgid "Unpair %1"
 msgstr "%1 ontkoppelen"
 
-#: src/shell/qml/SettingsPage.qml:331
+#: src/shell/qml/SettingsPage.qml:397
 msgid "No paired devices yet"
 msgstr "Nog geen gekoppelde apparaten"
 
-#: src/shell/qml/SettingsPage.qml:332
+#: src/shell/qml/SettingsPage.qml:398
 msgid "Paired devices can send to each other without asking"
 msgstr "Gekoppelde apparaten kunnen zonder vragen bestanden naar elkaar sturen"
 
-#: src/shell/qml/SettingsPage.qml:336
+#: src/shell/qml/SettingsPage.qml:402
 msgctxt "@action:button"
 msgid "Pair a Device…"
 msgstr "Apparaat koppelen…"
 
-#: src/shell/qml/SettingsPage.qml:343
+#: src/shell/qml/SettingsPage.qml:409
 msgid "Pairing works only between devices on the same local network"
 msgstr "Koppelen werkt alleen tussen apparaten op hetzelfde lokale netwerk"
 
-#: src/shell/qml/SettingsPage.qml:350
+#: src/shell/qml/SettingsPage.qml:416
 msgid ""
 "A paired system is recognised by its network address, which another device "
 "on the network could copy. Pair only systems you own. Phones cannot pair"
@@ -2097,40 +2250,40 @@ msgstr ""
 "apparaat op het netwerk kan kopiëren. Koppel alleen systemen die van jou "
 "zijn. Telefoons kunnen niet worden gekoppeld"
 
-#: src/shell/qml/SettingsPage.qml:356
+#: src/shell/qml/SettingsPage.qml:422
 msgctxt "@title:group"
 msgid "Trusted Devices"
 msgstr "Vertrouwde apparaten"
 
-#: src/shell/qml/SettingsPage.qml:362
+#: src/shell/qml/SettingsPage.qml:428
 msgid "Trust devices"
 msgstr "Vertrouwde apparaten"
 
-#: src/shell/qml/SettingsPage.qml:363
+#: src/shell/qml/SettingsPage.qml:429
 msgid "Accept transfers from trusted devices without asking"
 msgstr "Vertrouwde computers kunnen zonder bevestiging bestanden uitwisselen."
 
-#: src/shell/qml/SettingsPage.qml:377
+#: src/shell/qml/SettingsPage.qml:443
 msgctxt "@info %1 is the hardware address of the network adapter (MAC address)"
 msgid "Hardware address: %1"
 msgstr "MAC-adres: %1"
 
-#: src/shell/qml/SettingsPage.qml:381
+#: src/shell/qml/SettingsPage.qml:447
 msgctxt "@action:button %1 is a device name"
 msgid "Remove %1"
 msgstr "%1 verwijderen"
 
-#: src/shell/qml/SettingsPage.qml:391
+#: src/shell/qml/SettingsPage.qml:457
 msgid "No devices yet"
 msgstr "Er zijn nog geen apparaten"
 
-#: src/shell/qml/SettingsPage.qml:392
+#: src/shell/qml/SettingsPage.qml:458
 msgid "Use “Accept and Trust” on an incoming transfer notification to add one"
 msgstr ""
 "Gebruik ‘Goedkeuren en vertrouwen’ bij een melding van een inkomende "
 "overdracht om er een toe te voegen"
 
-#: src/shell/qml/SettingsPage.qml:399
+#: src/shell/qml/SettingsPage.qml:465
 msgid ""
 "Devices are recognised by name and network address, which another device on "
 "the same network can copy: it would be accepted without asking too. Use only "
@@ -2141,53 +2294,53 @@ msgstr ""
 "geaccepteerd. Gebruik dit alleen op een netwerk waarop elk apparaat "
 "vertrouwd is"
 
-#: src/shell/qml/SettingsPage.qml:405
+#: src/shell/qml/SettingsPage.qml:471
 msgctxt "@title:group"
 msgid "History"
 msgstr "Geschiedenis"
 
-#: src/shell/qml/SettingsPage.qml:411
+#: src/shell/qml/SettingsPage.qml:477
 msgid "Save transfer history"
 msgstr "Overdrachtsgeschiedenis bijhouden"
 
-#: src/shell/qml/SettingsPage.qml:412
+#: src/shell/qml/SettingsPage.qml:478
 msgid "Keep a list of sent and received transfers"
 msgstr "Houd een lijst bij met verstuurde en ontvangen bestanden"
 
-#: src/shell/qml/SettingsPage.qml:434
+#: src/shell/qml/SettingsPage.qml:500
 msgid "Delete entries after"
 msgstr "Items wissen na"
 
-#: src/shell/qml/SettingsPage.qml:442
+#: src/shell/qml/SettingsPage.qml:508
 msgctxt "@item:inlistbox delete entries after"
 msgid "Never"
 msgstr "Nooit"
 
-#: src/shell/qml/SettingsPage.qml:442
+#: src/shell/qml/SettingsPage.qml:508
 msgid "1 day"
 msgstr "1 dag"
 
-#: src/shell/qml/SettingsPage.qml:442
+#: src/shell/qml/SettingsPage.qml:508
 msgid "7 days"
 msgstr "7 dagen"
 
-#: src/shell/qml/SettingsPage.qml:442
+#: src/shell/qml/SettingsPage.qml:508
 msgid "30 days"
 msgstr "30 dagen"
 
-#: src/shell/qml/SettingsPage.qml:442
+#: src/shell/qml/SettingsPage.qml:508
 msgid "90 days"
 msgstr "90 dagen"
 
-#: src/shell/qml/SettingsPage.qml:450
+#: src/shell/qml/SettingsPage.qml:516
 msgid "Hide history filters"
 msgstr "Geschiedenisfilters verbergen"
 
-#: src/shell/qml/SettingsPage.qml:451
+#: src/shell/qml/SettingsPage.qml:517
 msgid "Show only the search field above the list of transfers"
 msgstr "Alleen het zoekveld boven de lijst met overdrachten tonen"
 
-#: src/shell/qml/SettingsPage.qml:461
+#: src/shell/qml/SettingsPage.qml:527
 msgid ""
 "With the history turned off nothing is saved. Entries already saved stay "
 "until they expire or are cleared."
@@ -2195,29 +2348,29 @@ msgstr ""
 "Met de geschiedenis uitgeschakeld wordt niets opgeslagen. Items die al zijn "
 "opgeslagen blijven bewaard totdat ze verlopen of worden gewist."
 
-#: src/shell/qml/SettingsPage.qml:465
+#: src/shell/qml/SettingsPage.qml:531
 msgctxt "@title:group"
 msgid "Startup"
 msgstr "Opstarten"
 
-#: src/shell/qml/SettingsPage.qml:471
+#: src/shell/qml/SettingsPage.qml:537
 msgid "Start at login"
 msgstr "Automatisch opstarten"
 
-#: src/shell/qml/SettingsPage.qml:472
+#: src/shell/qml/SettingsPage.qml:538
 msgid "Starts hidden, in the system tray if it is shown"
 msgstr "Start KuickShare automatisch op, indien mogelijk in het systeemvak"
 
-#: src/shell/qml/SettingsPage.qml:478
+#: src/shell/qml/SettingsPage.qml:544
 msgctxt "@title:group"
 msgid "Integration"
 msgstr "Integratie"
 
-#: src/shell/qml/SettingsPage.qml:484
+#: src/shell/qml/SettingsPage.qml:550
 msgid "Keep running in the background"
 msgstr "Op de achtergrond blijven draaien"
 
-#: src/shell/qml/SettingsPage.qml:485
+#: src/shell/qml/SettingsPage.qml:551
 msgid ""
 "Closing the window leaves KuickShare in the system tray, ready to receive. "
 "Its icon stands out during a transfer or a request"
@@ -2226,26 +2379,26 @@ msgstr ""
 "klaar om te ontvangen. Het pictogram valt op tijdens een overdracht of "
 "verzoek"
 
-#: src/shell/qml/SettingsPage.qml:492
+#: src/shell/qml/SettingsPage.qml:558
 msgctxt "@option:check"
 msgid "Show in Dolphin’s context menu"
 msgstr "Dolphin-menu"
 
-#: src/shell/qml/SettingsPage.qml:493
+#: src/shell/qml/SettingsPage.qml:559
 msgid "Add “Send With KuickShare” to the menu of files"
 msgstr ""
 "Voeg ‘Versturen met KuickShare’ toe aan het rechtermuisknopmenu van bestanden"
 
-#: src/shell/qml/SettingsPage.qml:501
+#: src/shell/qml/SettingsPage.qml:567
 msgctxt "@option:check"
 msgid "Show in the application menu"
 msgstr "Tonen in het programmamenu"
 
-#: src/shell/qml/SettingsPage.qml:502
+#: src/shell/qml/SettingsPage.qml:568
 msgid "Add KuickShare to the application menu"
 msgstr "KuickShare toevoegen aan het toepassingsmenu"
 
-#: src/shell/qml/SettingsPage.qml:510
+#: src/shell/qml/SettingsPage.qml:576
 msgid ""
 "Closing the window quits KuickShare, and nothing can be received until it is "
 "opened again. At login it starts hidden, without a tray icon: open "
@@ -2255,11 +2408,11 @@ msgstr ""
 "totdat het weer wordt geopend. Bij het aanmelden start het verborgen, zonder "
 "pictogram in het systeemvak: open KuickShare opnieuw om het venster te tonen"
 
-#: src/shell/qml/SettingsPage.qml:523
+#: src/shell/qml/SettingsPage.qml:589
 msgid "Turn on without a firewall?"
 msgstr "Inschakelen zonder firewall?"
 
-#: src/shell/qml/SettingsPage.qml:524
+#: src/shell/qml/SettingsPage.qml:590
 msgid ""
 "firewalld is not running, so the firewall cannot be opened for a single "
 "port. If you agree, then until KuickShare is closed, the device that joins "
@@ -2269,16 +2422,16 @@ msgstr ""
 "geopend. Als je akkoord gaat, kan het apparaat dat verbinding maakt met de "
 "hotspot tot KuickShare wordt afgesloten elke service op dit systeem bereiken"
 
-#: src/shell/qml/SettingsPage.qml:530
+#: src/shell/qml/SettingsPage.qml:596
 msgctxt "@action:button"
 msgid "Turn On"
 msgstr "Inschakelen"
 
-#: src/shell/qml/SettingsPage.qml:548
+#: src/shell/qml/SettingsPage.qml:614
 msgid "Unpair %1?"
 msgstr "%1 ontkoppelen?"
 
-#: src/shell/qml/SettingsPage.qml:549
+#: src/shell/qml/SettingsPage.qml:615
 msgid ""
 "Transfers from this device will no longer be accepted without asking. Pair "
 "the devices again to undo this"
@@ -2286,39 +2439,40 @@ msgstr ""
 "Overdrachten van dit apparaat worden niet meer zonder vragen geaccepteerd. "
 "Koppel de apparaten opnieuw om dit ongedaan te maken"
 
-#: src/shell/qml/SettingsPage.qml:553
+#: src/shell/qml/SettingsPage.qml:619
 msgctxt "@action:button"
 msgid "Unpair"
 msgstr "Ontkoppelen"
 
-#: src/shell/qml/SettingsPage.qml:569
+#: src/shell/qml/SettingsPage.qml:635
 msgid "Reset preferences?"
 msgstr "Instellingen herstellen?"
 
-#: src/shell/qml/SettingsPage.qml:570
+#: src/shell/qml/SettingsPage.qml:636
 msgid ""
-"Every setting goes back to its default. The history and the paired and "
-"trusted devices are kept"
+"Every setting goes back to its default, and the firewall rules KuickShare "
+"added are removed. The history and the paired and trusted devices are kept"
 msgstr ""
-"Elke instelling wordt teruggezet op de standaardwaarde. De geschiedenis en "
-"de gekoppelde en vertrouwde apparaten blijven bewaard"
+"Elke instelling gaat terug naar de standaardwaarde en de firewallregels die "
+"KuickShare heeft toegevoegd, worden verwijderd. De geschiedenis en de "
+"gekoppelde en vertrouwde apparaten blijven bewaard"
 
-#: src/shell/qml/SettingsPage.qml:575
+#: src/shell/qml/SettingsPage.qml:641
 msgctxt "@action:button"
 msgid "Reset"
 msgstr "Opnieuw instellen"
 
-#: src/shell/qml/SettingsPage.qml:591
+#: src/shell/qml/SettingsPage.qml:657
 msgctxt "@title:group"
 msgid "Reset"
 msgstr "Opnieuw instellen"
 
-#: src/shell/qml/SettingsPage.qml:597
+#: src/shell/qml/SettingsPage.qml:663
 msgctxt "@action:button"
 msgid "Reset Preferences…"
 msgstr "Instellingen herstellen…"
 
-#: src/shell/qml/SettingsPage.qml:598
+#: src/shell/qml/SettingsPage.qml:664
 msgid "Go back to the default preferences"
 msgstr "Zet de standaardwaarden van alle instellingen terug"
 
@@ -2370,7 +2524,7 @@ msgstr "KuickShare afsluiten"
 msgid "Shortcuts"
 msgstr "Sneltoetsen"
 
-#: src/shell/qml/ToastStack.qml:145 src/shell/qml/TransfersPage.qml:949
+#: src/shell/qml/ToastStack.qml:145 src/shell/qml/TransfersPage.qml:966
 msgid "Show Details"
 msgstr "Meer informatie tonen"
 
@@ -2387,7 +2541,7 @@ msgstr "Overdrachten"
 msgid "Search transfers"
 msgstr "Overdrachten zoeken"
 
-#: src/shell/qml/TransfersPage.qml:50 src/shell/qml/TransfersPage.qml:535
+#: src/shell/qml/TransfersPage.qml:50 src/shell/qml/TransfersPage.qml:552
 msgid "Clear History"
 msgstr "Geschiedenis wissen"
 
@@ -2492,125 +2646,125 @@ msgstr "Verwijderen"
 msgid "Transfer Details"
 msgstr "Overdrachtsinformatie"
 
-#: src/shell/qml/TransfersPage.qml:297
+#: src/shell/qml/TransfersPage.qml:306
 msgid "Result"
 msgstr "Resultaat"
 
-#: src/shell/qml/TransfersPage.qml:297
+#: src/shell/qml/TransfersPage.qml:306
 msgid "Size"
 msgstr "Grootte"
 
-#: src/shell/qml/TransfersPage.qml:329
+#: src/shell/qml/TransfersPage.qml:345
 msgid "Open Link"
 msgstr "Link openen"
 
-#: src/shell/qml/TransfersPage.qml:336
+#: src/shell/qml/TransfersPage.qml:352
 msgid "Open Folder"
 msgstr "Map openen"
 
-#: src/shell/qml/TransfersPage.qml:343
+#: src/shell/qml/TransfersPage.qml:359
 msgctxt "@action:button copy the text to the clipboard"
 msgid "Copy"
 msgstr "Kopiëren"
 
-#: src/shell/qml/TransfersPage.qml:348
+#: src/shell/qml/TransfersPage.qml:364
 msgid "Copied to clipboard"
 msgstr "Gekopieerd naar het klembord"
 
-#: src/shell/qml/TransfersPage.qml:385 src/shell/qml/TransfersPage.qml:418
+#: src/shell/qml/TransfersPage.qml:402 src/shell/qml/TransfersPage.qml:435
 msgctxt "@action:button open a received file"
 msgid "Open"
 msgstr "Openen"
 
-#: src/shell/qml/TransfersPage.qml:462
+#: src/shell/qml/TransfersPage.qml:479
 msgid "Looking for the device…"
 msgstr "Apparaat zoeken…"
 
-#: src/shell/qml/TransfersPage.qml:462 src/shell/qml/TransfersPage.qml:468
-#: src/shell/qml/TransfersPage.qml:482
+#: src/shell/qml/TransfersPage.qml:479 src/shell/qml/TransfersPage.qml:485
+#: src/shell/qml/TransfersPage.qml:499
 msgid "Connecting…"
 msgstr "Bezig met verbinden…"
 
-#: src/shell/qml/TransfersPage.qml:464
+#: src/shell/qml/TransfersPage.qml:481
 msgid "Waiting for your approval"
 msgstr "Wachten op goedkeuring"
 
-#: src/shell/qml/TransfersPage.qml:466
+#: src/shell/qml/TransfersPage.qml:483
 msgid "Receiving…"
 msgstr "Bezig met ontvangen…"
 
-#: src/shell/qml/TransfersPage.qml:468
+#: src/shell/qml/TransfersPage.qml:485
 msgid "Waiting for the other device to accept"
 msgstr "Wachten tot het andere apparaat accepteert"
 
-#: src/shell/qml/TransfersPage.qml:471
+#: src/shell/qml/TransfersPage.qml:488
 msgid "Switching to Wi-Fi…"
 msgstr "Overschakelen naar wifi…"
 
-#: src/shell/qml/TransfersPage.qml:471
+#: src/shell/qml/TransfersPage.qml:488
 msgid "Sending…"
 msgstr "Bezig met versturen…"
 
-#: src/shell/qml/TransfersPage.qml:473
+#: src/shell/qml/TransfersPage.qml:490
 msgctxt "@info:status transfer result"
 msgid "Sent"
 msgstr "Verstuurd"
 
-#: src/shell/qml/TransfersPage.qml:473
+#: src/shell/qml/TransfersPage.qml:490
 msgctxt "@info:status transfer result"
 msgid "Received"
 msgstr "Ontvangen"
 
-#: src/shell/qml/TransfersPage.qml:475
+#: src/shell/qml/TransfersPage.qml:492
 msgctxt "@info:status transfer result"
 msgid "Cancelled"
 msgstr "Afgebroken"
 
-#: src/shell/qml/TransfersPage.qml:477
+#: src/shell/qml/TransfersPage.qml:494
 msgid "Declined"
 msgstr "Afgewezen"
 
-#: src/shell/qml/TransfersPage.qml:477
+#: src/shell/qml/TransfersPage.qml:494
 msgid "You declined"
 msgstr "Je wees het volgende af"
 
-#: src/shell/qml/TransfersPage.qml:480
+#: src/shell/qml/TransfersPage.qml:497
 msgid "Not accepted"
 msgstr "Niet-geaccepteerd"
 
-#: src/shell/qml/TransfersPage.qml:480
+#: src/shell/qml/TransfersPage.qml:497
 msgid "Interrupted"
 msgstr "Onderbroken"
 
-#: src/shell/qml/TransfersPage.qml:495
+#: src/shell/qml/TransfersPage.qml:512
 msgctxt "@info:status two parts of a status line, %1 and %2 are texts"
 msgid "%1 · %2"
 msgstr "%1 · %2"
 
-#: src/shell/qml/TransfersPage.qml:501
+#: src/shell/qml/TransfersPage.qml:518
 msgid "%1 second left"
 msgid_plural "%1 seconds left"
 msgstr[0] "%1 seconde resterend"
 msgstr[1] "%1 seconden resterend"
 
-#: src/shell/qml/TransfersPage.qml:504
+#: src/shell/qml/TransfersPage.qml:521
 msgid "%1 minute left"
 msgid_plural "%1 minutes left"
 msgstr[0] "%1 minuut resterend"
 msgstr[1] "%1 minuten resterend"
 
-#: src/shell/qml/TransfersPage.qml:506
+#: src/shell/qml/TransfersPage.qml:523
 msgid "%1 hour left"
 msgid_plural "%1 hours left"
 msgstr[0] "%1 uur resterend"
 msgstr[1] "%1 uur resterend"
 
-#: src/shell/qml/TransfersPage.qml:532
+#: src/shell/qml/TransfersPage.qml:549
 msgid "The history is large (%1) and may slow KuickShare down"
 msgstr ""
 "De geschiedenisomvang is groot (%1), waardoor KuickShare traag kan zijn"
 
-#: src/shell/qml/TransfersPage.qml:547
+#: src/shell/qml/TransfersPage.qml:564
 msgid ""
 "History is turned off: new transfers are not saved. It can be turned on in "
 "Preferences"
@@ -2618,23 +2772,23 @@ msgstr ""
 "Geschiedenis is uitgeschakeld: nieuwe overdrachten worden niet opgeslagen. "
 "Je kunt dit inschakelen in de instellingen"
 
-#: src/shell/qml/TransfersPage.qml:569
+#: src/shell/qml/TransfersPage.qml:586
 msgid "No matching transfers"
 msgstr "Geen overeenkomende overdrachten"
 
-#: src/shell/qml/TransfersPage.qml:569
+#: src/shell/qml/TransfersPage.qml:586
 msgid "No transfers yet"
 msgstr "Er zijn nog geen overdrachten"
 
-#: src/shell/qml/TransfersPage.qml:569
+#: src/shell/qml/TransfersPage.qml:586
 msgid "Starting the sharing service…"
 msgstr "Bezig met starten van deeldienst…"
 
-#: src/shell/qml/TransfersPage.qml:569
+#: src/shell/qml/TransfersPage.qml:586
 msgid "The sharing service is not running"
 msgstr "De deelservice draait niet"
 
-#: src/shell/qml/TransfersPage.qml:570
+#: src/shell/qml/TransfersPage.qml:587
 msgid ""
 "Sent and received transfers are listed here. Make sure this system is "
 "visible in Preferences to receive."
@@ -2642,7 +2796,7 @@ msgstr ""
 "Verstuurde en ontvangen overdrachten worden hier getoond. Zorg dat dit "
 "systeem zichtbaar is (zie de instellingen) om bestanden te kunnen ontvangen."
 
-#: src/shell/qml/TransfersPage.qml:570
+#: src/shell/qml/TransfersPage.qml:587
 msgid ""
 "Transfers are only listed while the app is open, because the history is "
 "turned off."
@@ -2650,81 +2804,131 @@ msgstr ""
 "De geschiedenis is uitgeschakeld, dus overdrachten worden alleen getoond "
 "zolang het programma geopend is."
 
-#: src/shell/qml/TransfersPage.qml:706
+#: src/shell/qml/TransfersPage.qml:723
 msgctxt "@info:status transfer speed, %1 is a size"
 msgid "%1/s"
 msgstr "%1/s"
 
-#: src/shell/qml/TransfersPage.qml:769
+#: src/shell/qml/TransfersPage.qml:786
 msgid "Unknown device"
 msgstr "Onbekend apparaat"
 
-#: src/shell/qml/TransfersPage.qml:796
+#: src/shell/qml/TransfersPage.qml:813
 msgctxt "@info:status the sender is trusted"
 msgid "Trusted"
 msgstr "Vertrouwd"
 
-#: src/shell/qml/TransfersPage.qml:807
+#: src/shell/qml/TransfersPage.qml:824
 msgctxt "@info:progress percent of a transfer, %1 is a number"
 msgid "%1%"
 msgstr "%1%"
 
-#: src/shell/qml/TransfersPage.qml:815
+#: src/shell/qml/TransfersPage.qml:832
 msgctxt "@action:button %1 is a device name"
 msgid "Cancel Transfer with %1"
 msgstr "Overdracht met %1 annuleren"
 
-#: src/shell/qml/TransfersPage.qml:817
+#: src/shell/qml/TransfersPage.qml:834
 msgctxt "@info:tooltip"
 msgid "Cancel transfer"
 msgstr "Overdracht annuleren"
 
-#: src/shell/qml/TransfersPage.qml:825
+#: src/shell/qml/TransfersPage.qml:842
 msgctxt "@action:button %1 is a device name"
 msgid "Remove Transfer with %1 from List"
 msgstr "Overdracht met %1 verwijderen uit de lijst"
 
-#: src/shell/qml/TransfersPage.qml:827
+#: src/shell/qml/TransfersPage.qml:844
 msgid "Remove from list"
 msgstr "Verwijderen van lijst"
 
-#: src/shell/qml/TransfersPage.qml:847
+#: src/shell/qml/TransfersPage.qml:864
 msgid "Wants to share with you · PIN %1"
 msgstr "wil bestanden met je delen · pincode: %1"
 
-#: src/shell/qml/TransfersPage.qml:921
+#: src/shell/qml/TransfersPage.qml:938
 msgctxt "@action:button accept an incoming transfer"
 msgid "Accept"
 msgstr "Goedkeuren"
 
-#: src/shell/qml/TransfersPage.qml:923
+#: src/shell/qml/TransfersPage.qml:940
 msgctxt "@action:button %1 is a device name"
 msgid "Accept Transfer from %1"
 msgstr "Overdracht van %1 accepteren"
 
-#: src/shell/qml/TransfersPage.qml:928
+#: src/shell/qml/TransfersPage.qml:945
 msgctxt "@action:button decline an incoming transfer"
 msgid "Decline"
 msgstr "Afwijzen"
 
-#: src/shell/qml/TransfersPage.qml:930
+#: src/shell/qml/TransfersPage.qml:947
 msgctxt "@action:button %1 is a device name"
 msgid "Decline Transfer from %1"
 msgstr "Overdracht van %1 weigeren"
 
-#: src/shell/qml/TransfersPage.qml:935
+#: src/shell/qml/TransfersPage.qml:952
 msgid "Join Network"
 msgstr "Met netwerk verbinden"
 
-#: src/shell/qml/TransfersPage.qml:937
+#: src/shell/qml/TransfersPage.qml:954
 msgctxt "@action:button %1 is a network name"
 msgid "Join Network “%1”"
 msgstr "Verbinden met netwerk “%1”"
 
-#: src/shell/qml/TransfersPage.qml:951
+#: src/shell/qml/TransfersPage.qml:968
 msgctxt "@action:button %1 is a device name"
 msgid "Show Details of Transfer with %1"
 msgstr "Details van overdracht met %1 tonen"
+
+#: src/shell/qml/TrustNetworkDialog.qml:31
+msgctxt "@title:window"
+msgid "Trust “%1”?"
+msgstr "“%1” vertrouwen?"
+
+#: src/shell/qml/TrustNetworkDialog.qml:33
+msgid ""
+"Devices on this network will be able to send files to this system. "
+"KuickShare moves the network to the firewall’s Home zone and opens TCP ports "
+"%1 and 47891 (used by paired systems) there. Trust only a network you "
+"control, not one in a café, hotel or office. “Stop Trusting This Network” in "
+"Preferences moves it to the Public zone. A password prompt may follow"
+msgstr ""
+"Apparaten in dit netwerk kunnen bestanden naar dit systeem sturen. "
+"KuickShare verplaatst het netwerk naar de Home-zone van de firewall en opent "
+"daar de TCP-poorten %1 en 47891 (gebruikt door gekoppelde systemen). "
+"Vertrouw alleen een netwerk dat je beheert, niet een netwerk in een café, "
+"hotel of kantoor. “Dit netwerk niet meer vertrouwen” in de instellingen "
+"verplaatst het naar de Public-zone. Er kan een wachtwoordvraag volgen"
+
+#: src/shell/qml/TrustNetworkDialog.qml:33
+msgid ""
+"Devices on this network will be able to send files to this system. "
+"KuickShare moves the network to the firewall’s Home zone, sets a fixed "
+"transfer port and opens that port and TCP port 47891 (used by paired "
+"systems) there. Trust only a network you control, not one in a café, hotel "
+"or office. “Stop Trusting This Network” in Preferences moves it to the "
+"Public zone. A password prompt may follow"
+msgstr ""
+"Apparaten in dit netwerk kunnen bestanden naar dit systeem sturen. "
+"KuickShare verplaatst het netwerk naar de Home-zone van de firewall, stelt "
+"een vaste poort voor de overdracht in en opent daar die poort en TCP-poort "
+"47891 (gebruikt door gekoppelde systemen). Vertrouw alleen een netwerk dat "
+"je beheert, niet een netwerk in een café, hotel of kantoor. “Dit netwerk "
+"niet meer vertrouwen” in de instellingen verplaatst het naar de Public-zone. "
+"Er kan een wachtwoordvraag volgen"
+
+#: src/shell/qml/TrustNetworkDialog.qml:39
+msgctxt "@action:button"
+msgid "Trust"
+msgstr "Vertrouwen"
+
+#: src/shell/qml/TrustNetworkDialog.qml:56
+msgid ""
+"Every wired connection uses the profile “%1”, so trusting it trusts every "
+"wired network"
+msgstr ""
+"Elke bekabelde verbinding gebruikt het profiel “%1”, dus wie dit profiel "
+"vertrouwt, vertrouwt elk bekabeld netwerk"
 
 #: src/shell/qml/WifiRequirementsDialog.qml:23
 msgctxt "@label"

@@ -52,10 +52,12 @@ namespace
     const QString iface = QStringLiteral("io.github.the_beper.KuickShare1");
     const QString propsIface = QStringLiteral("org.freedesktop.DBus.Properties");
 
-    // The tests in src/core/app.rs read these two values and check the core's own bounds against them.
+    // The tests in src/core/app.rs read these values and check the core's own bounds against them.
     // How long a stuck core gets to exit after a SIGTERM: its exit (engine stop, then Wi-Fi cleanup) must end within this.
     constexpr int stuckCoreExitWaitMs = 3000;
     constexpr int pendingSendTimeoutMs = 60'000;
+    // `TrustNetwork` may wait for two polkit prompts; the core gives up first (`TRUST_DEADLINE`), so its answer always arrives.
+    constexpr int trustNetworkTimeoutMs = 120'000;
 
     QDBusMessage methodCall(const QString &interface, const QString &method)
     {
@@ -101,6 +103,45 @@ namespace
             break;
         }
         return error.message().isEmpty() ? i18n("Something went wrong. Try again, and look in the log if it keeps happening") : error.message();
+    }
+
+    /// What the user reads when `TrustNetwork` failed (the names of `TrustNetworkError` in dbus.rs); `network` is the name of the network asked about, empty when it is no longer the one shown.
+    QString trustNetworkError(const QDBusError &error, const QString &network)
+    {
+        const QString name = error.name();
+        const auto is = [&name](const char *suffix) { return name == QString(iface + QStringLiteral(".Error.") + QLatin1String(suffix)); };
+        if (is("FirewallDenied")) {
+            return i18n("The firewall did not allow the change");
+        }
+        if (is("ProfileDenied") && !network.isEmpty()) {
+            return i18n("NetworkManager did not allow changing “%1”", network);
+        }
+        if (is("NoPassword")) {
+            return i18n("A network without a password can’t be trusted");
+        }
+        if (is("NetworkChanged")) {
+            return i18n("The network changed. Try again");
+        }
+        if (is("Busy")) {
+            return i18n("Wait for the transfer to end");
+        }
+        // InvalidArgs (a profile NetworkManager does not keep, Home as the firewall's default zone) and the rest.
+        return reportedError(error);
+    }
+
+    /// `LanReceive` (a{ss}, which Qt hands over unconverted) the way QML reads it; nothing, from a core without the property, is an empty map.
+    QVariantMap lanReceiveMap(const QVariant &value)
+    {
+        const auto raw = qdbus_cast<QMap<QString, QString>>(value);
+        if (raw.isEmpty()) {
+            return {};
+        }
+        return {{QStringLiteral("state"), raw.value(QStringLiteral("state"))},
+                {QStringLiteral("network"), CoreBridge::plain(raw.value(QStringLiteral("network")))},
+                {QStringLiteral("uuid"), raw.value(QStringLiteral("uuid"))},
+                {QStringLiteral("zone"), raw.value(QStringLiteral("zone"))},
+                {QStringLiteral("port"), raw.value(QStringLiteral("port")).toInt()},
+                {QStringLiteral("wired"), raw.value(QStringLiteral("wired")) == QLatin1String("true")}};
     }
 }
 
@@ -488,6 +529,7 @@ void CoreBridge::onServiceUnregistered()
     m_requirementsTracker.invalidate();
     setRequirementsBusy(false);
     markRequirementsStale(QStringLiteral("unavailable"));
+    setLanReceive({});
     // The core will not report these any more.
     for (const QString &id : m_transfers.disconnectLive()) {
         emit transferChanged(id);
@@ -629,7 +671,16 @@ void CoreBridge::refreshProperties()
         }
         if (keepChanged) {
             emit historyKeepDaysChanged();
-        } });
+        }
+        setLanReceive(lanReceiveMap(props.value(QStringLiteral("LanReceive")))); });
+}
+
+void CoreBridge::setLanReceive(const QVariantMap &lan)
+{
+    if (lan != m_lanReceive) {
+        m_lanReceive = lan;
+        emit lanReceiveChanged();
+    }
 }
 
 void CoreBridge::setRemoteProperty(const QString &name, const QVariant &value)
@@ -1567,6 +1618,28 @@ void CoreBridge::joinNetwork(const QString &transferId, const QString &ssid)
     callAsync(msg, [this, ssid] { emit networkJoined(ssid); });
 }
 
+void CoreBridge::trustNetwork(const QString &uuid, bool trusted)
+{
+    const QString network = m_lanReceive.value(QStringLiteral("uuid")).toString() == uuid ? m_lanReceive.value(QStringLiteral("network")).toString() : QString();
+    auto msg = methodCall(iface, QStringLiteral("TrustNetwork"));
+    msg << uuid << trusted;
+    if (++m_trustNetworkCalls == 1) {
+        emit trustNetworkBusyChanged();
+    }
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg, trustNetworkTimeoutMs), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, network](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        if (--m_trustNetworkCalls == 0) {
+            emit trustNetworkBusyChanged();
+        }
+        const QDBusPendingReply<> reply = *w;
+        if (reply.isError()) {
+            emit errorOccurred(trustNetworkError(reply.error(), network));
+        }
+        // `LanReceive`, and `StaticPort` once a random port was fixed.
+        refreshProperties(); });
+}
+
 void CoreBridge::setVisible(bool visible)
 {
     if (visible == m_visible) {
@@ -1586,13 +1659,18 @@ void CoreBridge::makeVisibleFor(int seconds)
 
 void CoreBridge::onPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &)
 {
-    if (interface != iface || !changed.contains(QStringLiteral("VisibleUntil"))) {
+    if (interface != iface) {
         return;
     }
-    const qint64 until = changed.value(QStringLiteral("VisibleUntil")).toLongLong();
-    if (until != m_visibleUntil) {
-        m_visibleUntil = until;
-        emit visibleUntilChanged();
+    if (changed.contains(QStringLiteral("VisibleUntil"))) {
+        const qint64 until = changed.value(QStringLiteral("VisibleUntil")).toLongLong();
+        if (until != m_visibleUntil) {
+            m_visibleUntil = until;
+            emit visibleUntilChanged();
+        }
+    }
+    if (changed.contains(QStringLiteral("LanReceive"))) {
+        setLanReceive(lanReceiveMap(changed.value(QStringLiteral("LanReceive"))));
     }
 }
 

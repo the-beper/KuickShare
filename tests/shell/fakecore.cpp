@@ -53,6 +53,9 @@ namespace
         if (signature == QLatin1String("a{sv}")) {
             return QVariantMap();
         }
+        if (signature == QLatin1String("a{ss}")) {
+            return QVariant::fromValue(QMap<QString, QString>());
+        }
         if (signature == QLatin1String("u")) {
             return QVariant::fromValue(quint32(0));
         }
@@ -78,6 +81,8 @@ namespace
 FakeCore::FakeCore(const QString &busAddress)
     : m_mainThread(QThread::currentThread())
 {
+    // Qt's D-Bus has no a{ss} of its own (LanReceive): without this a value of that type has no signature and cannot be sent.
+    qDBusRegisterMetaType<QMap<QString, QString>>();
     loadInterface();
     for (auto it = m_methods.cbegin(); it != m_methods.cend(); ++it) {
         if (!it->out.isEmpty()) {
