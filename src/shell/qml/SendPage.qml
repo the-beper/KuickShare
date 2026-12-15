@@ -232,7 +232,7 @@ Kirigami.ScrollablePage {
         spacing: Kirigami.Units.largeSpacing
 
         RowLayout {
-            id: status
+            id: statusRow
 
             readonly property bool starting: !page.core.connected && page.core.serviceStarting
             readonly property bool offline: !page.core.connected && !page.core.serviceStarting
@@ -244,7 +244,7 @@ Kirigami.ScrollablePage {
 
             Kirigami.Icon {
                 // Same icons as the matching options in Settings: hidden = visibility off, Do Not Disturb = notifications off.
-                source: status.starting || status.offline ? "network-wireless-disconnected" : status.hidden ? "view-hidden" : status.dnd ? "notifications-disabled" : "network-wireless-hotspot"
+                source: statusRow.starting || statusRow.offline ? "network-wireless-disconnected" : statusRow.hidden ? "view-hidden" : statusRow.dnd ? "notifications-disabled" : "network-wireless-hotspot"
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: Kirigami.Units.iconSizes.large
                 Layout.preferredHeight: Kirigami.Units.iconSizes.large
@@ -255,12 +255,12 @@ Kirigami.ScrollablePage {
 
                 Kirigami.Heading {
                     level: 3
-                    text: status.starting ? KI18n.i18nc("@info:status", "Starting…") : status.offline ? KI18n.i18nc("@info:status", "Not running") : status.hidden ? KI18n.i18nc("@info:status", "Hidden") : status.dnd ? KI18n.i18n("Do Not Disturb") : KI18n.i18nc("@info:status", "Ready")
+                    text: statusRow.starting ? KI18n.i18nc("@info:status", "Starting…") : statusRow.offline ? KI18n.i18nc("@info:status", "Not running") : statusRow.hidden ? KI18n.i18nc("@info:status", "Hidden") : statusRow.dnd ? KI18n.i18n("Do Not Disturb") : KI18n.i18nc("@info:status", "Ready")
                 }
                 QQC2.Label {
                     visible: text.length > 0
                     opacity: 0.7
-                    text: status.starting || status.offline ? "" : status.hidden ? KI18n.i18n("Turn on visibility in Preferences to receive files") : status.dnd ? KI18n.i18n("Hidden until Do Not Disturb ends") : KI18n.i18n("Visible as “%1”", page.core.deviceName)
+                    text: statusRow.starting || statusRow.offline ? "" : statusRow.hidden ? KI18n.i18n("Turn on visibility in Preferences to receive files") : statusRow.dnd ? KI18n.i18n("Hidden until Do Not Disturb ends") : KI18n.i18n("Visible as “%1”", page.core.deviceName)
                 }
             }
         }

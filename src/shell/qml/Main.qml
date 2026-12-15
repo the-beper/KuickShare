@@ -147,7 +147,7 @@ Kirigami.ApplicationWindow {
     }
     function showError(text) {
         show("send");
-        toasts.show(Kirigami.MessageType.Error, text, 0);
+        toastStack.show(Kirigami.MessageType.Error, text, 0);
     }
     function showSettings() {
         show("settings");
@@ -218,7 +218,7 @@ Kirigami.ApplicationWindow {
     Connections {
         target: root.core
         function onErrorOccurred(message) {
-            toasts.show(Kirigami.MessageType.Error, message, 0);
+            toastStack.show(Kirigami.MessageType.Error, message, 0);
         }
         // The firewall did not allow the computer's hotspot: the transfer stays on Bluetooth.
         function onWifiUpgradeBlocked(reason) {
@@ -226,7 +226,7 @@ Kirigami.ApplicationWindow {
             wifiBlockedBox.visible = true;
         }
         function onNetworkJoined(ssid) {
-            toasts.show(Kirigami.MessageType.Positive, KI18n.i18n("Connected to %1", ssid), 6000);
+            toastStack.show(Kirigami.MessageType.Positive, KI18n.i18n("Connected to %1", ssid), 6000);
         }
         // How a transfer ended, as a toast on whatever page is open: green for success, red for a
         // failure, blue otherwise. Success is not announced on the Transfers page: the row there already shows it. Elsewhere it
@@ -235,24 +235,24 @@ Kirigami.ApplicationWindow {
             switch (state) {
             case "Finished":
                 if (root.currentPage !== "transfers") {
-                    toasts.show(Kirigami.MessageType.Positive, KI18n.i18n("Transfer completed"), 8000, id);
+                    toastStack.show(Kirigami.MessageType.Positive, KI18n.i18n("Transfer completed"), 8000, id);
                 }
                 break;
             case "Disconnected": {
                 // The library reports a refusal by the other device as Disconnected. The same rule as stateText() of TransfersPage: an outgoing transfer that never got a byte acknowledged was not accepted.
                 const info = root.core.transfers.info(id);
                 if (info.kind === "outbound" && !info.ack_bytes) {
-                    toasts.show(Kirigami.MessageType.Information, KI18n.i18n("The other device declined the transfer or could not receive it. Check its free space, then try again"), 6000);
+                    toastStack.show(Kirigami.MessageType.Information, KI18n.i18n("The other device declined the transfer or could not receive it. Check its free space, then try again"), 6000);
                 } else {
-                    toasts.show(Kirigami.MessageType.Error, KI18n.i18n("The transfer failed. Keep both devices close and awake, then send again"), 0, id);
+                    toastStack.show(Kirigami.MessageType.Error, KI18n.i18n("The transfer failed. Keep both devices close and awake, then send again"), 0, id);
                 }
                 break;
             }
             case "Rejected":
-                toasts.show(Kirigami.MessageType.Information, KI18n.i18n("The transfer was declined"), 6000);
+                toastStack.show(Kirigami.MessageType.Information, KI18n.i18n("The transfer was declined"), 6000);
                 break;
             default:
-                toasts.show(Kirigami.MessageType.Information, KI18n.i18n("The transfer was cancelled"), 6000);
+                toastStack.show(Kirigami.MessageType.Information, KI18n.i18n("The transfer was cancelled"), 6000);
             }
         }
     }
@@ -542,7 +542,7 @@ Kirigami.ApplicationWindow {
         id: transfersPage
         TransfersPage {
             core: root.core
-            toasts: toasts
+            toasts: toastStack
         }
     }
     Component {
@@ -618,7 +618,7 @@ Kirigami.ApplicationWindow {
     }
 
     ToastStack {
-        id: toasts
+        id: toastStack
         core: root.core
         onDetailsRequested: id => root.showTransfer(id)
     }
