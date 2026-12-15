@@ -28,19 +28,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Send files to a nearby device</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.2/docs/screenshots/send-files.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.1.0/docs/screenshots/send-files.png</image>
     </screenshot>
     <screenshot>
       <caption>Pick the device to send to</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.2/docs/screenshots/send.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.1.0/docs/screenshots/send.png</image>
     </screenshot>
     <screenshot>
       <caption>Transfer history</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.2/docs/screenshots/transfers.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.1.0/docs/screenshots/transfers.png</image>
     </screenshot>
     <screenshot>
       <caption>Preferences</caption>
-      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.0.2/docs/screenshots/preferences.png</image>
+      <image type="source">https://raw.githubusercontent.com/the-beper/KuickShare/v2.1.0/docs/screenshots/preferences.png</image>
     </screenshot>
   </screenshots>
   <keywords>
@@ -76,6 +76,18 @@
     <control>keyboard</control>
   </recommends>
   <releases>
+    <release version="2.1.0" date="2026-12-15">
+      <description>
+        <p>Trust This Network lets phones and Quick Share for Windows send over the local network, and transfers no longer drop a trusted Wi-Fi connection</p>
+        <ul>
+          <li>New Trust This Network option, in a message box and in Preferences, opens the transfer ports in firewalld's home zone for the current network; Don't Trust keeps it public</li>
+          <li>On a trusted network, a transfer that starts over Bluetooth moves to the local network and never replaces the Wi-Fi connection with a hotspot</li>
+          <li>A fixed port that another program holds no longer stops KuickShare from starting: it falls back to a random port, and Preferences says so</li>
+          <li>Updated dependencies</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/the-beper/KuickShare/releases/tag/v2.1.0</url>
+    </release>
     <release version="2.0.2" date="2026-12-10">
       <description>
         <p>Shrinks the AppImage download from 78.4 MB to 58.7 MB</p>
