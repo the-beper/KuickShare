@@ -77,6 +77,10 @@ $q/org/kde/kquickcontrolsaddons
 $q/org/kde/private
 $q/org/kde/sonnet
 "
+for d in "$q/org/kde/union" /usr/lib/qt6/plugins/union /usr/lib/qt6/plugins/kf6/kirigami/platform; do
+    [ -d "$d" ] && ADD_DIR="$ADD_DIR
+$d"
+done
 export ADD_DIR
 # No GPU drivers in the bundle: Qt Quick uses the host's, as for any native app.
 export USE_HOST_DRIVERS_EXPERIMENTAL=1
@@ -153,6 +157,7 @@ mkdir -p "$share/icons/breeze" "$share/icons/breeze-dark"
 cp /usr/share/icons/breeze/index.theme "$share/icons/breeze/"
 cp /usr/share/icons/breeze-dark/index.theme "$share/icons/breeze-dark/"
 cp -r /usr/share/color-schemes "$share/"
+[ -d /usr/share/union ] && cp -r /usr/share/union "$share/"
 
 install -m755 build/appimage/anylinux.hook "$APPDIR/bin/00-kuickshare.hook"
 python3 -I build/appimage/bundled_licenses.py "$APPDIR"

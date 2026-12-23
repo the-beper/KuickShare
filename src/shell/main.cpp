@@ -37,7 +37,7 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QApplication::setQuitOnLastWindowClosed(false);
     KCrash::initialize();
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE") && !QQuickStyle::name().startsWith(QLatin1String("org.kde."))) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
 
