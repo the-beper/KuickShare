@@ -688,7 +688,7 @@ async fn request_wifi_upgrade_disable_always_allowed() {
 
 const REQUIREMENTS_BLOCKED: &str = "io.github.the_beper.KuickShare1.Error.RequirementsBlocked";
 const UNKNOWN_METHOD: &str = "org.freedesktop.DBus.Error.UnknownMethod";
-// zbus 6.6 answers a Set on a property without a setter with UnknownProperty, not PropertyReadOnly.
+// zbus 6.11 answers a Set on a property without a setter with UnknownProperty, not PropertyReadOnly.
 const UNKNOWN_PROPERTY: &str = "org.freedesktop.DBus.Error.UnknownProperty";
 const STATUSES: [&str; 5] = ["ready", "warning", "blocked", "unknown", "checking"];
 const CAPABILITY_STATUSES: [&str; 4] = ["available", "degraded", "unavailable", "unknown"];

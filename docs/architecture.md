@@ -52,7 +52,7 @@ flowchart LR
     TR <-->|"TCP 47891, Noise XX"| PEER["Other KuickShare computer"]
 ```
 
-[StatusNotifierItem through `ksni`]: https://docs.rs/ksni/ "the only Rust crate that implements the tray protocol; it brings its own zbus (an older major version) next to the project's"
+[StatusNotifierItem through `ksni`]: https://docs.rs/ksni/ "the only Rust crate that implements the tray protocol"
 
 ### Who starts whom
 

@@ -11,7 +11,6 @@ aho-corasick: Unlicense
 anyhow: Apache-2.0
 arc-swap: Apache-2.0
 arrayvec: Apache-2.0
-async-broadcast: Apache-2.0
 base16ct: Apache-2.0
 base64: Apache-2.0
 base64ct: Apache-2.0
@@ -48,10 +47,7 @@ dirs-sys: Apache-2.0
 ecdsa: Apache-2.0
 elliptic-curve: Apache-2.0
 endi: MIT (text below)
-enumflags2: Apache-2.0
 errno: Apache-2.0
-event-listener: Apache-2.0
-event-listener-strategy: Apache-2.0
 fastrand: Apache-2.0
 ff: Apache-2.0
 flume: Apache-2.0
@@ -60,7 +56,6 @@ futures-channel: Apache-2.0
 futures-core: Apache-2.0
 futures-executor: Apache-2.0
 futures-io: Apache-2.0
-futures-lite: Apache-2.0
 futures-sink: Apache-2.0
 futures-task: Apache-2.0
 futures-util: Apache-2.0
@@ -98,7 +93,6 @@ once_cell: Apache-2.0
 option-ext: MPL-2.0 (text below)
 ordered-stream: Apache-2.0
 p256: Apache-2.0
-parking: Apache-2.0
 pem-rfc7468: Apache-2.0
 pin-project: Apache-2.0
 pin-project-lite: Apache-2.0
@@ -116,6 +110,7 @@ regex-automata: Apache-2.0
 regex-syntax: Apache-2.0 (text below)
 rfc6979: Apache-2.0
 ring: Apache-2.0 AND ISC (text below)
+rustc-hash: Apache-2.0
 rustix: Apache-2.0
 scopeguard: Apache-2.0
 sec1: Apache-2.0
@@ -154,14 +149,12 @@ uuid: Apache-2.0
 winnow: MIT (text below)
 wnaf: Apache-2.0
 zbus: MIT (text below)
-zbus_names: MIT (text below)
 zbus_utils: MIT (text below)
 zcheapstr: MIT (text below)
 zeroize: Apache-2.0
 zmij: MIT (text below)
+zocket: MIT (text below)
 zruntime: MIT (text below)
-zvariant: MIT (text below)
-zvariant_utils: MIT (text below)
 
 ==============================================================================
 bluer (BSD-2-Clause), https://github.com/bluez/bluer
@@ -596,6 +589,8 @@ curve25519-dalek (BSD-3-Clause), https://github.com/dalek-cryptography/curve2551
 --- LICENSE ---
 Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
 Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+Copyright (c) 2022-2026 Tony Arcieri. All rights reserved.
+Copyright (c) 2022-2026 Michael Rosenberg. All rights reserved.
 Copyright (c) 2025-2026 The Beneficial AI Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -2276,35 +2271,6 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-zbus_names (MIT), https://github.com/z-galaxy/zbus/
---- LICENSE ---
-Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-==============================================================================
 zbus_utils (MIT), https://github.com/z-galaxy/zbus/
 --- LICENSE ---
 Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
@@ -2390,6 +2356,35 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
+zocket (MIT), https://github.com/z-galaxy/zocket
+--- LICENSE ---
+Copyright (c) 2026 Zeeshan Ali Khan & zocket contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+==============================================================================
 zruntime (MIT), https://github.com/z-galaxy/zruntime
 --- LICENSE ---
 Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors
@@ -2418,64 +2413,9 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-The broadcast channel (`src/broadcast.rs`), its tests (`src/tests/broadcast.rs`) and its
-benchmark (`benches/broadcast.rs`) come from the async-broadcast crate
-(https://github.com/smol-rs/async-broadcast), under the license above and this notice:
+The broadcast channel (`src/broadcast/` and `src/sync/broadcast.rs`), its tests
+(`src/tests/broadcast.rs`) and its benchmark (`benches/broadcast.rs`) come from the
+async-broadcast crate (https://github.com/smol-rs/async-broadcast), under the license above and
+this notice:
 
 Copyright (c) 2020 Yoshua Wuyts, Stjepan Glavina & Zeeshan Ali Khan
-
-==============================================================================
-zvariant (MIT), https://github.com/z-galaxy/zbus/
---- LICENSE ---
-Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-==============================================================================
-zvariant_utils (MIT), https://github.com/z-galaxy/zbus/
---- LICENSE ---
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.

@@ -137,12 +137,12 @@ impl ksni::Tray for TrayIcon {
         ToolTip::default()
     }
 
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _xdg_token: Option<String>) {
         // The menu of the shell followed the same flow: opening the window.
         let _ = self.action.send(Action::OpenWindow(None));
     }
 
-    fn secondary_activate(&mut self, _x: i32, _y: i32) {
+    fn secondary_activate(&mut self, _x: i32, _y: i32, _xdg_token: Option<String>) {
         let _ = self.action.send(Action::OpenFiles);
     }
 
@@ -151,9 +151,9 @@ impl ksni::Tray for TrayIcon {
         // Every `activate` runs later, on the ksni thread: it gets its own sender.
         let sender = |action: Action| {
             let sender = self.action.clone();
-            Box::new(move |_: &mut Self| {
+            Box::new(move |_: &mut Self, _: Option<String>| {
                 let _ = sender.send(action);
-            }) as Box<dyn Fn(&mut Self) + Send>
+            }) as Box<dyn Fn(&mut Self, Option<String>) + Send>
         };
         vec![
             MenuItem::Standard(StandardItem {
