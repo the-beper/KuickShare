@@ -51,11 +51,13 @@ do
     esac
 done < po/POTFILES.in
 
+# The version of the [package] of Cargo.toml, the one version-bump.sh writes
+version=$(sed -n 's/^version = "\(.*\)"/\1/p;/^\[dependencies\]/q' Cargo.toml | head -1)
 xgettext --from-code=UTF-8 --language=C++ --add-comments=TRANSLATORS \
     --keyword=i18n:1 --keyword=i18nc:1c,2 --keyword=i18np:1,2 --keyword=i18ncp:1c,2,3 \
     --directory="$tmp" --files-from=po/POTFILES.in \
-    --package-name=kuickshare --package-version=1.0.0 --copyright-holder="the-beper" \
-    --msgid-bugs-address= \
+    --package-name=kuickshare --package-version="$version" --copyright-holder="the-beper" \
+    --msgid-bugs-address=https://github.com/the-beper/KuickShare/issues \
     -o "$tmp/kuickshare.pot"
 # xgettext leaves placeholders in the first lines of the template: fill in the ones that are ours.
 sed -i \
