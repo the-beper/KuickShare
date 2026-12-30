@@ -328,25 +328,25 @@ The release builds with fixed tool versions, bumped by hand in a pull request. D
 
 | Tool | Pin | Where | Re-check |
 |---|---|---|---|
-| Rust | `1.98.1`, the rustc of the Flatpak's extension | `rust-toolchain.toml`, which rustup installs for development, CI and the release's tarball; `build-flatpak.sh` stops when the pinned extension has another rustc | bump it in the same pull request as the extension's `rust_commit` (the Flatpak job of CI prints the extension's rustc on a mismatch), then run `build/build-env.sh build/check.sh` |
+| Rust | `1.100.1`, the rustc of the Flatpak's extension | `rust-toolchain.toml`, which rustup installs for development, CI and the release's tarball; `build-flatpak.sh` stops when the pinned extension has another rustc | bump it in the same pull request as the extension's `rust_commit` (the Flatpak job of CI prints the extension's rustc on a mismatch), then run `build/build-env.sh build/check.sh` |
 | `rustup-init` | `1.29.3`, checked by sha256 | `RUSTUP_VERSION` and `RUSTUP_SHA256` in `ci.yml` and in `release.yml` (the same values in both); the local build image has Fedora's `rustup` package instead, not pinned | the version is `version` in `https://static.rust-lang.org/rustup/release-stable.toml`, the hash is the file `https://static.rust-lang.org/rustup/archive/<version>/x86_64-unknown-linux-gnu/rustup-init.sha256` |
-| Rust of the Flatpak | `org.freedesktop.Sdk.Extension.rust-stable//25.08` at `09784a99…1507` on x86_64 (its rustc is the version of the Rust row) and `ff31047b…8d7b` on aarch64, the same Flathub build | `rust_commit` in `build/flatpak/build-flatpak.sh`, one per arch | below |
-| KDE SDK and runtime | `org.kde.Sdk//6.11` at `adaeaaee…976f` (x86_64) and `ec435d8a…8a89` (aarch64), `org.kde.Platform//6.11` at `2c059c88…ab5d` (x86_64) and `2466a2e0…0284` (aarch64) | `sdk_commit`, `platform_commit` in the same file, one per arch | below |
+| Rust of the Flatpak | `org.freedesktop.Sdk.Extension.rust-stable//26.08` at `93b29358…0d72` on x86_64 (its rustc is the version of the Rust row) and `0002a008…421c` on aarch64, the same Flathub build | `rust_commit` in `build/flatpak/build-flatpak.sh`, one per arch | below |
+| KDE SDK and runtime | `org.kde.Sdk//6.12` at `5cf4fed4…20d7` (x86_64) and `8d224b9b…29c5` (aarch64), `org.kde.Platform//6.12` at `03b61ebf…3dd7` (x86_64) and `775abeb5…6824` (aarch64) | `sdk_commit`, `platform_commit` in the same file, one per arch | below |
 | Build images | `ghcr.io/the-beper/kuickshare-build:fedora45`, `…-flatpak:fedora45`, `…-appimage:arch`, each `@sha256:…` | the image references of the build jobs in `release.yml` (`check.sh` fails on one without a digest; the `podman pull` and `podman tag` lines of a job move in the same bump) | [Bump the images](#bump-the-build-images) |
 | `tomlkit` of the Flatpak image | exact version and wheel hash (`--require-hashes`) | `build/flatpak/Containerfile` | the hash is `urls[].digests.sha256` of the wheel in `https://pypi.org/pypi/tomlkit/<version>/json`; after a change of the pin, the release uses it only once `images.yml` has rebuilt `kuickshare-flatpak` on `main` and its digest in `release.yml` is bumped |
 
-The Flatpak build installs the three refs, moves each to its pinned commit (a pull that fails is tried once more with `--no-static-deltas`, as Flathub's CDN can answer 503 for a commit's static deltas while serving its objects) and stops if one is elsewhere, before and after `flatpak-builder`, which runs without `--install-deps-from` so it cannot update them. The extension branch (`25.08`) is the freedesktop version of the KDE SDK (`flatpak remote-info --show-metadata flathub org.kde.Sdk//6.11`, `[Extension org.freedesktop.Sdk.Extension]`). The freedesktop runtime and the other extensions the KDE runtime pulls in are not pinned, and neither is the AppImage's Rust (the Arch image has it, at whatever version the image was built with).
+The Flatpak build installs the three refs, moves each to its pinned commit (a pull that fails is tried once more with `--no-static-deltas`, as Flathub's CDN can answer 503 for a commit's static deltas while serving its objects) and stops if one is elsewhere, before and after `flatpak-builder`, which runs without `--install-deps-from` so it cannot update them. The extension branch (`26.08`) is the freedesktop version of the KDE SDK (`flatpak remote-info --show-metadata flathub org.kde.Sdk//6.12`, `[Extension org.freedesktop.Sdk.Extension]`). The freedesktop runtime and the other extensions the KDE runtime pulls in are not pinned, and neither is the AppImage's Rust (the Arch image has it, at whatever version the image was built with).
 
 Re-check or bump a commit with a throwaway Flatpak directory, so nothing touches the real installation:
 
 ```sh
 export FLATPAK_USER_DIR=$(mktemp -d)
 flatpak --user remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak --user remote-info --arch=x86_64 --log flathub org.kde.Sdk//6.11
-flatpak --user remote-info --arch=aarch64 --log flathub org.kde.Sdk//6.11
+flatpak --user remote-info --arch=x86_64 --log flathub org.kde.Sdk//6.12
+flatpak --user remote-info --arch=aarch64 --log flathub org.kde.Sdk//6.12
 ```
 
-Repeat for `org.kde.Platform//6.11` and `org.freedesktop.Sdk.Extension.rust-stable//25.08`. Flathub builds each arch on its own: pin the two commits of the same build, whose dates in the two logs are a few minutes apart. After a bump run `build/flatpak/build-flatpak.sh` and `build/flatpak/test-flatpak.sh dist/KuickShare-x86_64.flatpak` (CI's `flatpak` job builds and tests both arches).
+Repeat for `org.kde.Platform//6.12` and `org.freedesktop.Sdk.Extension.rust-stable//26.08`. Flathub builds each arch on its own: pin the two commits of the same build, whose dates in the two logs are a few minutes apart. After a bump run `build/flatpak/build-flatpak.sh` and `build/flatpak/test-flatpak.sh dist/KuickShare-x86_64.flatpak` (CI's `flatpak` job builds and tests both arches).
 
 #### Bump the build images
 

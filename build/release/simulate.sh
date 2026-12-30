@@ -1346,7 +1346,7 @@ mkdir "$w/keep"
 cp -a "$w/checked" "$w/signed-repo" "$w/check.gho" "$w/sign.gho" "$w/keep/"
 # a refs.txt that lists a runtime ref as well (the hash of the crafted file is the one every job is given)
 cp "$w/commits/x86_64/refs.txt" "$w/refs.honest"
-printf 'runtime/org.kde.Platform/x86_64/6.11\t%s\t-\n' "$(printf runtime | sha256sum | cut -d' ' -f1)" >> "$w/commits/x86_64/refs.txt"
+printf 'runtime/org.kde.Platform/x86_64/6.12\t%s\t-\n' "$(printf runtime | sha256sum | cut -d' ' -f1)" >> "$w/commits/x86_64/refs.txt"
 job_check
 check "--check refuses a refs.txt with a runtime ref" rc_is 2
 check "(the message names the only ref)" out_has "is not app/$app_id/x86_64/stable"
@@ -1373,8 +1373,8 @@ end_case "only the app ref: export ignores a built Debug extension and Locale; a
 make_world 44
 git clone -q "file://$origin" "$w/pubp"
 git -C "$w/pubp" checkout -q gh-pages
-ostree --repo="$w/pubp/repo" fake-commit "runtime/org.kde.Platform/x86_64/6.11" "a runtime" > /dev/null
-flatpak build-sign --gpg-sign="$(cat "$keys/a/fpr")" --gpg-homedir="$keys/a" --runtime "$w/pubp/repo" org.kde.Platform 6.11
+ostree --repo="$w/pubp/repo" fake-commit "runtime/org.kde.Platform/x86_64/6.12" "a runtime" > /dev/null
+flatpak build-sign --gpg-sign="$(cat "$keys/a/fpr")" --gpg-homedir="$keys/a" --runtime "$w/pubp/repo" org.kde.Platform 6.12
 GNUPGHOME=$keys/a GPG_KEY_ID=$(cat "$keys/a/fpr") "$repo_root/build/flatpak/publish-repo.sh" "$w/pubp" "$SITE_URL"
 git -C "$w/pubp" add -A
 git -C "$w/pubp" commit -q -m "A runtime head, signed"
@@ -1385,7 +1385,7 @@ check "prepare accepts the signed gh-pages (the refusal is the job of --check)" 
 job_check
 check "--check refuses a published runtime head" rc_is 1
 check "(the message says so)" out_has "not the files of an ostree repository"
-check "(the Platform head is the one listed)" out_has "refs/heads/runtime/org.kde.Platform/x86_64/6.11"
+check "(the Platform head is the one listed)" out_has "refs/heads/runtime/org.kde.Platform/x86_64/6.12"
 end_case "a published runtime/org.kde.Platform head is refused (the legacy Locale and Debug heads, which every other case publishes, are the only allowed exceptions)"
 
 # ---- 6w. object size guard ----

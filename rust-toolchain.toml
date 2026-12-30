@@ -2,6 +2,6 @@
 # the two agree), so development, CI and the tarball build with the compiler the Flatpak has (the AppImage uses Arch's).
 # Bump: CONTRIBUTING.md, Pinned tools.
 [toolchain]
-channel = "1.98.1"
+channel = "1.100.1"
 components = ["clippy", "rustfmt"]
 profile = "minimal"

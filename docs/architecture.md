@@ -506,7 +506,7 @@ Three formats ship the same sources:
 
 | | AppImage | Tarball | Flatpak |
 |---|---|---|---|
-| Libraries | Its own (Arch, Qt 6 and KF6, with ld.so and libc): runs on any distribution | System Qt 6 / KF6 | `org.kde.Platform` 6.11 |
+| Libraries | Its own (Arch, Qt 6 and KF6, with ld.so and libc): runs on any distribution | System Qt 6 / KF6 | `org.kde.Platform` 6.12 |
 | Build | `build/build-appimage.sh` | `build/build-tarball.sh` | `build/flatpak/build-flatpak.sh` |
 | Distribution | GitHub release, with `.zsync` update information | GitHub release | Release asset (bundle) and a signed OSTree repository on GitHub Pages |
 | Dolphin entry, autostart | Written by the app when you say so, with `$APPIMAGE` as `Exec` | Written by the installer and the app | Dolphin entry written by the app into the host's folder, autostart entry by the Background portal, both with `flatpak run` as `Exec` |
@@ -564,7 +564,7 @@ The manifest is [`build/flatpak/io.github.the_beper.KuickShare.yml`](../build/fl
 ```mermaid
 flowchart LR
     A["build/flatpak/build-flatpak.sh"] -->|"runs in"| B["podman image, Fedora 45 (build/flatpak/Containerfile)"]
-    B --> C["flatpak-builder: KDE 6.11 SDK, rust-stable"]
+    B --> C["flatpak-builder: KDE 6.12 SDK, rust-stable"]
     C --> D["OSTree repo + dist/KuickShare-{x86_64,aarch64}.flatpak"]
     D -->|"release.yml: prepare, sign, finish; publish-repo.sh"| E["GitHub Pages: repo/, .flatpakrepo, .flatpakref"]
 ```

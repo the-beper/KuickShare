@@ -42,20 +42,20 @@ flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.f
 # the two exports of the same build): this is what the release builds with, so a change is a reviewed one. Re-check and bump:
 # CONTRIBUTING.md, Pinned tools. The KDE runtime is the one the app runs on; the freedesktop runtime and the other extensions
 # it pulls in are not pinned.
-sdk=org.kde.Sdk//6.11
-platform=org.kde.Platform//6.11
-rust=org.freedesktop.Sdk.Extension.rust-stable//25.08
+sdk=org.kde.Sdk//6.12
+platform=org.kde.Platform//6.12
+rust=org.freedesktop.Sdk.Extension.rust-stable//26.08
 arch=$(flatpak --default-arch)
 case $arch in
 x86_64)
-    sdk_commit=adaeaaee6a28c26b393d6484e1a6331c85a3fb1869804e3d6eb2db5a42fb976f
-    platform_commit=2c059c881e5059ea801dc963cc970b83d775de03b98e9f570b31790e1f92ab5d
-    rust_commit=09784a9989ae5a7fda6a2280033ca9aa32aac6907961da8b18be4590dd261507
+    sdk_commit=5cf4fed44bfcc5ee8ad6c23b9668011c8fabf072fe49d15fa3293a5d539220d7
+    platform_commit=03b61ebf8fe621defc8368c736a75a8f2690f9b9e251080a9e33a39ff4783dd7
+    rust_commit=93b293587a9f7bb490c6ed51e8b2647a99e2065587ee368d99d53bb1f5560d72
     ;;
 aarch64)
-    sdk_commit=ec435d8a9ef8e968b8267fb3baaaf99f1fbc7aa158aff0dd1fa959f6cd748a89
-    platform_commit=2466a2e0700664d03fbe6a105c7fc198bea32618787154f1f2262d23fa1c0284
-    rust_commit=ff31047b5582073ea1284807c0d654c787a731d5ffda7dfba0922635dfad8d7b
+    sdk_commit=8d224b9bf33a57d9883452895cc88d2d81c766d966c3f55cc90c57fdf68f29c5
+    platform_commit=775abeb5b9dab77974aa96480b70f75ecc23417c1ac0d3dba43f9e111f6b6824
+    rust_commit=0002a00855ac4e208281717e7d394d2d88394770e7dff3671ce1f1da604c421c
     ;;
 *) echo "build-flatpak.sh builds for x86_64 and aarch64, not $arch" >&2; exit 1 ;;
 esac
