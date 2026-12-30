@@ -188,8 +188,8 @@ jobs:
       # pull fails the job.
       - name: Pull the build image
         run: |
-          podman pull ghcr.io/the-beper/kuickshare-appimage:arch@sha256:bfb963dcae1a59f254a6e50ee1f7ba1327d7612828d58eec405f151d3b2273e7
-          podman tag ghcr.io/the-beper/kuickshare-appimage:arch@sha256:bfb963dcae1a59f254a6e50ee1f7ba1327d7612828d58eec405f151d3b2273e7 localhost/kuickshare-appimage:arch
+          podman pull ghcr.io/the-beper/kuickshare-appimage:arch@sha256:626a8f2fe95effae2d050fa4495eb4291ccd98a19732084f91643efb928545e7
+          podman tag ghcr.io/the-beper/kuickshare-appimage:arch@sha256:626a8f2fe95effae2d050fa4495eb4291ccd98a19732084f91643efb928545e7 localhost/kuickshare-appimage:arch
 
       # A candidate's AppImage follows its own tag for updates, so no updater offers it the latest stable release as an update.
       - name: Build the AppImage
@@ -229,7 +229,7 @@ jobs:
       contents: read
     container:
       # By digest (bump: CONTRIBUTING.md, Pinned tools).
-      image: ghcr.io/the-beper/kuickshare-build:fedora45@sha256:e6ddf4953805990cd6d98fff9939f6d7f1aa563b292e9cd88c9f2769f83aec9c
+      image: ghcr.io/the-beper/kuickshare-build:fedora45@sha256:f28277edde08a35a129b7097d7836067851856d34928c2c0125a8830edb0e868
     outputs:
       tarball_sha256: ${{ steps.hash.outputs.tarball }}
     steps:
@@ -324,8 +324,8 @@ jobs:
       # By digest (bump: CONTRIBUTING.md, Pinned tools). A failed pull fails the job.
       - name: Pull the build image
         run: |
-          podman pull ghcr.io/the-beper/kuickshare-flatpak:fedora45@sha256:887e4e93866e9142c5a487ad23e9ccce6a2470dbe3d341deea599220920477d5
-          podman tag ghcr.io/the-beper/kuickshare-flatpak:fedora45@sha256:887e4e93866e9142c5a487ad23e9ccce6a2470dbe3d341deea599220920477d5 localhost/kuickshare-flatpak:fedora45
+          podman pull ghcr.io/the-beper/kuickshare-flatpak:fedora45@sha256:38b02f74a1f7aa924d3f891a7d7cb3284e1d4ca939e128c4ea4e0a2e619e6279
+          podman tag ghcr.io/the-beper/kuickshare-flatpak:fedora45@sha256:38b02f74a1f7aa924d3f891a7d7cb3284e1d4ca939e128c4ea4e0a2e619e6279 localhost/kuickshare-flatpak:fedora45
 
       - name: Build the Flatpak (unsigned)
         run: KUICKSHARE_FLATPAK_REPO="$PWD/pages/repo" build/flatpak/build-flatpak.sh
