@@ -16,7 +16,7 @@ mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME/applications" "$H
 chmod 700 "$XDG_RUNTIME_DIR"
 # KWin takes the title bar icon from the desktop file the window's app id names, and the icon from a data directory laid out as an install does
 cp data/io.github.the_beper.KuickShare.desktop "$XDG_DATA_HOME/applications/"
-cp -r data/icons "$HOME/share/"
+cp -R data/icons "$HOME/share/"
 export XDG_DATA_DIRS="$HOME/share:/usr/local/share:/usr/share"
 # The scheme file in kdeglobals is what KWin's decoration reads; demo.sh writes the same for the app
 case $theme in

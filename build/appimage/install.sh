@@ -131,7 +131,7 @@ printf '#!/bin/sh\nexec %s --uninstall "$@"\n' "$(sh_quote "$app/install.sh")" >
 chmod 755 "$app/install.sh" "$app/uninstall.sh"
 cp "$src/VERSION" "$app/version"
 rm -rf "$app/licenses"
-cp -r "$src/licenses" "$app/licenses"
+cp -R "$src/licenses" "$app/licenses"
 
 write_desktop "$src/$appid.desktop" "$data/applications/$appid.desktop" "$(exec_quote "$bin/kuickshare") %U"
 # Settings -> Integration -> Dolphin context menu: an update must not bring it back once it was turned off.
@@ -145,7 +145,7 @@ cp "$src/kuickshare.notifyrc" "$data/knotifications6/kuickshare.notifyrc"
 # Translations: <lang>/LC_MESSAGES/kuickshare.mo, found by KDE under the user's data directory.
 if [ -d "$src/locale" ]; then
     mkdir -p "$data/locale"
-    cp -r "$src/locale/." "$data/locale/"
+    cp -R "$src/locale/." "$data/locale/"
 fi
 cp "$src/icons/$appid.svg" "$data/icons/hicolor/scalable/apps/$appid.svg"
 cp "$src/icons/$appid-symbolic.svg" "$data/icons/hicolor/symbolic/apps/$appid-symbolic.svg"

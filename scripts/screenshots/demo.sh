@@ -29,7 +29,7 @@ elif [ -n "${KUICKSHARE_THEME:-}" ]; then
 else
     cp "${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals" "$tmp/config/" 2>/dev/null
 fi
-cp -r "$root/data/icons/hicolor" "$tmp/data/icons/"
+cp -R "$root/data/icons/hicolor" "$tmp/data/icons/"
 for f in photo-1.jpg:2400000 photo-2.jpg:3100000 notes.pdf:850000; do
     truncate -s "${f#*:}" "$tmp/files/${f%:*}"
 done

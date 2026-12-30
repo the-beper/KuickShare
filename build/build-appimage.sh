@@ -156,8 +156,8 @@ for f in $(grep -v '^#' build/license-files.txt); do cp "$f" "$share/licenses/$a
 mkdir -p "$share/icons/breeze" "$share/icons/breeze-dark"
 cp /usr/share/icons/breeze/index.theme "$share/icons/breeze/"
 cp /usr/share/icons/breeze-dark/index.theme "$share/icons/breeze-dark/"
-cp -r /usr/share/color-schemes "$share/"
-[ -d /usr/share/union ] && cp -r /usr/share/union "$share/"
+cp -R /usr/share/color-schemes "$share/"
+[ -d /usr/share/union ] && cp -R /usr/share/union "$share/"
 
 install -m755 build/appimage/anylinux.hook "$APPDIR/bin/00-kuickshare.hook"
 python3 -I build/appimage/bundled_licenses.py "$APPDIR"

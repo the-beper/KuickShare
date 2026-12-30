@@ -14,7 +14,7 @@ name=KuickShare-$version-x86_64
 top=dist/tmp/tarball/$name
 rm -rf dist/tmp/tarball
 mkdir -p "$top"
-cp -r dist/tmp/host/usr "$top/usr"
+cp -R dist/tmp/host/usr "$top/usr"
 cat > "$top/install.sh" <<'SH'
 #!/bin/sh
 # Installs KuickShare into ~/.local (see usr/share/kuickshare/install.sh for the options):

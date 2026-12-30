@@ -1028,7 +1028,7 @@ end_case "gh-pages with a symbolic link under refs/mirrors: refused by the check
 make_world 28
 mkdir -m 700 "$keys/a2"
 cp "$keys/a/pubring.kbx" "$keys/a2/"
-cp -r "$keys/a/private-keys-v1.d" "$keys/a2/"
+cp -R "$keys/a/private-keys-v1.d" "$keys/a2/"
 GNUPGHOME=$keys/a2 gpg --batch --pinentry-mode loopback --passphrase '' --quick-add-uid "$(cat "$keys/a/fpr")" "KuickShare second user id" > "$keys/a2/uid.log" 2>&1
 GNUPGHOME=$keys/a2 gpg --batch --armor --export "$(cat "$keys/a/fpr")" > "$keys/a2/pub.asc" 2>> "$keys/a2/uid.log"
 check "the changed key has the fingerprint of key A" same "$(GNUPGHOME=$keys/a2 gpg --batch --show-keys --with-colons "$keys/a2/pub.asc" 2> /dev/null | awk -F: '$1 == "fpr" { print $10; exit }')" "$(cat "$keys/a/fpr")"
