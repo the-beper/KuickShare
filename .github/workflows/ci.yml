@@ -17,8 +17,8 @@ permissions: {}
 env:
   # rustup-init of the check and tarball jobs. The hash is the .sha256 that static.rust-lang.org publishes next to the
   # binary (rustup/archive/<version>/x86_64-unknown-linux-gnu/rustup-init.sha256). release.yml has its own copy.
-  RUSTUP_VERSION: "1.29.3"
-  RUSTUP_SHA256: b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+  RUSTUP_VERSION: "1.29.4"
+  RUSTUP_SHA256: dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
 
 # Only a pull request cancels its older run (per ref); runs on main and manual runs always finish.
 concurrency:
@@ -57,12 +57,12 @@ jobs:
     permissions:
       contents: read
     env:
-      SHELLCHECK_VERSION: "0.11.0"
-      SHELLCHECK_SHA256: b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6
+      SHELLCHECK_VERSION: "0.12.0"
+      SHELLCHECK_SHA256: 11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e
       ACTIONLINT_VERSION: "1.7.12"
       ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-      ZIZMOR_VERSION: "1.31.1"
-      ZIZMOR_SHA256: d185f726bdaf92df78273217dfdd24ebcd6b0ef48cf3ce776ff5762b6e138c99
+      ZIZMOR_VERSION: "1.34.0"
+      ZIZMOR_SHA256: 00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -390,9 +390,9 @@ jobs:
     permissions:
       contents: read
     env:
-      # Release 0.20.2's own checksums file (cargo-deny-0.20.2-x86_64-unknown-linux-musl.tar.gz.sha256).
-      DENY_VERSION: "0.20.2"
-      DENY_SHA256: 9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f
+      # Release 0.22.3's own checksums file (cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz.sha256).
+      DENY_VERSION: "0.22.3"
+      DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
